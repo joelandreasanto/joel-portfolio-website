@@ -1,230 +1,176 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
 /* ============================================================================
-   0. NATIVE INLINE SVG ICONS (React 18/19 Safe — Zero External Icon Conflicts)
+   1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
    ============================================================================ */
 
-function IconBase({ className = 'w-4 h-4', children, viewBox = '0 0 24 24', fill = 'none' }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox={viewBox}
-      fill={fill}
-      stroke="currentColor"
-      strokeWidth="1.85"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  );
-}
+const IconBase = ({ className = 'w-5 h-5', children, viewBox = '0 0 24 24' }) => (
+  <svg
+    viewBox={viewBox}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
 
 const Icons = {
-  Box: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-      <path d="m3.3 7 8.7 5 8.7-5" />
-      <path d="M12 22V12" />
+  Home: (p) => (
+    <IconBase {...p}>
+      <path d="M3 10.5L12 3l9 7.5" />
+      <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
     </IconBase>
   ),
-  Camera: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-      <circle cx="12" cy="13" r="3" />
+  Briefcase: (p) => (
+    <IconBase {...p}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M3 12h18" />
     </IconBase>
   ),
-  Briefcase: ({ className }) => (
-    <IconBase className={className}>
-      <rect width="20" height="14" x="2" y="7" rx="2" ry="2" />
-      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+  Camera: (p) => (
+    <IconBase {...p}>
+      <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="14" r="3.5" />
     </IconBase>
   ),
-  Code2: ({ className }) => (
-    <IconBase className={className}>
-      <path d="m18 16 4-4-4-4" />
-      <path d="m6 8-4 4 4 4" />
-      <path d="m14.5 4-5 16" />
+  Code2: (p) => (
+    <IconBase {...p}>
+      <path d="M8 9l-4 3 4 3" />
+      <path d="M16 9l4 3-4 3" />
+      <path d="M14 5l-4 14" />
     </IconBase>
   ),
-  Globe: ({ className }) => (
-    <IconBase className={className}>
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
-      <path d="M2 12h20" />
+  Globe: (p) => (
+    <IconBase {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3a14 14 0 0 1 0 18" />
+      <path d="M12 3a14 14 0 0 0 0 18" />
     </IconBase>
   ),
-  Mail: ({ className }) => (
-    <IconBase className={className}>
-      <rect width="20" height="16" x="2" y="4" rx="2" />
-      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+  User: (p) => (
+    <IconBase {...p}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
     </IconBase>
   ),
-  Sparkles: ({ className }) => (
-    <IconBase className={className}>
-      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z" />
-      <path d="M5 3v4" />
-      <path d="M3 5h4" />
+  Mail: (p) => (
+    <IconBase {...p}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
     </IconBase>
   ),
-  Volume2: ({ className }) => (
-    <IconBase className={className}>
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+  Box: (p) => (
+    <IconBase {...p}>
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+      <path d="M12 12l8-4.5" />
+      <path d="M12 12v9" />
+      <path d="M12 12L4 7.5" />
     </IconBase>
   ),
-  VolumeX: ({ className }) => (
-    <IconBase className={className}>
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      <line x1="22" x2="16" y1="9" y2="15" />
-      <line x1="16" x2="22" y1="9" y2="15" />
+  Menu: (p) => (
+    <IconBase {...p}>
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
     </IconBase>
   ),
-  Github: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-      <path d="M9 18c-4.51 2-5-2-7-2" />
+  X: (p) => (
+    <IconBase {...p}>
+      <path d="M6 6l12 12" />
+      <path d="M18 6L6 18" />
     </IconBase>
   ),
-  Linkedin: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-      <rect width="4" height="12" x="2" y="9" />
-      <circle cx="4" cy="4" r="2" />
-    </IconBase>
-  ),
-  X: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </IconBase>
-  ),
-  ArrowRight: ({ className }) => (
-    <IconBase className={className}>
+  ArrowRight: (p) => (
+    <IconBase {...p}>
       <path d="M5 12h14" />
-      <path d="m12 5 7 7-7 7" />
+      <path d="M13 6l6 6-6 6" />
     </IconBase>
   ),
-  ArrowLeft: ({ className }) => (
-    <IconBase className={className}>
-      <path d="m12 19-7-7 7-7" />
-      <path d="M19 12H5" />
+  ExternalLink: (p) => (
+    <IconBase {...p}>
+      <path d="M14 5h5v5" />
+      <path d="M10 14L19 5" />
+      <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
     </IconBase>
   ),
-  MapPin: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-      <circle cx="12" cy="10" r="3" />
+  Printer: (p) => (
+    <IconBase {...p}>
+      <path d="M6 9V4h12v5" />
+      <rect x="4" y="9" width="16" height="8" rx="2" />
+      <path d="M7 14h10v6H7z" />
     </IconBase>
   ),
-  ChevronRight: ({ className }) => (
-    <IconBase className={className}>
-      <path d="m9 18 6-6-6-6" />
+  Sparkles: (p) => (
+    <IconBase {...p}>
+      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
     </IconBase>
   ),
-  Send: ({ className }) => (
-    <IconBase className={className}>
-      <path d="m22 2-7 20-4-9-9-4Z" />
-      <path d="M22 2 11 13" />
+  Search: (p) => (
+    <IconBase {...p}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.8-3.8" />
     </IconBase>
   ),
-  CheckCircle2: ({ className }) => (
-    <IconBase className={className}>
-      <circle cx="12" cy="12" r="10" />
-      <path d="m9 12 2 2 4-4" />
+  Pin: (p) => (
+    <IconBase {...p}>
+      <path d="M12 17v5" />
+      <path d="M8 4h8l-1 6 3 3H6l3-3-1-6z" />
     </IconBase>
   ),
-  Play: ({ className }) => (
-    <IconBase className={className}>
-      <polygon points="6 3 20 12 6 21 6 3" />
+  Play: (p) => (
+    <IconBase {...p}>
+      <polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none" />
     </IconBase>
   ),
-  Pause: ({ className }) => (
-    <IconBase className={className}>
-      <rect width="4" height="16" x="6" y="4" />
-      <rect width="4" height="16" x="14" y="4" />
+  Send: (p) => (
+    <IconBase {...p}>
+      <path d="M22 2L11 13" />
+      <path d="M22 2l-7 20-4-9-9-4 20-7z" />
     </IconBase>
   ),
-  Award: ({ className }) => (
-    <IconBase className={className}>
-      <circle cx="12" cy="8" r="6" />
-      <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+  Check: (p) => (
+    <IconBase {...p}>
+      <path d="M5 13l4 4L19 7" />
     </IconBase>
   ),
-  Printer: ({ className }) => (
-    <IconBase className={className}>
-      <polyline points="6 9 6 2 18 2 18 9" />
-      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-      <rect width="12" height="8" x="6" y="14" />
+  Compass: (p) => (
+    <IconBase {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" />
     </IconBase>
   ),
-  Compass: ({ className }) => (
-    <IconBase className={className}>
-      <circle cx="12" cy="12" r="10" />
-      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+  Trophy: (p) => (
+    <IconBase {...p}>
+      <path d="M8 21h8" />
+      <path d="M12 17v4" />
+      <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" />
+      <path d="M7 6H4v2a3 3 0 0 0 3 3" />
+      <path d="M17 6h3v2a3 3 0 0 1-3 3" />
     </IconBase>
   ),
-  Home: ({ className }) => (
-    <IconBase className={className}>
-      <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-      <polyline points="9 22 9 12 15 12 15 22" />
+  Moon: (p) => (
+    <IconBase {...p}>
+      <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
     </IconBase>
   ),
-  PanelLeft: ({ className }) => (
-    <IconBase className={className}>
-      <rect width="18" height="18" x="3" y="3" rx="2" />
-      <path d="M9 3v18" />
-    </IconBase>
-  ),
-  Pin: ({ className }) => (
-    <IconBase className={className}>
-      <line x1="12" x2="12" y1="17" y2="22" />
-      <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
-    </IconBase>
-  ),
-  PinOff: ({ className }) => (
-    <IconBase className={className}>
-      <line x1="2" x2="22" y1="2" y2="22" />
-      <line x1="12" x2="12" y1="17" y2="22" />
-      <path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h12" />
-      <path d="M15 9.34V6h1a2 2 0 0 0 0-4H7.89" />
-    </IconBase>
-  ),
-  Eye: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
-    </IconBase>
-  ),
-  Orbit: ({ className }) => (
-    <IconBase className={className}>
-      <circle cx="12" cy="12" r="3" />
-      <circle cx="19" cy="5" r="2" />
-      <circle cx="5" cy="19" r="2" />
-      <path d="M10.4 21.9a10 10 0 0 0 9.941-15.416" />
-      <path d="M13.5 2.1a10 10 0 0 0-9.841 15.416" />
-    </IconBase>
-  ),
-  Search: ({ className }) => (
-    <IconBase className={className}>
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </IconBase>
-  ),
-  GraduationCap: ({ className }) => (
-    <IconBase className={className}>
-      <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
-      <path d="M22 10v6" />
-      <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+  MapPin: (p) => (
+    <IconBase {...p}>
+      <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z" />
+      <circle cx="12" cy="10" r="2.5" />
     </IconBase>
   ),
 };
 
 /* ============================================================================
-   1. PORTFOLIO DATA & BILINGUAL TRANSLATIONS (EN / DE)
+   2. BILINGUAL CONTENT, EMPLOYER CV DATA & TRAVEL DESTINATIONS
    ============================================================================ */
 
 const TRANSLATIONS = {
@@ -235,112 +181,125 @@ const TRANSLATIONS = {
       photography: 'Photo & Video',
       projects: 'Projects',
       travels: 'Travels',
+      about: 'About Me',
       contact: 'Contact',
       mode3d: '3D Park',
-      mode2d: '2D View',
-      backHome: 'Home',
+      mode2d: '2D Mode',
       returnPark: 'Return to 3D Park',
-      explore3d: 'Explore in 3D Park',
-      sidebarNav: 'Navigation',
-      sidebarInteractive: 'Interactive Modes',
-      sidebarLang: 'Language',
-      parkToggleLabel: '3D Park Mode',
-      aiGuideLabel: 'Open AI Guide',
+      aiGuide: 'AI Guide',
+      impressum: 'Legal / Privacy',
       pinSidebar: 'Pin sidebar',
       unpinSidebar: 'Unpin sidebar',
-      openMenu: 'Open navigation sidebar',
+      searchHint: 'Jump…',
     },
     home: {
+      explore3d: 'Explore in 3D Park',
       cards: [
-        { id: 'employers', title: 'For Employers' },
-        { id: 'photography', title: 'Photo & Video' },
-        { id: 'projects', title: 'Projects' },
-        { id: 'travels', title: 'Travels' },
-        { id: 'contact', title: 'Contact' },
+        { id: 'employers', title: 'For Employers', sub: 'CV · Experience · Hackathons' },
+        { id: 'photography', title: 'Photo & Video', sub: 'Drone · Alpine · Visuals' },
+        { id: 'projects', title: 'Projects', sub: 'Software · 3D · Builds' },
+        { id: 'travels', title: 'Travels', sub: 'Interactive 4K Globe' },
+        { id: 'about', title: 'About Me', sub: 'Background · Interests' },
+        { id: 'contact', title: 'Contact', sub: 'Inquiries · Links' },
       ],
     },
     employers: {
-      badge: 'Available for Internships & Working Student Roles',
-      role: 'Computer Science Student — UZH & ETH Zurich (Guest)',
+      tag: 'Career & Curriculum Vitae',
+      roleMain: 'Computer Science Student — UZH | ETH Zürich',
+      roleSub: 'Software Systems & Neuroinformatics',
       location: 'Zurich Area, Switzerland',
-      downloadCv: 'Preview / Print CV',
-      getInTouch: 'Get in Touch',
+      availability: 'Open for Summer 2027 SWE Internship (12–14 weeks) & Working Student roles',
+      viewCv: 'Preview / Print CV',
+      contactBtn: 'Get in Touch',
+      expTitle: 'Experience & Technical Projects',
       eduTitle: 'Education',
-      skillsTitle: 'Core Skills & Stack',
-      hackathonsTitle: 'Hackathons & Initiatives',
-      courseworkLabel: 'Selected Coursework',
+      hackTitle: '2027 Hackathon Roadmap',
+      hackSub: 'Ordered chronologically (earliest first)',
+      skillsTitle: 'Skills & Languages',
       cvModalTitle: 'Curriculum Vitae — Joel Santo',
       printBtn: 'Print / Save PDF',
+      privacyNote: 'Public web edition · Full contact details & references available on request',
+      militaryTitle: 'Military Service',
+      militaryEntry: 'Basic Military Training (Infantry), Swiss Armed Forces · 07/2020 – 11/2020',
+      referencesTitle: 'References & Certificates',
+      referencesText:
+        'Employment references (UBS Switzerland AG, ETH Zurich, SVA Zürich, Schmiedewerk Stooss AG) and academic/language certificates (UZH Transcript, Matura, BM2, EFZ, Cambridge CAE, DELF B1) available on request.',
     },
     photography: {
-      heroTag: 'Aerial & Still Imagery',
-      heroTitle: 'Light, Horizon & Perspective',
-      heroSubtitle: 'Selected photography and calm drone cinematography.',
-      soundOn: 'Ambient Audio: On',
-      soundOff: 'Ambient Audio: Off',
-      filterAll: 'All',
-      filterPhoto: 'Photography',
-      filterDrone: 'Drone Video',
-      ctaTitle: 'Interested in a shoot or aerial footage?',
-      ctaSubtitle: 'Available for portraits, landscapes, and calm drone videography around Zurich and beyond.',
-      ctaButton: 'Book a Shoot',
-      videoNote: 'Atmospheric preview · Drop your MP4 into the <video> slot in code',
+      tag: 'Visual Archive',
+      title: 'Photo & Drone Cinematography',
+      subtitle: 'Calm aerial perspectives, alpine light, and quiet architectural frames.',
+      filters: { all: 'All', drone: 'Drone', landscape: 'Landscape', urban: 'Urban & Minimal' },
+      bookCta: 'Inquire for Photo / Drone Shoot',
+      mediaNote: 'Curated preview — drop real clips & stills into public/media/ anytime.',
     },
     projects: {
+      tag: 'Engineering & Builds',
       title: 'Projects & Achievements',
-      subtitle: 'Selected software builds, app concepts, and upcoming engineering sprints.',
-      filterAll: 'All',
-      filterApps: 'Apps & Games',
-      filterSystems: 'CS & Systems',
-      filterHackathons: 'Hackathons',
-      detailsOpen: 'Close Details',
-      detailsClosed: 'View Details',
-      statusLabels: {
-        'Live v2': 'Live v2',
-        'In Concept / Prototype': 'In Concept / Prototype',
-        'In Concept': 'In Concept',
-        Upcoming: 'Upcoming',
-      },
+      subtitle: 'Selected software engineering builds, 3D systems, and upcoming 2027 concepts.',
+      viewGithub: 'GitHub Profile',
+      statusLabels: { live: 'Live', academic: 'Academic', research: 'ETH Research', concept: 'In Planning' },
     },
     travels: {
-      title: 'Travels',
-      subtitle: 'Orbit the Earth in space to explore visited countries, or select a destination below.',
-      dragHint: 'Drag to orbit · Scroll to zoom · Click any glowing pin',
-      closePanel: 'Close',
-      sampleNote: '25 visited destinations + Switzerland (Home Base) · Real Natural Earth borders',
-      mediaLabel: 'Captured Moments',
-      moonCinematic: 'Moon: Cinematic (10× R)',
-      moonTrue: 'Moon: True Scale (60.3× R)',
-      autoRotateOn: 'Pause Spin',
-      autoRotateOff: 'Resume Spin',
-      searchPlaceholder: 'Filter destinations...',
-      allRegions: 'All',
+      tag: 'Interactive 3D Earth',
+      title: 'Travels & Horizons',
+      subtitle: 'Click directly on any highlighted country to inspect notes · Drag to rotate · Scroll or pinch to zoom.',
+      countriesLabel: 'Countries & Regions',
+      continentsLabel: 'Continents',
+      homeLabel: 'Home Base',
+      moonScaleReal: 'Moon: True Scale',
+      moonScaleClose: 'Moon: Scenic Orbit',
+      autoRotateOn: 'Spin: On',
+      autoRotateOff: 'Spin: Off',
+      loadingMap: 'Loading 4K borders…',
+      selectPrompt: 'Click any teal country on the globe or select from the list below.',
+    },
+    about: {
+      tag: 'About Me',
+      title: 'Joel Santo',
+      subtitle: 'Computer Science Student · Visual Creator · Explorer',
+      bioPlaceholder:
+        '[Placeholder] Personal introduction coming soon — bridging software systems, neuroinformatics, aerial cinematography, and curiosity across 26+ countries.',
+      currentlyTitle: 'Currently',
+      currentlyItems: [
+        'B.Sc. Informatics (Software Systems & Neuroinformatics) at UZH & ETH Zürich',
+        'Preparing for 2027 Swiss & international hackathons (iQuHACK, Hack Winterthur, START Hack)',
+        'Building interactive 3D web experiences & calm aerial cinematography',
+      ],
+      interestsTitle: 'Interests',
+      interests: [
+        'Chess',
+        'Photography & Videography',
+        'Tennis',
+        'Badminton',
+        'Volleyball',
+        'Hiking',
+        'Music',
+        'Travel',
+        'Houseplants',
+      ],
+      photoHint: 'Place profile.png in public/media/profile.png',
     },
     contact: {
-      title: 'Get in Touch',
-      subtitle: 'Whether it is a recruiting inquiry, a photo/drone shoot, or a project idea — feel free to reach out.',
-      categoryLabel: 'Inquiry Category',
-      categories: {
-        general: 'General',
-        employer: 'Recruiting / Employment',
-        photo: 'Photography / Videography Booking',
-        project: 'Project Collaboration',
-      },
+      tag: 'Get in Touch',
+      title: 'Contact',
+      subtitle: 'Recruiting, software collaboration, or photo & drone inquiries.',
+      topics: { general: 'General Inquiry', career: 'Career / Internship', photo: 'Photo & Drone' },
       nameLabel: 'Name',
       namePlaceholder: 'Your name',
       emailLabel: 'Email',
       emailPlaceholder: 'you@example.com',
       messageLabel: 'Message',
-      messagePlaceholder: 'Tell me a bit about what you have in mind...',
+      messagePlaceholder: 'How can I help you?',
       sendBtn: 'Send Message',
-      sentTitle: 'Message Received',
-      sentText: 'Thank you for reaching out! I will get back to you as soon as possible.',
-      sendAnother: 'Send Another Message',
+      sentTitle: 'Message Prepared',
+      sentBody: 'Thanks for reaching out! Email forwarding is being finalized — feel free to also email hello@joelsanto.ch directly.',
+      sendAnother: 'Write Another Message',
       directTitle: 'Direct Channels',
-      basedIn: 'Based in Zurich, Switzerland',
+      directNote: 'Based in the Zurich area (Switzerland). Usually responds within 24–48 hours.',
     },
     park: {
-      controlsHint: 'WASD / Arrows · Shift sprint · Drag to orbit & tilt · R/F pitch · Q/E yaw',
+      controlsHint: 'Click/Tap ground to walk · WASD / Arrows · Drag to orbit · Scroll/Pinch zoom',
       enterPrompt: 'Enter',
       pressE: 'Enter or Click',
       minimapTitle: 'Park Map',
@@ -352,38 +311,43 @@ const TRANSLATIONS = {
       buildings: {
         employers: 'University Hall · Employers',
         photography: 'Glass Photo Studio · Photo & Video',
-        projects: 'Innovation Tech Lab · Projects',
-        travels: 'Observatory Dome · Travels',
-        contact: 'Signal Pavilion · Contact',
+        projects: 'Maker Tech Lab · Projects',
+        travels: 'Airport Terminal · Travels',
+        contact: 'Post Pavilion · Contact',
+        about: 'JS Monument · About Me',
       },
       shortNames: {
-        employers: 'Hall',
-        photography: 'Studio',
-        projects: 'Lab',
-        travels: 'Observatory',
-        contact: 'Pavilion',
+        employers: 'Employers',
+        photography: 'Photo & Video',
+        projects: 'Projects',
+        travels: 'Travels',
+        contact: 'Contact',
+        about: 'About Me',
       },
     },
-    ai: {
-      button: 'AI Guide',
-      title: 'Navigation Concierge',
-      subtitle: 'Powered by Gemini',
-      placeholder: 'Ask where to go or about Joel...',
-      welcome: 'Hi! I am Joel’s navigation guide. Tell me what you are looking for and I will take you right there.',
-      goThere: 'Go there',
-      starters: [
-        { label: "I'm a recruiter", prompt: "I'm a recruiter looking for Joel's CV and CS background." },
-        { label: 'Drone & photo', prompt: 'Show me drone videos and photography.' },
-        { label: 'Where has Joel traveled?', prompt: 'Where has Joel traveled? Show me the 3D globe.' },
-        { label: 'Take me to 3D Park', prompt: 'Take me to the 3D City Park mode!' },
-      ],
+    cmd: {
+      placeholder: 'Search pages or actions…',
+      pagesGroup: 'Pages',
+      actionsGroup: 'Actions',
+      toggle3d: 'Toggle 3D Park Mode',
+      openCv: 'Open Printable CV',
+      toggleLang: 'Switch Language (EN / DE)',
+      openAi: 'Open AI Guide',
+      empty: 'No matching commands.',
     },
-    footer: {
-      impressum: 'Impressum',
-      rights: 'Joel Santo · Zurich, Switzerland',
-      impressumTitle: 'Impressum & Legal Notice',
-      impressumBody:
-        'Responsible for the content of this personal portfolio website:\n\nJoel Santo\nZurich Area, Switzerland\nEmail: hello@joelsanto.ch (placeholder)\n\nDisclaimer: All content, photography, and project descriptions are provided for personal portfolio and informational purposes.',
+    ai: {
+      title: 'Portfolio Guide',
+      subtitle: 'Quick assistant for joelsanto.ch',
+      greeting: 'Hi! Ask me about Joel’s CS background, 2027 internship availability, projects, travels, or jump straight to a section.',
+      placeholder: 'Ask about CV, skills, travels…',
+      chips: ['CV & Experience', '2027 Hackathons', 'Open 3D Park', 'Contact Joel'],
+    },
+    impressum: {
+      title: 'Legal & Privacy Notice (Switzerland)',
+      operator: 'Responsible for content: Joel Santo, Zurich Area, Switzerland (hello@joelsanto.ch).',
+      privacy:
+        'This static portfolio does not use tracking cookies, third-party ad pixels, or invasive analytics. Vector map geometry is loaded from public CDN mirrors for the interactive 3D globe.',
+      copyright: 'All original code, design, and photography © Joel Santo.',
     },
   },
   de: {
@@ -393,112 +357,125 @@ const TRANSLATIONS = {
       photography: 'Foto & Video',
       projects: 'Projekte',
       travels: 'Reisen',
+      about: 'Über mich',
       contact: 'Kontakt',
-      mode3d: '3D-Park',
-      mode2d: '2D-Ansicht',
-      backHome: 'Start',
-      returnPark: 'Zurück zum 3D-Park',
-      explore3d: 'Im 3D-Park erkunden',
-      sidebarNav: 'Navigation',
-      sidebarInteractive: 'Interaktive Modi',
-      sidebarLang: 'Sprache',
-      parkToggleLabel: '3D-Park Modus',
-      aiGuideLabel: 'KI-Guide öffnen',
+      mode3d: '3D Park',
+      mode2d: '2D Modus',
+      returnPark: 'Zurück zum 3D Park',
+      aiGuide: 'KI-Guide',
+      impressum: 'Impressum & Datenschutz',
       pinSidebar: 'Leiste anheften',
       unpinSidebar: 'Leiste lösen',
-      openMenu: 'Navigationsleiste öffnen',
+      searchHint: 'Suche…',
     },
     home: {
+      explore3d: 'Im 3D-Park erkunden',
       cards: [
-        { id: 'employers', title: 'Für Arbeitgeber' },
-        { id: 'photography', title: 'Foto & Video' },
-        { id: 'projects', title: 'Projekte' },
-        { id: 'travels', title: 'Reisen' },
-        { id: 'contact', title: 'Kontakt' },
+        { id: 'employers', title: 'Für Arbeitgeber', sub: 'Lebenslauf · Erfahrung · Hackathons' },
+        { id: 'photography', title: 'Foto & Video', sub: 'Drohne · Alpen · Visuelles' },
+        { id: 'projects', title: 'Projekte', sub: 'Software · 3D · Builds' },
+        { id: 'travels', title: 'Reisen', sub: 'Interaktiver 4K-Globus' },
+        { id: 'about', title: 'Über mich', sub: 'Hintergrund · Interessen' },
+        { id: 'contact', title: 'Kontakt', sub: 'Anfragen · Profile' },
       ],
     },
     employers: {
-      badge: 'Offen für Praktika & Werkstudentenstellen',
-      role: 'Informatikstudent — UZH & ETH Zürich (Gaststudent)',
-      location: 'Raum Zürich, Schweiz',
-      downloadCv: 'CV ansehen / drucken',
-      getInTouch: 'Kontakt aufnehmen',
-      eduTitle: 'Ausbildung',
-      skillsTitle: 'Kernkompetenzen & Stack',
-      hackathonsTitle: 'Hackathons & Initiativen',
-      courseworkLabel: 'Ausgewählte Module',
+      tag: 'Karriere & Lebenslauf',
+      roleMain: 'Informatikstudent — UZH | ETH Zürich',
+      roleSub: 'Softwaresysteme & Neuroinformatik',
+      location: 'Region Zürich, Schweiz',
+      availability: 'Offen für Software-Engineering-Sommerpraktikum 2027 (12–14 Wochen) & Werkstudentenstellen',
+      viewCv: 'Lebenslauf / PDF',
+      contactBtn: 'Kontakt aufnehmen',
+      expTitle: 'Berufserfahrung & IT-Projekte',
+      eduTitle: 'Aus- & Weiterbildung',
+      hackTitle: 'Hackathon-Planung 2027',
+      hackSub: 'Chronologisch sortiert (frühester Termin zuerst)',
+      skillsTitle: 'Kompetenzen & Sprachen',
       cvModalTitle: 'Lebenslauf — Joel Santo',
       printBtn: 'Drucken / Als PDF speichern',
+      privacyNote: 'Öffentliche Web-Version · Vollständige Kontaktdaten & Arbeitszeugnisse auf Anfrage',
+      militaryTitle: 'Militärdienst',
+      militaryEntry: 'Rekrutenschule (Infanterist), Schweizer Armee · 07/2020 – 11/2020',
+      referencesTitle: 'Beilagen & Zeugnisse',
+      referencesText:
+        'Arbeitszeugnisse (UBS Switzerland AG, ETH Zürich, SVA Zürich, Schmiedewerk Stooss AG) sowie Diplome & Nachweise (UZH Leistungsausweis, Matura, BM2, EFZ, Cambridge CAE, DELF B1) auf Anfrage.',
     },
     photography: {
-      heroTag: 'Fotografie & Luftaufnahmen',
-      heroTitle: 'Licht, Horizont & Perspektive',
-      heroSubtitle: 'Ausgewählte Fotografie und ruhige Drohnen-Videografie.',
-      soundOn: 'Ambient-Audio: Ein',
-      soundOff: 'Ambient-Audio: Aus',
-      filterAll: 'Alle',
-      filterPhoto: 'Fotografie',
-      filterDrone: 'Drohnen-Video',
-      ctaTitle: 'Interesse an einem Shooting oder Luftaufnahmen?',
-      ctaSubtitle: 'Verfügbar für Portraits, Landschaften und ruhige Drohnen-Videos im Raum Zürich und darüber hinaus.',
-      ctaButton: 'Shooting anfragen',
-      videoNote: 'Atmosphärische Vorschau · Eigenes MP4 einfach im <video>-Slot einfügen',
+      tag: 'Visuelles Archiv',
+      title: 'Foto & Drohnen-Videografie',
+      subtitle: 'Ruhige Luftaufnahmen, alpines Licht und minimalistische Architektur.',
+      filters: { all: 'Alle', drone: 'Drohne', landscape: 'Landschaft', urban: 'Urban & Minimal' },
+      bookCta: 'Foto- / Drohnen-Anfrage senden',
+      mediaNote: 'Kuratiertes Vorschau-Raster — echte Fotos & Clips lassen sich jederzeit in public/media/ ablegen.',
     },
     projects: {
-      title: 'Projekte & Meilensteine',
-      subtitle: 'Ausgewählte Software-Projekte, App-Konzepte und kommende Hackathons.',
-      filterAll: 'Alle',
-      filterApps: 'Apps & Games',
-      filterSystems: 'CS & Systeme',
-      filterHackathons: 'Hackathons',
-      detailsOpen: 'Details schliessen',
-      detailsClosed: 'Details anzeigen',
-      statusLabels: {
-        'Live v2': 'Live v2',
-        'In Concept / Prototype': 'Konzept / Prototyp',
-        'In Concept': 'Konzept',
-        Upcoming: 'Geplant',
-      },
+      tag: 'Software & Builds',
+      title: 'Projekte & Erfolge',
+      subtitle: 'Ausgewählte Softwareprojekte, 3D-Systeme und geplante Builds für 2027.',
+      viewGithub: 'GitHub-Profil',
+      statusLabels: { live: 'Live', academic: 'Studium', research: 'ETH-Forschung', concept: 'In Planung' },
     },
     travels: {
-      title: 'Reisen',
-      subtitle: 'Drehe die Erde im Weltraum, um besuchte Länder zu entdecken, oder wähle unten ein Ziel.',
-      dragHint: 'Ziehen zum Drehen · Scrollen zum Zoomen · Pin anklicken',
-      closePanel: 'Schliessen',
-      sampleNote: '25 besuchte Ziele + Schweiz (Zuhause) · Echte Natural-Earth-Grenzen',
-      mediaLabel: 'Eindrücke',
-      moonCinematic: 'Mond: Kinomatisch (10× R)',
-      moonTrue: 'Mond: Echtmassstab (60.3× R)',
-      autoRotateOn: 'Rotation pausieren',
-      autoRotateOff: 'Rotation starten',
-      searchPlaceholder: 'Reiseziele filtern...',
-      allRegions: 'Alle',
+      tag: 'Interaktive 3D-Erde',
+      title: 'Reisen & Horizonte',
+      subtitle: 'Klicke direkt auf ein markiertes Land für Details · Ziehen zum Drehen · Scrollen oder Pinch zum Zoomen.',
+      countriesLabel: 'Länder & Regionen',
+      continentsLabel: 'Kontinente',
+      homeLabel: 'Heimat',
+      moonScaleReal: 'Mond: Echter Massstab',
+      moonScaleClose: 'Mond: Nahansicht',
+      autoRotateOn: 'Rotation: Ein',
+      autoRotateOff: 'Rotation: Aus',
+      loadingMap: 'Lade 4K-Ländergrenzen…',
+      selectPrompt: 'Klicke auf ein türkis markiertes Land auf dem Globus oder wähle unten einen Eintrag.',
+    },
+    about: {
+      tag: 'Über mich',
+      title: 'Joel Santo',
+      subtitle: 'Informatikstudent · Fotografie & Drohne · Weltenbummler',
+      bioPlaceholder:
+        '[Platzhalter] Persönlicher Vorstellungstext folgt bald — zwischen Softwaresystemen, Neuroinformatik, ruhiger Drohnen-Videografie und über 26 bereisten Ländern.',
+      currentlyTitle: 'Aktuell',
+      currentlyItems: [
+        'BSc Informatik (Major Softwaresysteme, Minor Neuroinformatik) an der UZH & ETH Zürich',
+        'Vorbereitung auf die Schweizer & internationalen Hackathons 2027 (iQuHACK, Hack Winterthur, START Hack)',
+        'Aufbau interaktiver 3D-Webprojekte sowie Fotografie & ruhiger Drohnen-Aufnahmen',
+      ],
+      interestsTitle: 'Interessen',
+      interests: [
+        'Schach',
+        'Foto- & Videografie',
+        'Tennis',
+        'Badminton',
+        'Volleyball',
+        'Wandern',
+        'Musik',
+        'Reisen',
+        'Zimmerpflanzen',
+      ],
+      photoHint: 'Lege profile.png unter public/media/profile.png ab',
     },
     contact: {
+      tag: 'Nachricht senden',
       title: 'Kontakt',
-      subtitle: 'Ob Praktikum, Foto-/Drohnen-Anfrage oder Projektidee — ich freue mich über deine Nachricht.',
-      categoryLabel: 'Anfrage-Kategorie',
-      categories: {
-        general: 'Allgemein',
-        employer: 'Recruiting / Anstellung',
-        photo: 'Fotografie / Videografie Buchung',
-        project: 'Projekt-Zusammenarbeit',
-      },
+      subtitle: 'Für Recruiting, Software-Zusammenarbeit oder Foto- & Drohnenprojekte.',
+      topics: { general: 'Allgemeine Anfrage', career: 'Karriere / Praktikum', photo: 'Foto & Drohne' },
       nameLabel: 'Name',
-      namePlaceholder: 'Dein Name',
+      namePlaceholder: 'Ihr Name',
       emailLabel: 'E-Mail',
-      emailPlaceholder: 'du@beispiel.ch',
+      emailPlaceholder: 'name@beispiel.ch',
       messageLabel: 'Nachricht',
-      messagePlaceholder: 'Erzähl mir kurz, worum es geht...',
+      messagePlaceholder: 'Wie kann ich Ihnen weiterhelfen?',
       sendBtn: 'Nachricht senden',
-      sentTitle: 'Nachricht erhalten',
-      sentText: 'Vielen Dank für deine Nachricht! Ich melde mich so bald wie möglich zurück.',
-      sendAnother: 'Weitere Nachricht senden',
+      sentTitle: 'Nachricht bereitgestellt',
+      sentBody: 'Vielen Dank für Ihre Nachricht! Die automatische Weiterleitung wird aktuell eingerichtet — schreiben Sie gerne auch direkt an hello@joelsanto.ch.',
+      sendAnother: 'Weitere Nachricht schreiben',
       directTitle: 'Direkte Kanäle',
-      basedIn: 'Zuhause im Raum Zürich, Schweiz',
+      directNote: 'Standort Region Zürich (Schweiz). Antwort in der Regel innerhalb von 24–48 Stunden.',
     },
     park: {
-      controlsHint: 'WASD / Pfeile · Shift Sprint · Ziehen für Kamera & Winkel · R/F Neigung · Q/E Drehen',
+      controlsHint: 'Boden klicken/tippen zum Laufen · WASD / Pfeile · Ziehen für Kamera · Scroll/Pinch Zoom',
       enterPrompt: 'Betreten',
       pressE: 'Enter oder Klicken',
       minimapTitle: 'Park-Karte',
@@ -510,297 +487,348 @@ const TRANSLATIONS = {
       buildings: {
         employers: 'Uni-Halle · Arbeitgeber',
         photography: 'Glas-Fotostudio · Foto & Video',
-        projects: 'Innovation Tech Lab · Projekte',
-        travels: 'Observatorium · Reisen',
-        contact: 'Signal-Pavillon · Kontakt',
+        projects: 'Maker Tech Lab · Projekte',
+        travels: 'Flughafen-Terminal · Reisen',
+        contact: 'Post-Pavillon · Kontakt',
+        about: 'JS-Monument · Über mich',
       },
       shortNames: {
-        employers: 'Halle',
-        photography: 'Studio',
-        projects: 'Lab',
-        travels: 'Observatorium',
-        contact: 'Pavillon',
+        employers: 'Arbeitgeber',
+        photography: 'Foto & Video',
+        projects: 'Projekte',
+        travels: 'Reisen',
+        contact: 'Kontakt',
+        about: 'Über mich',
       },
     },
-    ai: {
-      button: 'KI-Guide',
-      title: 'Navigations-Concierge',
-      subtitle: 'Powered by Gemini',
-      placeholder: 'Frag mich wohin oder über Joel...',
-      welcome: 'Hi! Ich bin Joels Navigations-Guide. Sag mir kurz, was du suchst, und ich bringe dich direkt hin.',
-      goThere: 'Dorthin gehen',
-      starters: [
-        { label: 'Ich bin Recruiter', prompt: 'Ich bin Recruiter und suche Joels CV und Informatik-Profil.' },
-        { label: 'Drohne & Fotos', prompt: 'Zeig mir Drohnen-Videos und Fotografie.' },
-        { label: 'Wo war Joel?', prompt: 'Wo ist Joel gereist? Zeig mir den 3D-Globus.' },
-        { label: 'Zum 3D-Park', prompt: 'Bring mich in den 3D-Stadtpark Modus!' },
-      ],
+    cmd: {
+      placeholder: 'Seiten oder Aktionen suchen…',
+      pagesGroup: 'Seiten',
+      actionsGroup: 'Aktionen',
+      toggle3d: '3D-Park umschalten',
+      openCv: 'Druckbaren Lebenslauf öffnen',
+      toggleLang: 'Sprache wechseln (EN / DE)',
+      openAi: 'KI-Guide öffnen',
+      empty: 'Keine passenden Befehle.',
     },
-    footer: {
-      impressum: 'Impressum',
-      rights: 'Joel Santo · Zürich, Schweiz',
-      impressumTitle: 'Impressum & Rechtliches',
-      impressumBody:
-        'Verantwortlich für den Inhalt dieser persönlichen Portfolio-Website:\n\nJoel Santo\nRaum Zürich, Schweiz\nE-Mail: hello@joelsanto.ch (Platzhalter)\n\nHaftungsausschluss: Alle Inhalte, Fotografien und Projektbeschreibungen dienen rein persönlichen Portfolio- und Informationszwecken.',
+    ai: {
+      title: 'Portfolio-Guide',
+      subtitle: 'Schnell-Assistent für joelsanto.ch',
+      greeting: 'Hallo! Frag mich nach Joels Informatik-Hintergrund, Praktikum 2027, Projekten oder Reisen — oder spring direkt zu einer Seite.',
+      placeholder: 'Frage zu CV, Skills, Reisen…',
+      chips: ['CV & Erfahrung', 'Hackathons 2027', '3D Park öffnen', 'Kontakt'],
+    },
+    impressum: {
+      title: 'Impressum & Datenschutz (Schweiz)',
+      operator: 'Verantwortlich für den Inhalt: Joel Santo, Region Zürich, Schweiz (hello@joelsanto.ch).',
+      privacy:
+        'Diese statische Website setzt keine Tracking-Cookies, Werbe-Pixel oder invasiven Analytics ein. Für den 3D-Globus werden öffentliche Vektorkartendaten über CDN geladen.',
+      copyright: 'Eigener Code, Design und Fotografien © Joel Santo.',
     },
   },
 };
 
 const EMPLOYER_DATA = {
+  summary: {
+    en: 'Second-year Computer Science student (UZH, with ETH Zurich guest coursework) combining a Swiss commercial apprenticeship (Kaufmann EFZ), economics BM2, and practical experience at UBS, ETH Zurich, and SVA Zürich. Strong in analytical problem-solving, structured processes, and modern software systems.',
+    de: 'Informatikstudent im 2. Studienjahr (UZH, mit Gastmodulen an der ETH Zürich), kaufmännische Grundbildung (Kaufmann EFZ), Wirtschafts-BM2 sowie Praxiserfahrung bei der UBS, der ETH Zürich und der SVA Zürich. Verbindet strukturiertes Prozessverständnis mit analytischer Problemlösung und moderner Softwareentwicklung.',
+  },
   education: [
     {
-      institution: 'University of Zurich (UZH)',
-      degree: { en: 'B.Sc. in Computer Science / Informatics', de: 'B.Sc. in Informatik' },
-      period: '2024 – Present',
-      coursework: [
-        'Mathematics I+II (Linear Algebra, Calculus)',
-        'Statistics & Probability',
-        'Foundations of Computing I+II (Discrete Math, Logic, Algorithms)',
-        'Informatics I (Python) & II (Algorithms & Data Structures, C++)',
-        'Software Construction',
-        'Computer Networks & Distributed Systems',
-      ],
+      institution: 'University of Zurich (UZH) & ETH Zürich (Guest)',
+      period: '09/2025 – Present',
+      degree: {
+        en: 'B.Sc. Informatics — Major Software Systems, Minor Neuroinformatics (Exp. Summer 2028)',
+        de: 'BSc Informatik — Major Softwaresysteme, Minor Neuroinformatik (vorauss. Sommer 2028)',
+      },
+      details: {
+        en: 'Core coursework: Software Construction, Algorithms & Data Structures (C++), Computer Networks & Distributed Systems, Theoretical CS, Neuroinformatics, Neuromorphic Engineering (ETH). Spring 2027: Software Engineering (+ Lab), Database Systems, Introduction to AI.',
+        de: 'Kernmodule: Software Construction, Algorithmen & Datenstrukturen (C++), Computernetzwerke & Verteilte Systeme, Theoretische Informatik, Neuroinformatik, Neuromorphic Engineering (ETH). FS 2027: Software Engineering (+ Lab), Datenbanksysteme, Introduction to AI.',
+      },
     },
     {
-      institution: 'ETH Zurich',
-      degree: { en: 'Guest Student — Neuroinformatics & Hardware', de: 'Gaststudent — Neuroinformatik & Hardware' },
-      period: '2025 – Present',
-      coursework: ['Neuromorphic Engineering', 'Neuroinformatics'],
+      institution: 'Kantonale Maturitätsschule für Erwachsene (KME), Zürich',
+      period: '08/2022 – 07/2024',
+      degree: {
+        en: 'Swiss Matura — Focus: Physics & Applied Mathematics',
+        de: 'Gymnasiale Maturität — Schwerpunkt Physik & Anwendung der Mathematik',
+      },
+      details: { en: '', de: '' },
+    },
+    {
+      institution: 'KV Zürich Business School',
+      period: '08/2019 – 07/2020',
+      degree: {
+        en: 'Federal Vocational Baccalaureate (BM2), Economics',
+        de: 'Berufsmaturität (BM2), Ausrichtung Wirtschaft',
+      },
+      details: { en: '', de: '' },
     },
   ],
-  skills: [
+  experience: [
     {
-      group: { en: 'Languages & Core CS', de: 'Sprachen & Kerninformatik' },
-      items: ['Python', 'C++', 'JavaScript / TypeScript', 'Algorithms & Data Structures', 'Computer Networks'],
+      org: 'University of Zurich (UZH)',
+      period: '09/2026 – Present',
+      role: {
+        en: 'Software Construction — Team Engineering Projects (3-Person Team)',
+        de: 'Software Construction — Team-Softwareprojekte (3er-Team)',
+      },
+      bullets: {
+        en: [
+          'Coordinated GitLab workflows (branching, merge requests, task distribution) across three semester assignments.',
+          'Co-developed an object/testing framework and extended a language interpreter (type checking, structs, arrays, CLI debugger) in Python; debugged and conformance-tested a Python/Java stack VM.',
+        ],
+        de: [
+          'Koordination von Aufgabenverteilung, GitLab-Repository und Merge-Workflows über drei Semester-Assignments.',
+          'Mitentwicklung eines Objekt- und Testsystems sowie Erweiterung eines Sprach-Interpreters (Typprüfung, Structs, Arrays, CLI-Debugger) in Python; Debugging und Konformitätstests einer Stack-VM (Python/Java).',
+        ],
+      },
     },
     {
-      group: { en: 'Systems & Math', de: 'Systeme & Mathematik' },
-      items: ['Distributed Systems', 'Linear Algebra', 'Statistics & Probability', 'Neuromorphic Systems'],
+      org: 'UBS Switzerland AG, Zürich',
+      period: '10/2024 – 08/2025',
+      role: {
+        en: 'Client Manager Private Clients (Credit Suisse Integration, 100%)',
+        de: 'Client Manager Private Clients (Credit Suisse Integration, 100%)',
+      },
+      bullets: {
+        en: [
+          'Client advisory (phone & branches) and cross-team interface coordination during the Credit Suisse–UBS migration.',
+          'Resolved complex operational cases under strict quality, risk, and compliance standards; supported onboarding of new team members.',
+        ],
+        de: [
+          'Kundenbetreuung (Telefon & Filialen) und Schnittstellenarbeit während der Credit-Suisse-Migration.',
+          'Lösung komplexer Prozessfälle unter hohen Qualitäts-, Risiko- und Compliance-Standards sowie Unterstützung beim Onboarding neuer Teammitglieder.',
+        ],
+      },
     },
     {
-      group: { en: 'Web, 3D & Tooling', de: 'Web, 3D & Tooling' },
-      items: ['React & Tailwind CSS', 'Three.js / WebGL', 'Git & Open Source', 'Gemini AI API'],
+      org: 'ETH Zürich — Entomological Collection',
+      period: '03–06/2021 & 02–05/2022',
+      role: {
+        en: 'Digitization & 3D Imaging Assistant (Civil Service)',
+        de: 'Digitalisierungsprojekt & 3D-Imaging (Zivildienst)',
+      },
+      bullets: {
+        en: [
+          'Installed and operated the DISC3D optical 3D scanner to generate high-resolution 3D research models.',
+          'Structured database transcription, data quality verification, and georeferencing of historical specimen archives.',
+        ],
+        de: [
+          'Installation und Betrieb des optischen 3D-Insektenscanners DISC3D sowie Generierung hochauflösender 3D-Modelle.',
+          'Strukturierte Datenbankerfassung, Qualitätsprüfung und Georeferenzierung historischer Sammlungsdaten.',
+        ],
+      },
+    },
+    {
+      org: 'SVA Zürich (via Job Impuls AG)',
+      period: '10/2021 – 02/2022',
+      role: {
+        en: 'Claims Processing Clerk (100%, temporary)',
+        de: 'Sachbearbeiter Zusatzleistungen (100%, befristet)',
+      },
+      bullets: {
+        en: [
+          'Analyzed, verified, and processed statutory benefit claims with high precision under strict legal guidelines.',
+        ],
+        de: [
+          'Prüfung, Analyse und präzise Abwicklung von Neuanträgen unter strengen gesetzlichen Vorgaben.',
+        ],
+      },
+    },
+    {
+      org: 'Schmiedewerk Stooss AG, Hedingen',
+      period: '08/2015 – 07/2019',
+      role: {
+        en: 'Commercial Apprentice (Kaufmann EFZ, E-Profil, MEM) & Pre-Apprenticeship',
+        de: 'Lehre Kaufmann EFZ (E-Profil, MEM) & Vorpraktikum',
+      },
+      bullets: {
+        en: [
+          'Three-year commercial apprenticeship (after 1-year pre-apprenticeship) across Sales, Accounting, Logistics, Archive, and Reception in an international industrial company.',
+          'Daily order management, master-data maintenance, and hands-on experience with SAP Business One.',
+        ],
+        de: [
+          'Dreijährige Grundbildung (nach 1-jährigem Vorpraktikum) in Verkauf, Buchhaltung, Logistik, Archiv und Empfang in einem international tätigen Industriebetrieb.',
+          'Tägliche Auftrags- und Stammdatenpflege sowie Praxiserfahrung mit SAP Business One.',
+        ],
+      },
     },
   ],
   hackathons: [
     {
+      date: '29–31 Jan 2027',
+      name: 'MIT iQuHACK (Remote) / Global Game Jam (ETH)',
+      location: 'Online / ETH Zürich',
+      focus: { en: 'Quantum Computing Simulators (Python) or 48h Game Dev', de: 'Quantencomputing-Simulatoren (Python) oder 48h Game Dev' },
+    },
+    {
+      date: '12–14 Feb 2027',
       name: 'Hack Winterthur 2027',
-      date: 'Feb 2027 · ZHAW Winterthur',
-      desc: {
-        en: '48-hour multidisciplinary student hackathon tackling real-world Swiss corporate challenges.',
-        de: '48-Stunden interdisziplinärer Studenten-Hackathon zu realen Schweizer Unternehmens-Challenges.',
-      },
+      location: 'ZHAW Winterthur',
+      focus: { en: '48h Interdisciplinary Swiss Corporate Challenges', de: '48h Interdisziplinäre Schweizer Firmen-Challenges' },
     },
     {
+      date: '17–19 Mar 2027',
       name: 'START Hack 2027',
-      date: 'Mar 2027 · St. Gallen',
-      desc: {
-        en: 'Flagship 36-hour European student hackathon focused on rapid end-to-end prototyping.',
-        de: 'Europas führender 36-Stunden Studenten-Hackathon mit Fokus auf schnelles End-to-End-Prototyping.',
-      },
+      location: 'St. Gallen',
+      focus: { en: '36h Flagship European Student Hackathon', de: '36h Europäischer Flagship-Studentenhackathon' },
+    },
+  ],
+  skills: [
+    {
+      group: { en: 'Programming', de: 'Programmierung' },
+      items: ['Python (primary)', 'C++ (Algorithms)', 'Java (basics)', 'JavaScript / React', 'Three.js / WebGL'],
     },
     {
-      name: 'MIT iQuHACK / Global Game Jam',
-      date: 'Jan 2027 · Remote / ETH Zurich',
-      desc: {
-        en: 'Quantum computing simulator sprint (Python/Qiskit) & 48-hour rapid game prototyping.',
-        de: 'Quantum-Computing-Simulator-Sprint (Python/Qiskit) & 48-Stunden Game-Prototyping.',
-      },
+      group: { en: 'Tools & Systems', de: 'Tools & Systeme' },
+      items: ['Git & GitLab', 'VS Code', 'SAP Business One', 'MS 365', 'Adobe Lightroom / Photoshop / Premiere Pro'],
+    },
+    {
+      group: { en: 'Languages', de: 'Sprachen' },
+      items: ['German (Native)', 'English (Fluent / C2)', 'French (B1–B2)', 'Italian (A2)'],
     },
   ],
 };
 
-const MEDIA_ITEMS = [
+const PROJECTS_DATA = [
   {
-    id: 'm1',
-    type: 'drone',
-    title: { en: 'Atlantic Twilight Drift', de: 'Atlantik-Dämmerung' },
-    location: 'Algarve, Portugal',
-    meta: '4K 60fps · Aerial Drone',
-    aspect: 'aspect-[16/10]',
-    gradient: 'from-[#0f2933] via-[#1c4b57] to-[#13202a]',
+    id: 'portfolio-3d',
+    status: 'live',
+    title: 'joelsanto.ch — 3D Park & 4K Space Globe',
+    stack: ['React', 'Tailwind CSS', 'Three.js', 'TopoJSON'],
+    desc: {
+      en: 'Bilingual personal portfolio pairing a calm 2D interface with an interactive 3D twilight park, click-to-walk navigation, and a progressive 4K Earth-Moon travel globe.',
+      de: 'Zweisprachiges Portfolio, das eine ruhige 2D-Oberfläche mit einem interaktiven 3D-Park, Click-to-Walk-Steuerung und einem progressiven 4K-Erde-Mond-Globus verbindet.',
+    },
+    link: 'https://github.com/joelandreasanto/joel-portfolio-website',
   },
   {
-    id: 'm2',
-    type: 'photo',
-    title: { en: 'Alpine Mist at Dawn', de: 'Alpennebel im Morgengrauen' },
-    location: 'Engadin, Switzerland',
-    meta: '35mm · f/2.8 · ISO 100',
-    aspect: 'aspect-[4/5]',
-    gradient: 'from-[#1a2230] via-[#2b3c4d] to-[#141a22]',
+    id: 'uzh-swc',
+    status: 'academic',
+    title: 'Language Interpreter & Stack-VM Tooling (UZH)',
+    stack: ['Python', 'Java', 'GitLab CI', 'OOP'],
+    desc: {
+      en: 'Three-person Software Construction engineering sequence: custom OOP & unit-testing framework, interpreter extensions (type checking, structs, CLI debugger), and stack-VM conformance debugging.',
+      de: 'Teamprojekt im Modul Software Construction (UZH): eigenes OOP- & Testsystem, Erweiterung eines Sprach-Interpreters (Typprüfung, Structs, CLI-Debugger) sowie Debugging einer Stack-VM.',
+    },
+    link: 'https://github.com/joelandreasanto',
   },
   {
-    id: 'm3',
-    type: 'photo',
-    title: { en: 'Quiet Harbor Reflections', de: 'Stille Hafenreflexionen' },
-    location: 'Lake Zurich, Switzerland',
-    meta: '50mm · f/2.0 · Golden Hour',
-    aspect: 'aspect-[4/3]',
-    gradient: 'from-[#1b2832] via-[#264653] to-[#16191e]',
+    id: 'eth-disc3d',
+    status: 'research',
+    title: 'ETH Zürich — DISC3D Entomological Digitization',
+    stack: ['DISC3D Optical Scanner', '3D Reconstruction', 'Georeferencing'],
+    desc: {
+      en: 'Installed and operated an optical 3D imaging pipeline for ETH Zurich’s Entomological Collection, generating high-resolution 3D specimen models and validating historical metadata.',
+      de: 'Aufbau und Betrieb des optischen 3D-Scanners DISC3D an der Entomologischen Sammlung der ETH Zürich inklusive hochauflösender 3D-Modelle und Georeferenzierung.',
+    },
+    link: null,
   },
   {
-    id: 'm4',
-    type: 'drone',
-    title: { en: 'Lagoon Top-Down', de: 'Lagune von oben' },
-    location: 'Palawan, Philippines',
-    meta: '4K 30fps · Top-Down Aerial',
-    aspect: 'aspect-[16/10]',
-    gradient: 'from-[#12262e] via-[#1e3d48] to-[#16191e]',
-  },
-  {
-    id: 'm5',
-    type: 'photo',
-    title: { en: 'Volcanic Basalt & Mist', de: 'Basaltküste & Nebel' },
-    location: 'Azores, Portugal',
-    meta: '28mm · f/4.0 · Overcast',
-    aspect: 'aspect-[4/5]',
-    gradient: 'from-[#1d232b] via-[#2d3845] to-[#16191e]',
-  },
-  {
-    id: 'm6',
-    type: 'drone',
-    title: { en: 'Dunes at Last Light', de: 'Dünen im letzten Licht' },
-    location: 'Merzouga, Morocco',
-    meta: '4K 60fps · Slow Motion',
-    aspect: 'aspect-[4/3]',
-    gradient: 'from-[#28211b] via-[#3d3126] to-[#16191e]',
+    id: 'braingain',
+    status: 'concept',
+    title: 'Braingain — Daily Logic & Virtual Escape Rooms',
+    stack: ['Mobile App Concept', 'Procedural Puzzles', 'Game Design'],
+    desc: {
+      en: 'Concept for a clean, healthy daily brain-training app combining algorithmic mini-puzzles (Wordle, Sudoku, Math, Reaction, Chess tactics) into asynchronous friend escape rooms.',
+      de: 'Konzept für eine cleane Denkspiel-App, die algorithmische Mini-Puzzles (Wordle, Sudoku, Mathe, Reaktion, Schach-Taktik) in virtuelle Escape Rooms mit Freunden verbindet.',
+    },
+    link: null,
   },
 ];
 
-const PROJECTS_DATA = [
+const GALLERY_ITEMS = [
   {
     id: 'p1',
-    category: 'systems',
-    status: 'Live v2',
-    title: { en: 'Personal 3D Portfolio', de: 'Persönliches 3D-Portfolio' },
-    short: {
-      en: 'Dual 2D/3D personal storefront with a 110×110 Three.js twilight park, realistic 3D Earth in space, EN/DE i18n, and Gemini AI concierge.',
-      de: 'Duales 2D/3D-Portfolio mit 110×110 Three.js-Abendpark, realistischer 3D-Erde im Weltraum, EN/DE-Sprachwechsel und Gemini KI-Concierge.',
-    },
-    details: {
-      en: 'Built with React, Tailwind CSS, and Three.js featuring Natural Earth world border rendering, multi-part 3D architecture with connected stone avenues and camera-angle controls, synthesized Web Audio soundscapes, and clean WebGL disposal.',
-      de: 'Entwickelt mit React, Tailwind CSS und Three.js inklusive Natural-Earth-Weltkarte, mehrteiliger 3D-Architektur mit verbundenen Steinwegen und Kamera-Winkel-Steuerung, Web-Audio-Soundscape und sauberem WebGL-Cleanup.',
-    },
-    tags: ['React', 'Three.js', 'WebGL', 'Tailwind CSS', 'Gemini API'],
+    cat: 'drone',
+    title: { en: 'Alpine Ridge at First Light', de: 'Alpiner Grat im ersten Licht' },
+    loc: 'Bernese Oberland, CH',
+    specs: 'Aerial · 24mm · f/2.8',
+    grad: 'from-[#1B3A4B] via-[#1E2E3A] to-[#131820]',
   },
   {
     id: 'p2',
-    category: 'apps',
-    status: 'In Concept / Prototype',
-    title: { en: 'Braingain', de: 'Braingain' },
-    short: {
-      en: 'Healthy daily brain-training app combining Wordle-style puzzles, Sudoku, chess riddles, reflex bursts, and virtual escape rooms.',
-      de: 'Gesunde tägliche Brain-Training-App mit Wort-Rätseln, Sudoku, Schach-Puzzles, Reaktions-Spielen und virtuellen Escape Rooms.',
-    },
-    details: {
-      en: 'Designed around a guilt-free daily habit loop with unified XP progression across fast reflex games and deep logic puzzles, culminating in chained multi-stage virtual escape rooms.',
-      de: 'Aufgebaut rund um eine positive tägliche Routine mit vereintem XP-System über schnelle Reaktions- und Logikspiele hinweg bis hin zu mehrstufigen virtuellen Escape Rooms.',
-    },
-    tags: ['Mobile App', 'Game Design', 'Algorithms', 'UX'],
+    cat: 'landscape',
+    title: { en: 'Atlantic Mist over Madeira', de: 'Atlantiknebel über Madeira' },
+    loc: 'Madeira, PT',
+    specs: 'Stills · 50mm · ISO 100',
+    grad: 'from-[#163832] via-[#1C2A30] to-[#131820]',
   },
   {
     id: 'p3',
-    category: 'apps',
-    status: 'In Concept',
-    title: { en: 'Friends with Challenges', de: 'Friends with Challenges' },
-    short: {
-      en: 'Casual friend-group accountability leagues, honor-system bets, shared leaderboards, and year-end wrapped recaps.',
-      de: 'Lockere Freundesgruppen-Challenges, gemeinsame Ranglisten, Ehren-Wetten und ein witziger Jahresrückblick.',
-    },
-    details: {
-      en: 'Bridges the gap between strict fitness trackers and messy WhatsApp groups. Built for organic network effects with zero-friction invites and optional ADHD-friendly body-doubling sprints.',
-      de: 'Schliesst die Lücke zwischen strikten Fitness-Trackern und chaotischen WhatsApp-Gruppen. Konzipiert für einfache Einladungen und optionale Fokus-Sprints.',
-    },
-    tags: ['Social Product', 'Accountability', 'Product Strategy'],
+    cat: 'drone',
+    title: { en: 'Volcanic Coastline Top-Down', de: 'Vulkanische Küste aus der Vogelperspektive' },
+    loc: 'Indonesia',
+    specs: 'Aerial · 4K 60fps · ND16',
+    grad: 'from-[#12403F] via-[#1A2934] to-[#12161E]',
   },
   {
     id: 'p4',
-    category: 'hackathons',
-    status: 'Upcoming',
-    title: { en: '2027 Swiss Hackathon Roadmap', de: '2027 Schweizer Hackathon-Roadmap' },
-    short: {
-      en: 'Scheduled engineering sprints: MIT iQuHACK / Global Game Jam (Jan), Hack Winterthur (Feb), and START Hack St. Gallen (Mar).',
-      de: 'Geplante Engineering-Sprints: MIT iQuHACK / Global Game Jam (Jan), Hack Winterthur (Feb) und START Hack St. Gallen (Mär).',
-    },
-    details: {
-      en: 'Focusing on end-to-end prototyping, rapid team execution, and shipping tangible technical demos across AI, game dev, and quantum computing.',
-      de: 'Fokus auf End-to-End-Prototyping, schnelle Teamarbeit und greifbare technische Demos in den Bereichen AI, Game Dev und Quantum Computing.',
-    },
-    tags: ['Python', 'Prototyping', 'Team Sprints', 'Switzerland'],
+    cat: 'urban',
+    title: { en: 'Evening Symmetry in Zurich', de: 'Abendliche Symmetrie in Zürich' },
+    loc: 'Zürich, CH',
+    specs: 'Architecture · 35mm · f/4',
+    grad: 'from-[#222B3A] via-[#1C222D] to-[#14171D]',
+  },
+  {
+    id: 'p5',
+    cat: 'landscape',
+    title: { en: 'Nordic Fjord Silence', de: 'Stille im nordischen Fjord' },
+    loc: 'Norway',
+    specs: 'Landscape · 28mm · Blue Hour',
+    grad: 'from-[#183344] via-[#1D2836] to-[#12161E]',
+  },
+  {
+    id: 'p6',
+    cat: 'urban',
+    title: { en: 'Glass & Horizon', de: 'Glas & Horizont' },
+    loc: 'Singapore',
+    specs: 'Minimal · 70mm · Twilight',
+    grad: 'from-[#1A383B] via-[#1F2533] to-[#14171E]',
   },
 ];
 
-/* Joel's 25 visited countries/regions + Switzerland (Home Base) */
+// Visited Countries & Regions (Full Indonesia + Malaysia included; England clipped inside UK)
 const TRAVEL_DESTINATIONS = [
-  { id: 'ch', iso: '756', isHome: true, continent: 'Europe', name: { en: 'Switzerland', de: 'Schweiz' }, region: { en: 'Zurich & Alps · Home Base', de: 'Zürich & Alpen · Zuhause' }, lat: 46.82, lng: 8.23, date: 'Home Base', note: { en: 'Crisp alpine mornings, Lake Zurich reflections, and the starting point for every journey.', de: 'Klare Alpenmorgen, Reflexionen am Zürichsee und der Ausgangspunkt jeder Reise.' }, photos: ['Engadin Dawn', 'Lake Zurich Mist', 'Alpine Pass Aerial'] },
-  { id: 'us', iso: '840', continent: 'Americas', name: { en: 'United States', de: 'USA' }, region: { en: 'North America', de: 'Nordamerika' }, lat: 39.8, lng: -98.6, date: 'Visited', note: { en: 'Vast highways, dramatic national parks, and vibrant coastal skylines.', de: 'Weite Highways, eindrückliche Nationalparks und lebendige Küstenstädte.' }, photos: ['Canyon Light', 'Pacific Horizon', 'City Dusk'] },
-  { id: 'ca', iso: '124', continent: 'Americas', name: { en: 'Canada', de: 'Kanada' }, region: { en: 'North America', de: 'Nordamerika' }, lat: 56.1, lng: -106.3, date: 'Visited', note: { en: 'Endless pine forests, glacial lakes, and crisp northern air.', de: 'Endlose Kiefernwälder, Gletscherseen und klare nordische Luft.' }, photos: ['Mountain Lake', 'Northern Pines', 'Autumn Trail'] },
-  { id: 'pe', iso: '604', continent: 'Americas', name: { en: 'Peru', de: 'Peru' }, region: { en: 'Andes & Coast', de: 'Anden & Küste' }, lat: -9.19, lng: -75.01, date: 'Visited', note: { en: 'High-altitude Andean passes, ancient stonework, and sweeping cloud forests.', de: 'Hochalpine Andenpässe, alte Inka-Baukunst und weite Nebelwälder.' }, photos: ['Andean Ridge', 'Sacred Valley', 'Highland Clouds'] },
-  { id: 'bo', iso: '068', continent: 'Americas', name: { en: 'Bolivia', de: 'Bolivien' }, region: { en: 'Altiplano & Salt Flats', de: 'Altiplano & Salzsee' }, lat: -16.29, lng: -63.59, date: 'Visited', note: { en: 'Surreal mirror horizons across the Altiplano and thin, crystal-clear mountain skies.', de: 'Surreale Spiegelhorizonte im Altiplano und glasklarer Gebirgshimmel.' }, photos: ['Salt Flat Mirror', 'Altiplano Dusk', 'Volcano Horizon'] },
-  { id: 'az', iso: '620', isRegion: true, continent: 'Europe', name: { en: 'Azores', de: 'Azoren' }, region: { en: 'Portugal · Mid-Atlantic', de: 'Portugal · Mittelatlantik' }, lat: 37.74, lng: -25.67, date: 'Visited', note: { en: 'Emerald volcanic crater lakes, dramatic basalt cliffs, and shifting Atlantic mist.', de: 'Smaragdgrüne Kraterseen, dramatische Basaltklippen und Atlantiknebel.' }, photos: ['Crater Lake', 'Basalt Coast', 'Green Caldera'] },
-  { id: 'md', iso: '620', isRegion: true, continent: 'Europe', name: { en: 'Madeira', de: 'Madeira' }, region: { en: 'Portugal · Atlantic', de: 'Portugal · Atlantik' }, lat: 32.76, lng: -16.96, date: 'Visited', note: { en: 'Above-the-clouds mountain ridges, levada trails, and steep ocean cliffs.', de: 'Berggrate über den Wolken, Levada-Pfade und steile Meeresklippen.' }, photos: ['Pico Ridge', 'Cloud Inversion', 'Ocean Cliff'] },
-  { id: 'pt', iso: '620', continent: 'Europe', name: { en: 'Portugal', de: 'Portugal' }, region: { en: 'Iberian Peninsula', de: 'Iberische Halbinsel' }, lat: 39.4, lng: -8.22, date: 'Visited', note: { en: 'Golden coastal cliffs, slow Atlantic swells, and warm evening light.', de: 'Goldene Küstenklippen, ruhige Atlantikwellen und warmes Abendlicht.' }, photos: ['Algarve Drift', 'Atlantic Swell', 'Lisbon Tram'] },
-  { id: 'es', iso: '724', continent: 'Europe', name: { en: 'Spain', de: 'Spanien' }, region: { en: 'Iberian Peninsula', de: 'Iberische Halbinsel' }, lat: 40.46, lng: -3.75, date: 'Visited', note: { en: 'Sun-drenched plazas, rugged coastlines, and rich architectural contrasts.', de: 'Sonnige Plätze, raue Küsten und architektonische Kontraste.' }, photos: ['Coastal Sunset', 'Warm Stone', 'Evening Promenade'] },
-  { id: 'mc', iso: '492', isMicro: true, continent: 'Europe', name: { en: 'Monaco', de: 'Monaco' }, region: { en: 'French Riviera', de: 'Côte d’Azur' }, lat: 43.738, lng: 7.424, date: 'Visited', note: { en: 'Steep Mediterranean cliffs overlooking turquoise harbor waters.', de: 'Steile Mittelmeerklippen über türkisfarbenem Hafenwasser.' }, photos: ['Harbor Dusk', 'Riviera View', 'Cliffside'] },
-  { id: 'fr', iso: '250', continent: 'Europe', name: { en: 'France', de: 'Frankreich' }, region: { en: 'Western Europe', de: 'Westeuropa' }, lat: 46.23, lng: 2.21, date: 'Visited', note: { en: 'From alpine borders to Mediterranean coasts and timeless boulevards.', de: 'Von den Alpen über weite Landschaften bis an die Mittelmeerküste.' }, photos: ['Riviera Light', 'Alpine Border', 'Evening Bridge'] },
-  { id: 'gb-eng', iso: '826', isRegion: true, continent: 'Europe', name: { en: 'England', de: 'England' }, region: { en: 'United Kingdom (England only)', de: 'Vereinigtes Königreich (nur England)' }, lat: 52.35, lng: -1.17, date: 'Visited', note: { en: 'Historic brick skylines, moody coastal light, and vibrant city streets.', de: 'Historische Skylines, stimmungsvolles Küstenlicht und lebendige Strassen.' }, photos: ['Thames Dusk', 'Chalk Cliffs', 'Rain Reflections'] },
-  { id: 'de', iso: '276', continent: 'Europe', name: { en: 'Germany', de: 'Deutschland' }, region: { en: 'Central Europe', de: 'Mitteleuropa' }, lat: 51.17, lng: 10.45, date: 'Visited', note: { en: 'Neighbouring cities, deep forests, and clean modern architecture.', de: 'Nachbarstädte, tiefe Wälder und klare moderne Architektur.' }, photos: ['Urban Geometry', 'Forest Mist', 'Lake Horizon'] },
-  { id: 'li', iso: '438', isMicro: true, continent: 'Europe', name: { en: 'Liechtenstein', de: 'Liechtenstein' }, region: { en: 'Alpine Rhine Valley', de: 'Alpenrheintal' }, lat: 47.166, lng: 9.555, date: 'Visited', note: { en: 'Quiet alpine ridges and castle views right across the Rhine.', de: 'Ruhige Alpengrate und Schlossblick direkt über den Rhein.' }, photos: ['Rhine Valley', 'Alpine Castle', 'Mountain Pass'] },
-  { id: 'it', iso: '380', continent: 'Europe', name: { en: 'Italy', de: 'Italien' }, region: { en: 'Southern Europe', de: 'Südeuropa' }, lat: 41.87, lng: 12.57, date: 'Visited', note: { en: 'Dolomite peaks, terracotta coastlines, and golden Mediterranean evenings.', de: 'Dolomiten-Gipfel, Terrakotta-Küsten und goldene Mittelmeerabende.' }, photos: ['Dolomite Dawn', 'Coastal Cove', 'Warm Archways'] },
-  { id: 'va', iso: '336', isMicro: true, continent: 'Europe', name: { en: 'Vatican City', de: 'Vatikanstadt' }, region: { en: 'Rome, Italy', de: 'Rom, Italien' }, lat: 41.9029, lng: 12.4534, date: 'Visited', note: { en: 'Monumental Renaissance symmetry, travertine colonnades, and quiet courtyards.', de: 'Monumentale Renaissance-Symmetrie, Kolonnaden und stille Innenhöfe.' }, photos: ['St. Peter Dome', 'Colonnade Light', 'Spiral Stair'] },
-  { id: 'at', iso: '040', continent: 'Europe', name: { en: 'Austria', de: 'Österreich' }, region: { en: 'Central Europe', de: 'Mitteleuropa' }, lat: 47.52, lng: 14.55, date: 'Visited', note: { en: 'Crisp Tyrolean valleys, mountain lakes, and classic imperial architecture.', de: 'Klare Tiroler Täler, Bergseen und klassische Architektur.' }, photos: ['Alpine Mirror', 'Tyrol Ridge', 'Winter Dusk'] },
-  { id: 'pl', iso: '616', continent: 'Europe', name: { en: 'Poland', de: 'Polen' }, region: { en: 'Central Europe', de: 'Mitteleuropa' }, lat: 51.92, lng: 19.15, date: 'Visited', note: { en: 'Colorful historic old towns, Baltic horizons, and rich cultural heritage.', de: 'Farbenfrohe Altstädte, Ostseehorizonte und reiche Geschichte.' }, photos: ['Old Town Dusk', 'Baltic Shore', 'Courtyard Light'] },
-  { id: 'ro', iso: '642', continent: 'Europe', name: { en: 'Romania', de: 'Rumänien' }, region: { en: 'Carpathians & Eastern Europe', de: 'Karpaten & Osteuropa' }, lat: 45.94, lng: 24.97, date: 'Visited', note: { en: 'Winding Carpathian mountain roads, misty forests, and timeless villages.', de: 'Kurvige Karpatenpässe, neblige Wälder und zeitlose Dörfer.' }, photos: ['Carpathian Pass', 'Misty Pines', 'Citadel View'] },
-  { id: 'ma', iso: '504', continent: 'Africa', name: { en: 'Morocco', de: 'Marokko' }, region: { en: 'North Africa · Atlas & Sahara', de: 'Nordafrika · Atlas & Sahara' }, lat: 31.79, lng: -7.09, date: 'Visited', note: { en: 'Warm terracotta geometry, sweeping desert ridgelines, and star-filled nights.', de: 'Warme Terrakotta-Geometrie, weite Dünenkämme und sternenklare Nächte.' }, photos: ['Dune Shadows', 'Atlas Pass', 'Desert Twilight'] },
-  { id: 'eg', iso: '818', continent: 'Africa', name: { en: 'Egypt', de: 'Ägypten' }, region: { en: 'North Africa · Nile & Red Sea', de: 'Nordafrika · Nil & Rotes Meer' }, lat: 26.82, lng: 30.8, date: 'Visited', note: { en: 'Ancient sandstone monuments, desert light, and deep turquoise Red Sea reefs.', de: 'Antike Sandsteinmonumente, Wüstenlicht und türkisfarbenes Rotes Meer.' }, photos: ['Desert Gold', 'Red Sea Reef', 'Nile Dusk'] },
-  { id: 'ae', iso: '784', continent: 'Asia', name: { en: 'United Arab Emirates', de: 'Vereinigte Arabische Emirate' }, region: { en: 'Middle East', de: 'Naher Osten' }, lat: 23.42, lng: 53.85, date: 'Visited', note: { en: 'Futuristic glass skylines rising straight out of golden desert dunes.', de: 'Futuristische Glasskylines direkt aus goldenen Wüstendünen.' }, photos: ['Skyline Haze', 'Desert Curve', 'Night Reflections'] },
-  { id: 'th', iso: '764', continent: 'Asia', name: { en: 'Thailand', de: 'Thailand' }, region: { en: 'Southeast Asia', de: 'Südostasien' }, lat: 15.87, lng: 100.99, date: 'Visited', note: { en: 'Limestone karsts, calm emerald bays, and vibrant tropical night markets.', de: 'Kalksteinfelsen, ruhige smaragdgrüne Buchten und tropische Nachtmärkte.' }, photos: ['Limestone Bay', 'Longtail Drift', 'Tropical Dusk'] },
-  { id: 'sg', iso: '702', isMicro: true, continent: 'Asia', name: { en: 'Singapore', de: 'Singapur' }, region: { en: 'Southeast Asia', de: 'Südostasien' }, lat: 1.352, lng: 103.82, date: 'Visited', note: { en: 'Lush biophilic skyscrapers, futuristic gardens, and warm equatorial rain.', de: 'Grüne Wolkenkratzer, futuristische Gärten und warmer Tropenregen.' }, photos: ['Supertree Glow', 'Marina Dusk', 'Rainforest Canopy'] },
-  { id: 'ph', iso: '608', continent: 'Asia', name: { en: 'Philippines', de: 'Philippinen' }, region: { en: 'Southeast Asia', de: 'Südostasien' }, lat: 12.88, lng: 121.77, date: 'Visited', note: { en: 'Crystal-clear lagoons, island-hopping horizons, and effortless drone top-downs.', de: 'Kristallklare Lagunen, Inselhorizonte und ruhige Drohnen-Top-Downs.' }, photos: ['Lagoon Top-Down', 'Coral Shallows', 'Island Sunset'] },
-  { id: 'id-nb', iso: '360', isRegion: true, continent: 'Asia', name: { en: 'Lombok, Indonesia', de: 'Lombok, Indonesien' }, region: { en: 'Indonesia (Lombok only)', de: 'Indonesien (nur Lombok)' }, lat: -8.65, lng: 116.32, date: 'Visited', note: { en: 'Quiet volcanic peaks, untouched southern coves, and calm Indian Ocean swells.', de: 'Ruhige Vulkangipfel, unberührte Südbuchten und Wellen des Indischen Ozeans.' }, photos: ['Rinjani Mist', 'South Cove Aerial', 'Palm Horizon'] },
+  { id: 'ch', iso: '756', name: { en: 'Switzerland', de: 'Schweiz' }, region: 'Europe', lat: 46.818, lng: 8.227, isHome: true, note: { en: 'Home base — Zurich, alpine trails, and lakes.', de: 'Heimat — Zürich, alpine Pässe und Seen.' } },
+  { id: 'de', iso: '276', name: { en: 'Germany', de: 'Deutschland' }, region: 'Europe', lat: 51.165, lng: 10.451, note: { en: 'Cities, southern Alps, and road trips across the border.', de: 'Städte, Alpenraum und spontane Trips über die Grenze.' } },
+  { id: 'fr', iso: '250', name: { en: 'France', de: 'Frankreich' }, region: 'Europe', lat: 46.227, lng: 2.213, note: { en: 'Coastlines, architecture, and French-speaking regions.', de: 'Küsten, Architektur und französische Regionen.' } },
+  { id: 'it', iso: '380', name: { en: 'Italy', de: 'Italien' }, region: 'Europe', lat: 42.833, lng: 12.833, note: { en: 'Northern lakes, Mediterranean coast, and historic towns.', de: 'Oberitalienische Seen, Mittelmeer und historische Städte.' } },
+  { id: 'at', iso: '040', name: { en: 'Austria', de: 'Österreich' }, region: 'Europe', lat: 47.516, lng: 14.55, note: { en: 'Alpine valleys and mountain landscapes.', de: 'Alpentäler und Berglandschaften.' } },
+  { id: 'li', iso: '438', name: { en: 'Liechtenstein', de: 'Liechtenstein' }, region: 'Europe', lat: 47.166, lng: 9.555, isMicro: true, note: { en: 'Neighboring alpine principality along the Rhine.', de: 'Nachbar-Fürstentum direkt am Rhein.' } },
+  { id: 'mc', iso: '492', name: { en: 'Monaco', de: 'Monaco' }, region: 'Europe', lat: 43.738, lng: 7.424, isMicro: true, note: { en: 'Mediterranean harbor and coastal cliffs.', de: 'Mittelmeerhafen und steile Küste.' } },
+  { id: 'va', iso: '336', name: { en: 'Vatican City', de: 'Vatikanstadt' }, region: 'Europe', lat: 41.903, lng: 12.453, isMicro: true, note: { en: 'Historic architecture and art collections.', de: 'Historische Architektur und Kunstsammlungen.' } },
+  { id: 'es', iso: '724', name: { en: 'Spain', de: 'Spanien' }, region: 'Europe', lat: 40.463, lng: -3.749, note: { en: 'Warm light, vibrant cities, and coastlines.', de: 'Warmes Licht, Städte und Küsten.' } },
+  { id: 'pt', iso: '620', name: { en: 'Portugal (incl. Madeira & Azores)', de: 'Portugal (inkl. Madeira & Azoren)' }, region: 'Europe', lat: 39.399, lng: -8.224, note: { en: 'Atlantic cliffs, volcanic islands, and lush trails.', de: 'Atlantikklippen, Vulkaninseln und grüne Wanderwege.' } },
+  { id: 'eng', iso: '826', name: { en: 'England', de: 'England' }, region: 'Europe', lat: 52.355, lng: -1.174, isRegional: true, note: { en: 'London & southern England.', de: 'London und Südengland.' } },
+  { id: 'nl', iso: '528', name: { en: 'Netherlands', de: 'Niederlande' }, region: 'Europe', lat: 52.132, lng: 5.291, note: { en: 'Canals, cycling culture, and flat horizons.', de: 'Grachten, Velokultur und weite Horizonte.' } },
+  { id: 'be', iso: '056', name: { en: 'Belgium', de: 'Belgien' }, region: 'Europe', lat: 50.503, lng: 4.469, note: { en: 'Historic town squares and architecture.', de: 'Historische Altstädte und Architektur.' } },
+  { id: 'lu', iso: '442', name: { en: 'Luxembourg', de: 'Luxemburg' }, region: 'Europe', lat: 49.815, lng: 6.129, note: { en: 'Fortress valleys and green hills.', de: 'Festungstäler und grüne Hügel.' } },
+  { id: 'cz', iso: '203', name: { en: 'Czechia', de: 'Tschechien' }, region: 'Europe', lat: 49.817, lng: 15.473, note: { en: 'Prague bridges and central European charm.', de: 'Prager Brücken und mitteleuropäisches Flair.' } },
+  { id: 'hr', iso: '191', name: { en: 'Croatia', de: 'Kroatien' }, region: 'Europe', lat: 45.1, lng: 15.2, note: { en: 'Clear Adriatic waters and stone towns.', de: 'Klares Adriawasser und Steinstädte.' } },
+  { id: 'si', iso: '705', name: { en: 'Slovenia', de: 'Slowenien' }, region: 'Europe', lat: 46.151, lng: 14.995, note: { en: 'Julian Alps and emerald rivers.', de: 'Julische Alpen und smaragdgrüne Flüsse.' } },
+  { id: 'gr', iso: '300', name: { en: 'Greece', de: 'Griechenland' }, region: 'Europe', lat: 39.074, lng: 21.824, note: { en: 'Islands, Aegean light, and ancient ruins.', de: 'Inseln, ägäisches Licht und antike Stätten.' } },
+  { id: 'se', iso: '752', name: { en: 'Sweden', de: 'Schweden' }, region: 'Europe', lat: 60.128, lng: 18.643, note: { en: 'Nordic archipelagos and calm summer evenings.', de: 'Nordische Schären und ruhige Sommerabende.' } },
+  { id: 'no', iso: '578', name: { en: 'Norway', de: 'Norwegen' }, region: 'Europe', lat: 60.472, lng: 8.468, note: { en: 'Dramatic fjords and mountain plateaus.', de: 'Dramatische Fjorde und Hochebenen.' } },
+  { id: 'us', iso: '840', name: { en: 'United States', de: 'USA' }, region: 'North America', lat: 39.828, lng: -98.579, note: { en: 'Wide landscapes and iconic cities.', de: 'Weite Landschaften und ikonische Städte.' } },
+  { id: 'th', iso: '764', name: { en: 'Thailand', de: 'Thailand' }, region: 'Asia', lat: 15.87, lng: 100.992, note: { en: 'Tropical islands, street food, and temples.', de: 'Tropische Inseln, Streetfood und Tempel.' } },
+  { id: 'my', iso: '458', name: { en: 'Malaysia', de: 'Malaysia' }, region: 'Asia', lat: 4.21, lng: 101.975, note: { en: 'Kuala Lumpur skylines, rainforests, and diverse cuisine.', de: 'Kuala Lumpur, Regenwald und vielfältige Küche.' } },
+  { id: 'sg', iso: '702', name: { en: 'Singapore', de: 'Singapur' }, region: 'Asia', lat: 1.352, lng: 103.82, isMicro: true, note: { en: 'Futuristic architecture integrated with tropical greenery.', de: 'Futuristische Architektur mitten im tropischen Grün.' } },
+  { id: 'id', iso: '360', name: { en: 'Indonesia', de: 'Indonesien' }, region: 'Asia', lat: -2.548, lng: 118.014, note: { en: 'Volcanic landscapes, islands, and dramatic aerial views.', de: 'Vulkanlandschaften, Inseln und beeindruckende Luftaufnahmen.' } },
+  { id: 'eg', iso: '818', name: { en: 'Egypt', de: 'Ägypten' }, region: 'Africa', lat: 26.82, lng: 30.802, note: { en: 'Red Sea reefs, desert light, and ancient history.', de: 'Rotes Meer, Wüstenlicht und antike Geschichte.' } },
 ];
 
-const VISITED_FULL_ISOS = new Set([
-  '840', '124', '604', '068', '620', '724', '250', '276', '380',
-  '504', '818', '616', '040', '642', '608', '764', '784',
-  '492', '438', '336', '702',
-]);
-
-/* ============================================================================
-   2. DYNAMIC THREE.JS LOADER HOOK
-   ============================================================================ */
-
-function useThreeJS() {
-  const [ready, setReady] = useState(Boolean(typeof window !== 'undefined' && window.THREE));
-
-  useEffect(() => {
-    if (window.THREE) {
-      setReady(true);
-      return;
-    }
-    const existing = document.querySelector('script[data-threejs="r128"]');
-    if (existing) {
-      const onLoad = () => setReady(true);
-      existing.addEventListener('load', onLoad);
-      return () => existing.removeEventListener('load', onLoad);
-    }
-    const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
-    script.async = true;
-    script.dataset.threejs = 'r128';
-    script.onload = () => setReady(true);
-    document.head.appendChild(script);
-  }, []);
-
-  return ready;
-}
+const VISITED_FULL_ISOS = new Set(
+  TRAVEL_DESTINATIONS.filter((d) => !d.isRegional && !d.isMicro).map((d) => d.iso)
+);
 
 /* ============================================================================
    3. CUSTOM MODERN "JS" MONOGRAM SVG LOGO
    - Smooth modern sans-serif curves with crisp flat-cut tips (strokeLinecap="butt")
-   - Simple 'J' with NO top bar
-   - ~50% overlap: the vertical stem of 'J' breaks through the center of 'S'
-   - Semi-transparent dual-tone aquamarine with subtle screen blending
+   - Barless 'J' fused seamlessly into 'S' at BOTH the top-right vertical tangent
+     and the aligned lower bow
+   - Translucent dual-tone aquamarine with subtle screen blending
    ============================================================================ */
 
 function JSLogo({ size = 38, className = '' }) {
@@ -816,11 +844,11 @@ function JSLogo({ size = 38, className = '' }) {
       aria-label="Joel Santo Monogram"
     >
       <defs>
-        <linearGradient id={`${uid}_s`} x1="24" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`${uid}_s`} x1="20" y1="12" x2="44" y2="52" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#32C9B7" />
           <stop offset="100%" stopColor="#1FA394" />
         </linearGradient>
-        <linearGradient id={`${uid}_j`} x1="36" y1="11" x2="16" y2="52" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`${uid}_j`} x1="44" y1="18" x2="20" y2="52" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#8DF7E7" />
           <stop offset="100%" stopColor="#5EEAD4" />
         </linearGradient>
@@ -837,8 +865,9 @@ function JSLogo({ size = 38, className = '' }) {
         strokeWidth="1.2"
       />
 
+      {/* 'S' whose upper-right arc arrives vertically tangent along x=43.8 */}
       <path
-        d="M46.5 20 C45.2 14.8, 40.8 12.5, 35.5 12.5 C29.2 12.5, 25 15.8, 25 20.8 C25 26.2, 29.5 28.8, 36.5 31.2 C43.5 33.6, 47.8 36.2, 47.8 42.2 C47.8 48.2, 42.8 51.5, 36 51.5 C30.2 51.5, 25.8 49.2, 24.2 44.5"
+        d="M43.8 18.8 C43.8 14.3, 38.6 12.5, 32 12.5 C25.2 12.5, 21 15.8, 21 20.8 C21 26.2, 25.5 28.8, 32.5 31.2 C39.5 33.6, 43.8 36.2, 43.8 42.2 C43.8 48.2, 38.8 51.5, 32 51.5 C26.2 51.5, 21.8 49.2, 20.2 44.5"
         stroke={`url(#${uid}_s)`}
         strokeWidth="5.4"
         strokeOpacity="0.82"
@@ -846,11 +875,12 @@ function JSLogo({ size = 38, className = '' }) {
         strokeLinejoin="round"
       />
 
+      {/* Barless 'J' fused seamlessly at the top-right end (x=43.8, y=18.4) and aligned along the lower bow */}
       <path
-        d="M35.5 11.5 L35.5 39.5 C35.5 47.2, 31.2 51.5, 25.2 51.5 C20.6 51.5, 17.4 49.2, 16.2 45"
+        d="M43.8 18.4 L43.8 42.2 C43.8 48.2, 38.8 51.5, 32 51.5 C26.2 51.5, 21.8 49.2, 20.2 44.5"
         stroke={`url(#${uid}_j)`}
         strokeWidth="5.4"
-        strokeOpacity="0.8"
+        strokeOpacity="0.78"
         strokeLinecap="butt"
         strokeLinejoin="round"
         style={{ mixBlendMode: 'screen' }}
@@ -860,195 +890,79 @@ function JSLogo({ size = 38, className = '' }) {
 }
 
 /* ============================================================================
-   4. CALM FULL-BLEED AMBIENT BACKDROP (HOME PAGE)
+   4. DYNAMIC THREE.JS LOADER HOOK (Zero npm install required for Three.js)
    ============================================================================ */
 
-function AmbientBackdrop() {
-  const canvasRef = useRef(null);
+let threeLoadPromise = null;
+
+function useThreeJS() {
+  const [ready, setReady] = useState(() => typeof window !== 'undefined' && Boolean(window.THREE));
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let animId;
-    let time = 0;
-
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const draw = () => {
-      time += 0.0035;
-      const w = canvas.width;
-      const h = canvas.height;
-
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#12151A');
-      bg.addColorStop(0.55, '#16191E');
-      bg.addColorStop(1, '#10181C');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      const glowX = w * (0.5 + Math.sin(time * 0.45) * 0.09);
-      const glowY = h * 0.35;
-      const rad = ctx.createRadialGradient(glowX, glowY, 10, glowX, glowY, Math.max(w, h) * 0.55);
-      rad.addColorStop(0, 'rgba(94, 234, 212, 0.085)');
-      rad.addColorStop(0.45, 'rgba(45, 212, 191, 0.032)');
-      rad.addColorStop(1, 'rgba(22, 25, 30, 0)');
-      ctx.fillStyle = rad;
-      ctx.fillRect(0, 0, w, h);
-
-      for (let layer = 0; layer < 3; layer++) {
-        ctx.beginPath();
-        const baseY = h * (0.65 + layer * 0.09);
-        ctx.moveTo(0, h);
-        for (let x = 0; x <= w; x += 24) {
-          const wave =
-            Math.sin(x * 0.0024 + time * (0.75 + layer * 0.25) + layer * 1.7) * (20 - layer * 4) +
-            Math.cos(x * 0.0048 - time * 0.45 + layer) * 9;
-          ctx.lineTo(x, baseY + wave);
-        }
-        ctx.lineTo(w, h);
-        ctx.closePath();
-        ctx.fillStyle =
-          layer === 0
-            ? 'rgba(94, 234, 212, 0.026)'
-            : layer === 1
-            ? 'rgba(30, 34, 41, 0.58)'
-            : 'rgba(22, 25, 30, 0.88)';
-        ctx.fill();
-      }
-
-      animId = requestAnimationFrame(draw);
-    };
-
-    draw();
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', resize);
-    };
-  }, []);
-
-  return (
-    <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-      {/*
-        CUSTOM MEDIA DROP-IN SLOT FOR HOME:
-        Replace <canvas> with your own full-bleed drone reel or photo when ready:
-        <video autoPlay loop muted playsInline className="w-full h-full object-cover opacity-40">
-          <source src="/media/home-drone-loop.mp4" type="video/mp4" />
-        </video>
-      */}
-      <canvas ref={canvasRef} className="w-full h-full block" />
-    </div>
-  );
-}
-
-/* ============================================================================
-   5. SYNTHESIZED AMBIENT SOUNDSCAPE HOOK (PHOTOGRAPHY / DRONE HERO)
-   ============================================================================ */
-
-function useAmbientAudio() {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const audioRef = useRef(null);
-
-  const stopAudio = useCallback(() => {
-    if (!audioRef.current) return;
-    const { ctx, masterGain } = audioRef.current;
-    try {
-      const now = ctx.currentTime;
-      masterGain.gain.cancelScheduledValues(now);
-      masterGain.gain.setValueAtTime(masterGain.gain.value, now);
-      masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.45);
-      setTimeout(() => {
-        try {
-          ctx.close();
-        } catch (_) {}
-      }, 500);
-    } catch (_) {}
-    audioRef.current = null;
-    setIsPlaying(false);
-  }, []);
-
-  const toggleAudio = useCallback(() => {
-    if (isPlaying) {
-      stopAudio();
+    if (typeof window === 'undefined') return;
+    if (window.THREE) {
+      setReady(true);
       return;
     }
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      masterGain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 1.2);
-      masterGain.connect(ctx.destination);
-
-      const bufferSize = ctx.sampleRate * 4;
-      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const output = noiseBuffer.getChannelData(0);
-      let lastOut = 0;
-      for (let i = 0; i < bufferSize; i++) {
-        const white = Math.random() * 2 - 1;
-        output[i] = (lastOut + 0.02 * white) / 1.02;
-        lastOut = output[i];
-        output[i] *= 2.4;
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = noiseBuffer;
-      noise.loop = true;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(340, ctx.currentTime);
-
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      lfo.frequency.setValueAtTime(0.11, ctx.currentTime);
-      lfoGain.gain.setValueAtTime(160, ctx.currentTime);
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      lfo.start();
-
-      const surfGain = ctx.createGain();
-      surfGain.gain.setValueAtTime(0.45, ctx.currentTime);
-      noise.connect(filter);
-      filter.connect(surfGain);
-      surfGain.connect(masterGain);
-      noise.start();
-
-      [130.81, 196.0, 246.94, 293.66].forEach((freq) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, ctx.currentTime);
-        g.gain.setValueAtTime(0.035, ctx.currentTime);
-        osc.connect(g);
-        g.connect(masterGain);
-        osc.start();
+    if (!threeLoadPromise) {
+      threeLoadPromise = new Promise((resolve, reject) => {
+        const urls = [
+          'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+          'https://unpkg.com/three@0.128.0/build/three.min.js',
+        ];
+        const tryLoad = (idx) => {
+          if (idx >= urls.length) {
+            reject(new Error('Failed to load Three.js'));
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = urls[idx];
+          script.async = true;
+          script.onload = () => (window.THREE ? resolve(window.THREE) : tryLoad(idx + 1));
+          script.onerror = () => tryLoad(idx + 1);
+          document.head.appendChild(script);
+        };
+        tryLoad(0);
       });
-
-      audioRef.current = { ctx, masterGain };
-      setIsPlaying(true);
-    } catch (_) {
-      setIsPlaying(false);
     }
-  }, [isPlaying, stopAudio]);
+    let mounted = true;
+    threeLoadPromise
+      .then(() => {
+        if (mounted) setReady(true);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-  useEffect(() => () => stopAudio(), [stopAudio]);
-
-  return { isPlaying, toggleAudio };
+  return ready;
 }
 
 /* ============================================================================
-   6. PURE-JS TOPOJSON DECODER + FAST 2048x1024 NATURAL EARTH RENDERER
+   5. TOPOJSON DECODER, PROGRESSIVE 4K EARTH RENDERER & REALISTIC MOON TEXTURES
    ============================================================================ */
 
+async function fetchWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(id);
+  }
+}
+
 function decodeTopoJSONCountries(topology) {
-  const { scale = [1, 1], translate = [0, 0] } = topology.transform || {};
-  const arcs = topology.arcs.map((arc) => {
+  const { transform, arcs, objects } = topology;
+  const scale = transform?.scale || [1, 1];
+  const translate = transform?.translate || [0, 0];
+
+  const decodedArcs = arcs.map((arc) => {
     let x = 0;
     let y = 0;
     return arc.map(([dx, dy]) => {
@@ -1058,118 +972,100 @@ function decodeTopoJSONCountries(topology) {
     });
   });
 
-  const decodeRing = (arcIndices) => {
-    const pts = [];
+  const buildRing = (arcIndices) => {
+    const coords = [];
     for (const idx of arcIndices) {
-      const arc = idx >= 0 ? arcs[idx] : arcs[~idx].slice().reverse();
+      const arc = idx < 0 ? [...decodedArcs[~idx]].reverse() : decodedArcs[idx];
       for (let i = 0; i < arc.length; i++) {
-        if (i === 0 && pts.length > 0) continue;
-        pts.push(arc[i]);
+        if (coords.length > 0 && i === 0) continue;
+        coords.push(arc[i]);
       }
     }
-    return pts;
+    return coords;
   };
 
-  const geometries = topology.objects?.countries?.geometries || [];
-  return geometries.map((g) => {
+  const geoms = objects?.countries?.geometries || [];
+  return geoms.map((g) => {
     const id = String(g.id ?? '').padStart(3, '0');
     const polygons = [];
     if (g.type === 'Polygon') {
-      polygons.push(g.arcs.map(decodeRing));
+      polygons.push(g.arcs.map(buildRing));
     } else if (g.type === 'MultiPolygon') {
-      for (const poly of g.arcs) polygons.push(poly.map(decodeRing));
+      for (const poly of g.arcs) polygons.push(poly.map(buildRing));
     }
     return { id, polygons };
   });
 }
 
-function createProceduralMoonTexture(THREE) {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#9ea6b2';
-  ctx.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 18; i++) {
-    const x = Math.random() * 512;
-    const y = 30 + Math.random() * 196;
-    const r = 16 + Math.random() * 44;
-    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, 'rgba(71, 80, 92, 0.45)');
-    g.addColorStop(1, 'rgba(71, 80, 92, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
+let cachedEarthCanvas = null;
+let cachedCountries = null;
+
+function pointInRing(lng, lat, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    if (Math.abs(xi - xj) > 180) continue;
+    const intersect = yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
   }
-  for (let i = 0; i < 85; i++) {
-    const x = Math.random() * 512;
-    const y = 12 + Math.random() * 232;
-    const r = 1.5 + Math.random() * 7;
-    ctx.fillStyle = 'rgba(65, 73, 84, 0.35)';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.25)';
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-  }
-  return new THREE.CanvasTexture(c);
+  return inside;
 }
 
-let cachedEarthCanvas = null;
+function pointInCountry(lng, lat, country) {
+  for (const poly of country.polygons) {
+    if (!poly.length) continue;
+    if (pointInRing(lng, lat, poly[0])) {
+      let inHole = false;
+      for (let h = 1; h < poly.length; h++) {
+        if (pointInRing(lng, lat, poly[h])) {
+          inHole = true;
+          break;
+        }
+      }
+      if (!inHole) return true;
+    }
+  }
+  return false;
+}
 
-function createBaseOceanTexture(THREE) {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  const ocean = ctx.createLinearGradient(0, 0, 0, 256);
+const ENGLAND_CLIP_POLY = [
+  [-6.4, 49.8], [2.1, 49.8], [2.1, 55.85], [-2.05, 55.82],
+  [-3.1, 55.02], [-3.2, 53.35], [-2.75, 52.85], [-3.05, 52.0],
+  [-2.68, 51.6], [-4.8, 51.1], [-6.4, 50.1],
+];
+
+function createBaseOceanCanvas(W = 1024, H = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const ocean = ctx.createLinearGradient(0, 0, 0, H);
   ocean.addColorStop(0, '#0A131D');
   ocean.addColorStop(0.5, '#101E2B');
   ocean.addColorStop(1, '#0A131D');
   ctx.fillStyle = ocean;
-  ctx.fillRect(0, 0, 512, 256);
-  ctx.strokeStyle = 'rgba(94, 234, 212, 0.08)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.06)';
   ctx.lineWidth = 0.8;
   for (let i = 1; i < 6; i++) {
     ctx.beginPath();
-    ctx.moveTo(0, (i / 6) * 256);
-    ctx.lineTo(512, (i / 6) * 256);
+    ctx.moveTo(0, (H / 6) * i);
+    ctx.lineTo(W, (H / 6) * i);
     ctx.stroke();
   }
   for (let i = 1; i < 12; i++) {
     ctx.beginPath();
-    ctx.moveTo((i / 12) * 512, 0);
-    ctx.lineTo((i / 12) * 512, 256);
+    ctx.moveTo((W / 12) * i, 0);
+    ctx.lineTo((W / 12) * i, H);
     ctx.stroke();
   }
-  return new THREE.CanvasTexture(c);
+  return canvas;
 }
 
-async function fetchWithTimeout(url, timeoutMs = 3500) {
-  const controller = new AbortController();
-  const id = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(id);
-  }
-}
-
-async function buildRealEarthTexture(THREE) {
-  if (cachedEarthCanvas) {
-    const cachedTex = new THREE.CanvasTexture(cachedEarthCanvas);
-    cachedTex.anisotropy = 4;
-    return { tex: cachedTex, isFallback: false };
-  }
-
-  const W = 2048;
-  const H = 1024;
+function renderEarthCanvasFromCountries(countries, W, H) {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -1183,8 +1079,8 @@ async function buildRealEarthTexture(THREE) {
   ctx.fillStyle = ocean;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = 'rgba(94, 234, 212, 0.05)';
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.045)';
+  ctx.lineWidth = W / 3400;
   for (let lat = -60; lat <= 60; lat += 30) {
     const [, y] = toXY(0, lat);
     ctx.beginPath();
@@ -1198,16 +1094,6 @@ async function buildRealEarthTexture(THREE) {
     ctx.moveTo(x, 0);
     ctx.lineTo(x, H);
     ctx.stroke();
-  }
-
-  let topology = null;
-  const urls = [
-    'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json',
-    'https://unpkg.com/world-atlas@2/countries-110m.json',
-  ];
-  for (const url of urls) {
-    topology = await fetchWithTimeout(url, 3500);
-    if (topology) break;
   }
 
   const traceRingClean = (ring) => {
@@ -1228,76 +1114,50 @@ async function buildRealEarthTexture(THREE) {
   const visitedPalette = ['#2DD4BF', '#26BBA9', '#38DEC8', '#1FA89A', '#4AE6D0'];
   const getVisitedShade = (iso) => visitedPalette[(parseInt(iso, 10) || 0) % visitedPalette.length];
 
-  if (topology) {
-    const countries = decodeTopoJSONCountries(topology);
+  for (const country of countries) {
+    const isHome = country.id === '756';
+    const isVisited = VISITED_FULL_ISOS.has(country.id);
+    ctx.beginPath();
+    for (const poly of country.polygons) {
+      for (const ring of poly) traceRingClean(ring);
+    }
+    ctx.fillStyle = isHome ? '#A7F3D0' : isVisited ? getVisitedShade(country.id) : '#3A414B';
+    ctx.fill('evenodd');
 
-    for (const country of countries) {
-      const isHome = country.id === '756';
-      const isVisited = VISITED_FULL_ISOS.has(country.id);
+    // Regional clipping: England only inside UK (826)
+    if (country.id === '826') {
+      ctx.save();
+      ctx.beginPath();
+      ENGLAND_CLIP_POLY.forEach(([lng, lat], idx) => {
+        const [x, y] = toXY(lng, lat);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.clip();
       ctx.beginPath();
       for (const poly of country.polygons) {
         for (const ring of poly) traceRingClean(ring);
       }
-      ctx.fillStyle = isHome ? '#A7F3D0' : isVisited ? getVisitedShade(country.id) : '#3A414B';
+      ctx.fillStyle = '#34D5C0';
       ctx.fill('evenodd');
-
-      // Regional clipping: England only inside UK (826)
-      if (country.id === '826') {
-        ctx.save();
-        const engClip = [
-          [-6.4, 49.8], [2.1, 49.8], [2.1, 55.85], [-2.05, 55.82],
-          [-3.1, 55.02], [-3.2, 53.35], [-2.75, 52.85], [-3.05, 52.0],
-          [-2.68, 51.6], [-4.8, 51.1], [-6.4, 50.1],
-        ];
-        ctx.beginPath();
-        engClip.forEach(([lng, lat], idx) => {
-          const [x, y] = toXY(lng, lat);
-          if (idx === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.clip();
-        ctx.beginPath();
-        for (const poly of country.polygons) {
-          for (const ring of poly) traceRingClean(ring);
-        }
-        ctx.fillStyle = '#34D5C0';
-        ctx.fill('evenodd');
-        ctx.restore();
-      }
-
-      // Regional clipping: Lombok only inside Indonesia (360)
-      if (country.id === '360') {
-        ctx.save();
-        const [x1, y1] = toXY(115.75, -8.15);
-        const [x2, y2] = toXY(116.85, -9.05);
-        ctx.beginPath();
-        ctx.rect(x1, y1, x2 - x1, y2 - y1);
-        ctx.clip();
-        ctx.beginPath();
-        for (const poly of country.polygons) {
-          for (const ring of poly) traceRingClean(ring);
-        }
-        ctx.fillStyle = '#38DEC8';
-        ctx.fill('evenodd');
-        ctx.restore();
-      }
+      ctx.restore();
     }
-
-    ctx.lineJoin = 'round';
-    for (const country of countries) {
-      ctx.beginPath();
-      for (const poly of country.polygons) {
-        for (const ring of poly) traceRingClean(ring);
-      }
-      ctx.strokeStyle = '#1A1F26';
-      ctx.lineWidth = 1.0;
-      ctx.stroke();
-    }
-
-    cachedEarthCanvas = canvas;
   }
 
+  ctx.lineJoin = 'round';
+  for (const country of countries) {
+    ctx.beginPath();
+    for (const poly of country.polygons) {
+      for (const ring of poly) traceRingClean(ring);
+    }
+    ctx.strokeStyle = '#151A21';
+    ctx.lineWidth = W >= 4000 ? 1.4 : 0.9;
+    ctx.stroke();
+  }
+
+  // Subtle surface glows for tiny microstates & island archipelagos
+  const glowR = W >= 4000 ? 10 : 6;
   const microHighlights = [
     [-25.67, 37.74],
     [-16.96, 32.76],
@@ -1305,27 +1165,186 @@ async function buildRealEarthTexture(THREE) {
     [9.555, 47.166],
     [12.453, 41.903],
     [103.82, 1.352],
-    [116.32, -8.65],
   ];
   microHighlights.forEach(([lng, lat]) => {
     const [x, y] = toXY(lng, lat);
-    const g = ctx.createRadialGradient(x, y, 0.8, x, y, 6.5);
+    const g = ctx.createRadialGradient(x, y, 1.2, x, y, glowR);
     g.addColorStop(0, 'rgba(126, 245, 227, 0.95)');
     g.addColorStop(0.5, 'rgba(94, 234, 212, 0.45)');
     g.addColorStop(1, 'rgba(94, 234, 212, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+    ctx.arc(x, y, glowR, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  const earthTex = new THREE.CanvasTexture(canvas);
-  earthTex.anisotropy = 4;
-  return { tex: earthTex, isFallback: !topology };
+  return canvas;
+}
+
+async function loadProgressiveEarthTexture(THREE, maxAnisotropy, onUpdate) {
+  if (cachedEarthCanvas && cachedCountries) {
+    const cachedTex = new THREE.CanvasTexture(cachedEarthCanvas);
+    cachedTex.anisotropy = Math.min(16, maxAnisotropy);
+    cachedTex.needsUpdate = true;
+    onUpdate(cachedTex, cachedCountries, true);
+    return;
+  }
+
+  // Stage 1: Fast 110m vector pass (~100KB) so borders appear almost immediately
+  const fastTopo =
+    (await fetchWithTimeout('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json', 3500)) ||
+    (await fetchWithTimeout('https://unpkg.com/world-atlas@2/countries-110m.json', 3500));
+  if (fastTopo) {
+    const fastCountries = decodeTopoJSONCountries(fastTopo);
+    cachedCountries = fastCountries;
+    const fastCanvas = renderEarthCanvasFromCountries(fastCountries, 2048, 1024);
+    const fastTex = new THREE.CanvasTexture(fastCanvas);
+    fastTex.anisotropy = Math.min(16, maxAnisotropy);
+    fastTex.needsUpdate = true;
+    onUpdate(fastTex, fastCountries, false);
+  }
+
+  // Stage 2: High-res 50m 4K upgrade in the background for razor-sharp close-up zoom
+  const hdTopo =
+    (await fetchWithTimeout('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json', 8500)) ||
+    (await fetchWithTimeout('https://unpkg.com/world-atlas@2/countries-50m.json', 8500));
+  if (hdTopo) {
+    const hdCountries = decodeTopoJSONCountries(hdTopo);
+    const hdCanvas = renderEarthCanvasFromCountries(hdCountries, 4096, 2048);
+    cachedEarthCanvas = hdCanvas;
+    cachedCountries = hdCountries;
+    const hdTex = new THREE.CanvasTexture(hdCanvas);
+    hdTex.anisotropy = Math.min(16, maxAnisotropy);
+    hdTex.needsUpdate = true;
+    onUpdate(hdTex, hdCountries, true);
+  } else {
+    onUpdate(null, cachedCountries, true);
+  }
+}
+
+function createProceduralMoonTextures(THREE) {
+  const W = 1024;
+  const H = 512;
+  const albedo = document.createElement('canvas');
+  albedo.width = W;
+  albedo.height = H;
+  const actx = albedo.getContext('2d');
+
+  const bump = document.createElement('canvas');
+  bump.width = W;
+  bump.height = H;
+  const bctx = bump.getContext('2d');
+
+  actx.fillStyle = '#B8BEC7';
+  actx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, W, H);
+
+  // Deterministic pseudo-random helper
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Dark Lunar Maria (basalt plains)
+  const maria = [
+    [290, 210, 120, 82, 0.34],
+    [410, 185, 95, 68, 0.3],
+    [520, 245, 110, 74, 0.32],
+    [650, 205, 85, 62, 0.28],
+    [210, 275, 78, 52, 0.26],
+    [760, 270, 92, 58, 0.25],
+    [455, 315, 70, 46, 0.22],
+  ];
+  maria.forEach(([x, y, rx, ry, op]) => {
+    const g = actx.createRadialGradient(x, y, rx * 0.15, x, y, rx);
+    g.addColorStop(0, `rgba(62, 68, 78, ${op})`);
+    g.addColorStop(0.65, `rgba(74, 80, 92, ${op * 0.65})`);
+    g.addColorStop(1, 'rgba(90, 96, 108, 0)');
+    actx.save();
+    actx.translate(x, y);
+    actx.scale(1, ry / rx);
+    actx.translate(-x, -y);
+    actx.fillStyle = g;
+    actx.beginPath();
+    actx.arc(x, y, rx, 0, Math.PI * 2);
+    actx.fill();
+    actx.restore();
+
+    const bg = bctx.createRadialGradient(x, y, 4, x, y, rx);
+    bg.addColorStop(0, 'rgba(65,65,65,0.45)');
+    bg.addColorStop(1, 'rgba(128,128,128,0)');
+    bctx.fillStyle = bg;
+    bctx.beginPath();
+    bctx.arc(x, y, rx, 0, Math.PI * 2);
+    bctx.fill();
+  });
+
+  // Fine regolith mottling
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const r = 1 + rand() * 5;
+    const v = rand() > 0.5 ? 215 : 135;
+    actx.fillStyle = `rgba(${v},${v},${v + 4},0.08)`;
+    actx.beginPath();
+    actx.arc(x, y, r, 0, Math.PI * 2);
+    actx.fill();
+    const bv = rand() > 0.5 ? 165 : 95;
+    bctx.fillStyle = `rgba(${bv},${bv},${bv},0.12)`;
+    bctx.beginPath();
+    bctx.arc(x, y, r, 0, Math.PI * 2);
+    bctx.fill();
+  }
+
+  // Impact craters with bright rims, recessed bowls, and occasional ejecta rays
+  for (let i = 0; i < 180; i++) {
+    const x = rand() * W;
+    const y = 26 + rand() * (H - 52);
+    const r = 2.5 + Math.pow(rand(), 2.4) * 26;
+
+    if (r > 12 && rand() > 0.45) {
+      actx.strokeStyle = 'rgba(226, 232, 240, 0.16)';
+      actx.lineWidth = 1.2;
+      for (let ray = 0; ray < 8; ray++) {
+        const a = (ray / 8) * Math.PI * 2 + rand() * 0.4;
+        actx.beginPath();
+        actx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        actx.lineTo(x + Math.cos(a) * r * (2.2 + rand() * 1.4), y + Math.sin(a) * r * (2.2 + rand() * 1.4));
+        actx.stroke();
+      }
+    }
+
+    const cg = actx.createRadialGradient(x - r * 0.15, y - r * 0.15, r * 0.1, x, y, r);
+    cg.addColorStop(0, 'rgba(92, 98, 108, 0.52)');
+    cg.addColorStop(0.76, 'rgba(130, 136, 146, 0.35)');
+    cg.addColorStop(0.92, 'rgba(226, 232, 240, 0.48)');
+    cg.addColorStop(1, 'rgba(184, 190, 199, 0)');
+    actx.fillStyle = cg;
+    actx.beginPath();
+    actx.arc(x, y, r, 0, Math.PI * 2);
+    actx.fill();
+
+    const bcr = bctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+    bcr.addColorStop(0, 'rgba(42, 42, 42, 0.85)');
+    bcr.addColorStop(0.78, 'rgba(85, 85, 85, 0.55)');
+    bcr.addColorStop(0.93, 'rgba(228, 228, 228, 0.85)');
+    bcr.addColorStop(1, 'rgba(128, 128, 128, 0)');
+    bctx.fillStyle = bcr;
+    bctx.beginPath();
+    bctx.arc(x, y, r, 0, Math.PI * 2);
+    bctx.fill();
+  }
+
+  return {
+    map: new THREE.CanvasTexture(albedo),
+    bumpMap: new THREE.CanvasTexture(bump),
+  };
 }
 
 /* ============================================================================
-   7. REALISTIC 3D EARTH GLOBE IN SPACE SIMULATION (THREE.JS)
+   6. REALISTIC 3D EARTH-MOON SPACE GLOBE (PROGRESSIVE 4K + POINT-IN-POLYGON)
    ============================================================================ */
 
 function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueScale, autoRotate }) {
@@ -1335,7 +1354,8 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
   const targetRotRef = useRef({ x: 0.42, y: -1.72 });
   const moonTrueRef = useRef(moonTrueScale);
   const autoRotRef = useRef(autoRotate);
-  const selectedRef = useRef(selectedDest);
+  const countriesRef = useRef(cachedCountries);
+  const onSelectRef = useRef(onSelectDest);
 
   useEffect(() => {
     moonTrueRef.current = moonTrueScale;
@@ -1346,212 +1366,241 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
   }, [autoRotate]);
 
   useEffect(() => {
-    selectedRef.current = selectedDest;
-    if (selectedDest) {
-      const targetY = -((selectedDest.lng + 90) * (Math.PI / 180));
-      const targetX = Math.max(-1.1, Math.min(1.1, selectedDest.lat * (Math.PI / 180) * 0.78));
-      targetRotRef.current = { x: targetX, y: targetY };
-    }
-  }, [selectedDest]);
+    onSelectRef.current = onSelectDest;
+  }, [onSelectDest]);
 
-  const latLngToVec3 = (lat, lng, radius, THREE) => {
-    const phi = (90 - lat) * (Math.PI / 180);
-    const theta = (lng + 180) * (Math.PI / 180);
-    return new THREE.Vector3(
-      -radius * Math.sin(phi) * Math.cos(theta),
-      radius * Math.cos(phi),
-      radius * Math.sin(phi) * Math.sin(theta)
-    );
-  };
+  useEffect(() => {
+    if (!selectedDest) return;
+    const latRad = (selectedDest.lat * Math.PI) / 180;
+    const lngRad = (selectedDest.lng * Math.PI) / 180;
+    targetRotRef.current = {
+      x: Math.max(-1.1, Math.min(1.1, latRad * 0.85)),
+      y: -(lngRad + Math.PI / 2),
+    };
+  }, [selectedDest]);
 
   useEffect(() => {
     if (!threeReady || !containerRef.current) return;
     const THREE = window.THREE;
     const container = containerRef.current;
+    const width = container.clientWidth || 720;
+    const height = container.clientHeight || 520;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x05070b);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 400);
+    camera.position.set(0, 0.25, 4.9);
 
-    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 600);
-    camera.position.z = 6.2;
-    let targetCamZ = 6.2;
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0x64748b, 0.78));
-    const sunLight = new THREE.DirectionalLight(0xfff6e5, 1.35);
-    sunLight.position.set(22, 8, 18);
-    scene.add(sunLight);
-    const rimLight = new THREE.DirectionalLight(0x5eead4, 0.45);
-    rimLight.position.set(-14, -5, -10);
-    scene.add(rimLight);
-
-    const starCount = 1500;
-    const starPos = new Float32Array(starCount * 3);
-    const starCol = new Float32Array(starCount * 3);
-    const palette = [
-      new THREE.Color(0xe2e8f0),
-      new THREE.Color(0x93c5fd),
-      new THREE.Color(0xfef3c7),
-      new THREE.Color(0x99f6e4),
-    ];
-    for (let i = 0; i < starCount; i++) {
-      const r = 160 + Math.random() * 220;
+    // Subtle starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(1200 * 3);
+    for (let i = 0; i < 1200; i++) {
+      const r = 45 + Math.random() * 80;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      starPos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-      starPos[i * 3 + 2] = r * Math.cos(phi);
-      const c = palette[Math.floor(Math.random() * palette.length)];
-      starCol[i * 3] = c.r;
-      starCol[i * 3 + 1] = c.g;
-      starCol[i * 3 + 2] = c.b;
+      starPos[i * 3 + 1] = r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
     }
-    const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
     const stars = new THREE.Points(
       starGeo,
-      new THREE.PointsMaterial({ size: 0.75, vertexColors: true, transparent: true, opacity: 0.9 })
+      new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.18, transparent: true, opacity: 0.72 })
     );
     scene.add(stars);
 
-    const mwCount = 600;
-    const mwPos = new Float32Array(mwCount * 3);
-    for (let i = 0; i < mwCount; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 190 + (Math.random() - 0.5) * 35;
-      mwPos[i * 3] = Math.cos(angle) * dist;
-      mwPos[i * 3 + 1] = (Math.random() - 0.5) * 26;
-      mwPos[i * 3 + 2] = Math.sin(angle) * dist;
-    }
-    const mwGeo = new THREE.BufferGeometry();
-    mwGeo.setAttribute('position', new THREE.BufferAttribute(mwPos, 3));
-    const milkyWay = new THREE.Points(
-      mwGeo,
-      new THREE.PointsMaterial({ color: 0x5eead4, size: 1.1, transparent: true, opacity: 0.14 })
-    );
-    milkyWay.rotation.z = 0.46;
-    milkyWay.rotation.x = 0.22;
-    scene.add(milkyWay);
+    // Lighting (Sun + soft ambient fill)
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.62));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    sun.position.set(9, 4, 8);
+    scene.add(sun);
+    const rimLight = new THREE.DirectionalLight(0x5eead4, 0.35);
+    rimLight.position.set(-8, -3, -6);
+    scene.add(rimLight);
 
-    const EARTH_R = 2.0;
     const globeGroup = new THREE.Group();
+    globeGroup.rotation.x = targetRotRef.current.x;
+    globeGroup.rotation.y = targetRotRef.current.y;
     scene.add(globeGroup);
 
-    const baseOceanTex = createBaseOceanTexture(THREE);
-    const earthMat = new THREE.MeshPhongMaterial({
+    const baseOceanTex = new THREE.CanvasTexture(createBaseOceanCanvas());
+    const earthMat = new THREE.MeshStandardMaterial({
       map: baseOceanTex,
-      specular: new THREE.Color(0x1f3a47),
-      shininess: 12,
+      roughness: 0.72,
+      metalness: 0.08,
     });
-    const earth = new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 56, 56), earthMat);
-    globeGroup.add(earth);
+    const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55, 72, 72), earthMat);
+    globeGroup.add(earthMesh);
 
-    let disposed = false;
-    let loadedEarthTex = null;
-    setMapLoading(!cachedEarthCanvas);
-    buildRealEarthTexture(THREE).then(({ tex }) => {
-      if (disposed) {
-        tex.dispose();
-        return;
-      }
-      loadedEarthTex = tex;
-      earthMat.map = tex;
-      earthMat.needsUpdate = true;
-      setMapLoading(false);
-    });
-
+    // Subtle atmospheric halo
     const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(EARTH_R * 1.075, 48, 48),
+      new THREE.SphereGeometry(1.61, 48, 48),
       new THREE.MeshBasicMaterial({
         color: 0x5eead4,
         transparent: true,
-        opacity: 0.09,
+        opacity: 0.075,
         side: THREE.BackSide,
       })
     );
-    scene.add(atmo);
+    globeGroup.add(atmo);
 
-    const moonPivot = new THREE.Group();
-    moonPivot.rotation.z = 5.1 * (Math.PI / 180);
-    scene.add(moonPivot);
-    const moonTex = createProceduralMoonTexture(THREE);
-    const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(EARTH_R * 0.273, 32, 32),
-      new THREE.MeshStandardMaterial({ map: moonTex, roughness: 0.92 })
+    // Realistic Cratered Moon with bump relief
+    const moonTextures = createProceduralMoonTextures(THREE);
+    const moonMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 48, 48),
+      new THREE.MeshStandardMaterial({
+        map: moonTextures.map,
+        bumpMap: moonTextures.bumpMap,
+        bumpScale: 0.032,
+        roughness: 0.92,
+        metalness: 0.02,
+      })
     );
-    let currentMoonDist = moonTrueRef.current ? EARTH_R * 60.3 : EARTH_R * 10;
-    moon.position.set(currentMoonDist, 0, 0);
-    moonPivot.add(moon);
+    scene.add(moonMesh);
 
-    const orbitRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.996, 1.004, 96),
-      new THREE.MeshBasicMaterial({ color: 0x94a3b8, side: THREE.DoubleSide, transparent: true, opacity: 0.16 })
-    );
-    orbitRing.rotation.x = Math.PI / 2;
-    orbitRing.scale.setScalar(currentMoonDist);
-    moonPivot.add(orbitRing);
-
-    const pinMeshes = [];
-    const pinGeo = new THREE.SphereGeometry(0.036, 12, 12);
-    const homePinGeo = new THREE.SphereGeometry(0.048, 14, 14);
-    destinations.forEach((dest) => {
-      const pos = latLngToVec3(dest.lat, dest.lng, EARTH_R + 0.032, THREE);
-      const pin = new THREE.Mesh(
-        dest.isHome ? homePinGeo : pinGeo,
-        new THREE.MeshBasicMaterial({ color: dest.isHome ? 0xffffff : 0x7ef5e3 })
-      );
-      pin.position.copy(pos);
-      pin.userData = { dest };
-      globeGroup.add(pin);
-      pinMeshes.push(pin);
+    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8;
+    let disposed = false;
+    const loadedTextures = [];
+    setMapLoading(!cachedEarthCanvas);
+    loadProgressiveEarthTexture(THREE, maxAniso, (tex, countries, isFinal) => {
+      if (disposed) {
+        if (tex) tex.dispose();
+        return;
+      }
+      if (countries) countriesRef.current = countries;
+      if (tex) {
+        loadedTextures.push(tex);
+        earthMat.map = tex;
+        earthMat.needsUpdate = true;
+      }
+      if (isFinal) setMapLoading(false);
     });
 
+    // Drag, Wheel Zoom, Touch Pinch-to-Zoom, and Direct Country Click (Point-in-Polygon)
     let isDragging = false;
-    let moved = false;
+    let dragged = false;
     let prevX = 0;
     let prevY = 0;
+    let pinchDist = null;
+    let camZ = 4.9;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
     const onPointerDown = (e) => {
+      if (e.pointerType === 'touch' && pinchDist !== null) return;
       isDragging = true;
-      moved = false;
+      dragged = false;
       prevX = e.clientX;
       prevY = e.clientY;
     };
     const onPointerMove = (e) => {
-      if (!isDragging) return;
+      if (!isDragging || pinchDist !== null) return;
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragged = true;
       targetRotRef.current.y += dx * 0.0055;
-      targetRotRef.current.x = Math.max(-1.15, Math.min(1.15, targetRotRef.current.x + dy * 0.0055));
+      targetRotRef.current.x = Math.max(-1.25, Math.min(1.25, targetRotRef.current.x + dy * 0.0055));
       prevX = e.clientX;
       prevY = e.clientY;
     };
     const onPointerUp = (e) => {
-      if (!moved) {
+      if (isDragging && !dragged && pinchDist === null) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
-        const hits = raycaster.intersectObjects(pinMeshes);
-        if (hits.length > 0 && hits[0].object.userData.dest) {
-          onSelectDest(hits[0].object.userData.dest);
+        const hits = raycaster.intersectObject(earthMesh);
+        if (hits.length > 0) {
+          const localPt = globeGroup.worldToLocal(hits[0].point.clone()).normalize();
+          const lat = 90 - Math.acos(Math.max(-1, Math.min(1, localPt.y))) * (180 / Math.PI);
+          let lng = Math.atan2(localPt.z, -localPt.x) * (180 / Math.PI) - 180;
+          if (lng < -180) lng += 360;
+
+          // 1. Microstates tight radius first
+          let matched = null;
+          let bestMicro = Infinity;
+          for (const d of destinations) {
+            if (!d.isMicro) continue;
+            const dLat = d.lat - lat;
+            let dLng = d.lng - lng;
+            if (dLng > 180) dLng -= 360;
+            if (dLng < -180) dLng += 360;
+            const ang = Math.hypot(dLat, dLng * Math.cos((lat * Math.PI) / 180));
+            if (ang < 2.3 && ang < bestMicro) {
+              bestMicro = ang;
+              matched = d;
+            }
+          }
+
+          // 2. Exact point-in-polygon detection across loaded country borders
+          if (!matched && countriesRef.current) {
+            for (const c of countriesRef.current) {
+              if (pointInCountry(lng, lat, c)) {
+                if (c.id === '826') {
+                  if (pointInRing(lng, lat, ENGLAND_CLIP_POLY)) {
+                    matched = destinations.find((d) => d.id === 'eng') || null;
+                  }
+                } else {
+                  matched = destinations.find((d) => d.iso === c.id && !d.isMicro) || null;
+                }
+                break;
+              }
+            }
+          }
+
+          // 3. Fallback proximity check only if borders haven't loaded yet
+          if (!matched && !countriesRef.current) {
+            let bestDist = Infinity;
+            for (const d of destinations) {
+              const dLat = d.lat - lat;
+              let dLng = d.lng - lng;
+              if (dLng > 180) dLng -= 360;
+              if (dLng < -180) dLng += 360;
+              const ang = Math.hypot(dLat, dLng * Math.cos((lat * Math.PI) / 180));
+              if (ang < 9 && ang < bestDist) {
+                bestDist = ang;
+                matched = d;
+              }
+            }
+          }
+
+          if (matched) onSelectRef.current(matched);
         }
       }
       isDragging = false;
     };
     const onWheel = (e) => {
       e.preventDefault();
-      const maxZ = moonTrueRef.current ? 190 : 32;
-      targetCamZ = Math.max(3.4, Math.min(maxZ, targetCamZ + e.deltaY * (moonTrueRef.current ? 0.04 : 0.005)));
+      camZ = Math.max(2.35, Math.min(9.5, camZ + e.deltaY * 0.0028));
+    };
+    const onTouchStart = (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        dragged = true;
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    };
+    const onTouchMove = (e) => {
+      if (e.touches.length === 2 && pinchDist !== null) {
+        e.preventDefault();
+        const nextDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        camZ = Math.max(2.35, Math.min(9.5, camZ + (pinchDist - nextDist) * 0.012));
+        pinchDist = nextDist;
+      }
+    };
+    const onTouchEnd = (e) => {
+      if (e.touches.length < 2) pinchDist = null;
     };
 
     const dom = renderer.domElement;
@@ -1559,36 +1608,43 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
+    dom.addEventListener('touchstart', onTouchStart, { passive: true });
+    dom.addEventListener('touchmove', onTouchMove, { passive: false });
+    dom.addEventListener('touchend', onTouchEnd);
 
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth || 720;
+      const h = container.clientHeight || 520;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
 
-    let lastScaleMode = moonTrueRef.current;
-    let animId;
+    let animId = 0;
+    let moonAngle = 0.65;
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      if (moonTrueRef.current !== lastScaleMode) {
-        lastScaleMode = moonTrueRef.current;
-        targetCamZ = moonTrueRef.current ? 145 : 6.2;
+      if (autoRotRef.current && !isDragging) {
+        targetRotRef.current.y += 0.0014;
       }
-      const desiredMoonDist = moonTrueRef.current ? EARTH_R * 60.3 : EARTH_R * 10;
-      currentMoonDist += (desiredMoonDist - currentMoonDist) * 0.06;
-      moon.position.x = currentMoonDist;
-      orbitRing.scale.setScalar(currentMoonDist);
-      camera.position.z += (targetCamZ - camera.position.z) * 0.06;
+      globeGroup.rotation.x += (targetRotRef.current.x - globeGroup.rotation.x) * 0.09;
+      globeGroup.rotation.y += (targetRotRef.current.y - globeGroup.rotation.y) * 0.09;
+      camera.position.z += (camZ - camera.position.z) * 0.12;
 
-      if (!isDragging && autoRotRef.current && !selectedRef.current) {
-        targetRotRef.current.y += 0.00035;
-      }
-      globeGroup.rotation.y += (targetRotRef.current.y - globeGroup.rotation.y) * 0.07;
-      globeGroup.rotation.x += (targetRotRef.current.x - globeGroup.rotation.x) * 0.07;
-      moonPivot.rotation.y += 0.0009;
-      stars.rotation.y += 0.00006;
+      moonAngle += 0.0022;
+      const moonOrbit = moonTrueRef.current ? 15.5 : 3.45;
+      const moonScale = moonTrueRef.current ? 1.0 : 0.62;
+      moonMesh.scale.setScalar(moonScale);
+      moonMesh.position.set(
+        Math.cos(moonAngle) * moonOrbit,
+        Math.sin(moonAngle * 0.5) * 0.65,
+        Math.sin(moonAngle) * moonOrbit
+      );
+      moonMesh.rotation.y = -moonAngle;
+
+      stars.rotation.y += 0.00012;
       renderer.render(scene, camera);
     };
     animate();
@@ -1600,21 +1656,24 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('touchstart', onTouchStart);
+      dom.removeEventListener('touchmove', onTouchMove);
+      dom.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('resize', onResize);
       baseOceanTex.dispose();
-      if (loadedEarthTex) loadedEarthTex.dispose();
-      moonTex.dispose();
+      loadedTextures.forEach((tex) => tex.dispose());
+      moonTextures.map.dispose();
+      moonTextures.bumpMap.dispose();
       renderer.dispose();
     };
-  }, [threeReady, destinations, onSelectDest]);
+  }, [threeReady, destinations]);
 
   return (
-    <div className="relative w-full h-[460px] sm:h-[540px] select-none touch-none">
+    <div className="relative w-full h-[460px] sm:h-[540px] rounded-3xl overflow-hidden border border-[#2A303B] bg-[#0B1018] touch-none">
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-      {mapLoading && (
-        <div className="absolute top-4 left-4 z-10 px-3 py-1.5 rounded-full bg-[#16191E]/85 backdrop-blur-md border border-[#5EEAD4]/35 text-[11px] font-mono text-[#5EEAD4] flex items-center gap-2 pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-[#5EEAD4] animate-ping" />
-          <span>Loading world borders...</span>
+      {(!threeReady || mapLoading) && (
+        <div className="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-[#16191E]/85 border border-[#2A303B] text-[11px] font-mono text-[#5EEAD4]">
+          {threeReady ? 'Upgrading 4K borders…' : 'Initializing 3D Globe…'}
         </div>
       )}
     </div>
@@ -1622,128 +1681,247 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
 }
 
 /* ============================================================================
-   8. 3D TWILIGHT CITY PARK EXPLORER (110×110 CONNECTED AVENUES + CAMERA HUD)
+   7. INTERACTIVE 3D TWILIGHT CITY PARK (Click-to-Walk + Landmarks + Fountain)
    ============================================================================ */
 
 const PARK_BUILDINGS = [
-  { id: 'employers', x: 0, z: -34, color: 0x5eead4 },
-  { id: 'photography', x: 32, z: -11, color: 0x38bdf8 },
-  { id: 'projects', x: 20, z: 28, color: 0xa78bfa },
-  { id: 'travels', x: -20, z: 28, color: 0x34d399 },
-  { id: 'contact', x: -32, z: -11, color: 0xfbbf24 },
+  { id: 'employers', x: 0, z: -34, color: 0x38bdf8 },
+  { id: 'photography', x: 32.3, z: -10.5, color: 0x5eead4 },
+  { id: 'projects', x: 20, z: 27.5, color: 0xfbbf24 },
+  { id: 'travels', x: -20, z: 27.5, color: 0x34d399 },
+  { id: 'contact', x: -32.3, z: -10.5, color: 0x818cf8 },
 ];
 
-function ThreeParkExplorer({ lang, onEnterPage, onExit3D }) {
+const PARK_MONUMENT = { id: 'about', x: 0, z: 23.5, color: 0x5eead4 };
+
+function createParkLabelSprite(THREE, text, accentHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 112;
+  const ctx = canvas.getContext('2d');
+  const r = 28;
+  ctx.fillStyle = 'rgba(22, 25, 30, 0.84)';
+  ctx.beginPath();
+  ctx.moveTo(r + 8, 12);
+  ctx.lineTo(504 - r, 12);
+  ctx.quadraticCurveTo(504, 12, 504, 12 + r);
+  ctx.lineTo(504, 100 - r);
+  ctx.quadraticCurveTo(504, 100, 504 - r, 100);
+  ctx.lineTo(r + 8, 100);
+  ctx.quadraticCurveTo(8, 100, 8, 100 - r);
+  ctx.lineTo(8, 12 + r);
+  ctx.quadraticCurveTo(8, 12, r + 8, 12);
+  ctx.closePath();
+  ctx.fill();
+
+  const hex = `#${accentHex.toString(16).padStart(6, '0')}`;
+  ctx.strokeStyle = hex;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = hex;
+  ctx.beginPath();
+  ctx.arc(46, 56, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#F1F5F9';
+  ctx.font = '600 34px system-ui, -apple-system, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 72, 57);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false })
+  );
+  sprite.scale.set(6.4, 1.4, 1);
+  return { sprite, tex };
+}
+
+function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
   const containerRef = useRef(null);
   const threeReady = useThreeJS();
-  const t = TRANSLATIONS[lang];
-
   const [nearbyBuilding, setNearbyBuilding] = useState(null);
-  const [avatarPos, setAvatarPos] = useState({ x: 0, z: 4, rot: 0 });
-  const [pitchDeg, setPitchDeg] = useState(26);
-
-  const pitchRef = useRef(26 * (Math.PI / 180));
-  const yawRef = useRef(0);
+  const [avatarCoord, setAvatarCoord] = useState({ x: 0, z: 8 });
+  const [camPitchDeg, setCamPitchDeg] = useState(28);
+  const camStateRef = useRef({ yaw: 0, pitch: 0.49, dist: 16 });
   const onEnterRef = useRef(onEnterPage);
+
   useEffect(() => {
     onEnterRef.current = onEnterPage;
   }, [onEnterPage]);
 
-  const setCameraPreset = useCallback((deg) => {
-    const clamped = Math.max(8, Math.min(62, deg));
-    setPitchDeg(clamped);
-    pitchRef.current = clamped * (Math.PI / 180);
-  }, []);
+  const setCameraPreset = (pitchRad, distVal) => {
+    camStateRef.current.pitch = pitchRad;
+    camStateRef.current.dist = distVal;
+    setCamPitchDeg(Math.round((pitchRad * 180) / Math.PI));
+  };
 
   useEffect(() => {
     if (!threeReady || !containerRef.current) return;
     const THREE = window.THREE;
     const container = containerRef.current;
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight - 64;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0f141c);
-    scene.fog = new THREE.FogExp2(0x0f141c, 0.0082);
+    scene.background = new THREE.Color(0x111722);
+    scene.fog = new THREE.FogExp2(0x111722, 0.0115);
 
-    const camera = new THREE.PerspectiveCamera(56, container.clientWidth / container.clientHeight, 0.2, 260);
+    const camera = new THREE.PerspectiveCamera(52, width / height, 0.2, 220);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     // Twilight Lighting
-    scene.add(new THREE.HemisphereLight(0x88b4c8, 0x161f24, 0.85));
-    const moonLight = new THREE.DirectionalLight(0xcce7ff, 0.95);
-    moonLight.position.set(35, 60, 28);
+    scene.add(new THREE.HemisphereLight(0x94a3b8, 0x162420, 0.72));
+    const moonLight = new THREE.DirectionalLight(0xcbe8ff, 0.95);
+    moonLight.position.set(28, 48, 22);
     moonLight.castShadow = true;
-    moonLight.shadow.mapSize.set(1024, 1024);
-    moonLight.shadow.camera.left = -60;
-    moonLight.shadow.camera.right = 60;
-    moonLight.shadow.camera.top = 60;
-    moonLight.shadow.camera.bottom = -60;
+    moonLight.shadow.mapSize.width = 1024;
+    moonLight.shadow.mapSize.height = 1024;
     scene.add(moonLight);
 
-    // Ground Meadow
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(115, 72),
-      new THREE.MeshStandardMaterial({ color: 0x182529, roughness: 0.94 })
-    );
+    const plazaWarm = new THREE.PointLight(0x5eead4, 0.8, 36);
+    plazaWarm.position.set(0, 6.5, 0);
+    scene.add(plazaWarm);
+
+    // Materials
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x162621, roughness: 0.96 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x2c333f, roughness: 0.85 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
+    const fountainStone = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.14,
+      metalness: 0.25,
+    });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
+    const darkWall = new THREE.MeshStandardMaterial({ color: 0x252c37, roughness: 0.75 });
+    const lightWall = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.1,
+      metalness: 0.25,
+    });
+    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+
+    // Ground Lawn
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(72, 72), grassMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Bright Stone Central Plaza + Pond Ring
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 });
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
-
-    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.8, 0.12, 48), stoneMat);
-    plaza.position.y = 0.06;
+    // Central Stone Plaza
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(10.4, 10.7, 0.16, 48), stoneMat);
+    plaza.position.y = 0.08;
     plaza.receiveShadow = true;
     scene.add(plaza);
 
-    const pond = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.4, 4.4, 0.16, 36),
-      new THREE.MeshStandardMaterial({ color: 0x1b4d5c, roughness: 0.15, metalness: 0.35 })
+    // Classical 3-Tier Stone Fountain in Center
+    const fGroup = new THREE.Group();
+    const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.35, 0.72, 36), fountainStone);
+    basinOuter.position.y = 0.42;
+    basinOuter.castShadow = true;
+    basinOuter.receiveShadow = true;
+    fGroup.add(basinOuter);
+    const basinRim = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.18, 12, 36), curbMat);
+    basinRim.rotation.x = Math.PI / 2;
+    basinRim.position.y = 0.78;
+    fGroup.add(basinRim);
+    const basinWater = new THREE.Mesh(new THREE.CircleGeometry(3.92, 32), waterMat);
+    basinWater.rotation.x = -Math.PI / 2;
+    basinWater.position.y = 0.66;
+    fGroup.add(basinWater);
+    const rippleRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.24, 32),
+      new THREE.MeshBasicMaterial({ color: 0x99f6e4, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
     );
-    pond.position.y = 0.08;
-    scene.add(pond);
+    rippleRing.rotation.x = -Math.PI / 2;
+    rippleRing.position.y = 0.68;
+    fGroup.add(rippleRing);
 
-    const pondRim = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.22, 10, 42), curbMat);
-    pondRim.rotation.x = Math.PI / 2;
-    pondRim.position.y = 0.18;
-    scene.add(pondRim);
+    // Pedestal & Three Scalloped Tiers
+    const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.95, 1.35, 16), fountainStone);
+    ped1.position.y = 1.25;
+    fGroup.add(ped1);
+    const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 0.72, 0.55, 24), fountainStone);
+    bowl1.position.y = 2.05;
+    fGroup.add(bowl1);
+    const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.95, 16), fountainStone);
+    ped2.position.y = 2.68;
+    fGroup.add(ped2);
+    const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 0.48, 0.44, 20), fountainStone);
+    bowl2.position.y = 3.25;
+    fGroup.add(bowl2);
+    const ped3 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.75, 14), fountainStone);
+    ped3.position.y = 3.72;
+    fGroup.add(ped3);
+    const bowl3 = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.3, 0.32, 16), fountainStone);
+    bowl3.position.y = 4.15;
+    fGroup.add(bowl3);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), fountainStone);
+    finial.position.y = 4.46;
+    fGroup.add(finial);
 
-    // Central Signpost
-    const postGroup = new THREE.Group();
-    postGroup.position.set(0, 0, -5.8);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 10), curbMat);
-    pole.position.y = 1.8;
-    postGroup.add(pole);
-    PARK_BUILDINGS.forEach((b, idx) => {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.24, 0.08),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: b.color, emissiveIntensity: 0.35 })
-      );
-      const angle = Math.atan2(b.x, b.z);
-      blade.position.y = 2.4 + idx * 0.24;
-      blade.rotation.y = angle + Math.PI / 2;
-      blade.position.x = Math.sin(angle) * 0.55;
-      blade.position.z = Math.cos(angle) * 0.55;
-      postGroup.add(blade);
+    // Animated Flowing Water Droplets
+    const waterDrops = [];
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.75 });
+    const dropGeo = new THREE.SphereGeometry(0.065, 6, 6);
+    const tiers = [
+      { count: 10, r: 0.72, topY: 4.12, botY: 3.35 },
+      { count: 14, r: 1.34, topY: 3.22, botY: 2.15 },
+      { count: 18, r: 2.06, topY: 2.02, botY: 0.72 },
+    ];
+    tiers.forEach((tier) => {
+      for (let i = 0; i < tier.count; i++) {
+        const drop = new THREE.Mesh(dropGeo, dropMat);
+        drop.userData = {
+          angle: (i / tier.count) * Math.PI * 2,
+          r: tier.r,
+          topY: tier.topY,
+          botY: tier.botY,
+          phase: (i * 0.37) % 1,
+        };
+        fGroup.add(drop);
+        waterDrops.push(drop);
+      }
     });
-    scene.add(postGroup);
+    scene.add(fGroup);
 
-    // Outer Circular Ring Road Connecting All 5 Buildings (Radius 34)
+    // Helper for Warm Amber Garden Lanterns
+    const addLantern = (lx, lz) => {
+      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.85, 8), curbMat);
+      lBase.position.set(lx, 0.44, lz);
+      scene.add(lBase);
+      const lGlow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.24), lanternMat);
+      lGlow.position.set(lx, 1.0, lz);
+      scene.add(lGlow);
+      const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 4), darkWall);
+      lCap.rotation.y = Math.PI / 4;
+      lCap.position.set(lx, 1.24, lz);
+      scene.add(lCap);
+    };
+
+    // Outer Circular Ring Road
     const ringRoad = new THREE.Mesh(new THREE.RingGeometry(31.8, 36.2, 80), stoneMat);
     ringRoad.rotation.x = -Math.PI / 2;
     ringRoad.position.y = 0.07;
     ringRoad.receiveShadow = true;
     scene.add(ringRoad);
 
-    // 5 Connected Radial Stone Avenues + Glowing Path Bollards
+    // 5 Connected Radial Stone Avenues + Bollards + Low Flanking Bushes
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x1b4338, roughness: 0.9 });
+    const bushMat2 = new THREE.MeshStandardMaterial({ color: 0x225344, roughness: 0.88 });
     PARK_BUILDINGS.forEach((b) => {
       const dist = Math.hypot(b.x, b.z);
       const len = dist - 10;
@@ -1755,8 +1933,7 @@ function ThreeParkExplorer({ lang, onEnterPage, onExit3D }) {
       ave.receiveShadow = true;
       scene.add(ave);
 
-      // Glowing Path Bollards along edges
-      for (let d = 13; d < dist - 7; d += 7) {
+      for (let d = 13; d < dist - 8; d += 7) {
         [-2.05, 2.05].forEach((side) => {
           const px = Math.sin(angle) * d + Math.cos(angle) * side;
           const pz = Math.cos(angle) * d - Math.sin(angle) * side;
@@ -1767,215 +1944,408 @@ function ThreeParkExplorer({ lang, onEnterPage, onExit3D }) {
           bCap.position.set(px, 0.95, pz);
           scene.add(bCap);
         });
+        [-3.05, 3.05].forEach((bSide, sIdx) => {
+          const bx = Math.sin(angle) * (d + 2.4) + Math.cos(angle) * bSide;
+          const bz = Math.cos(angle) * (d + 2.4) - Math.sin(angle) * bSide;
+          const bush = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.68 + (sIdx % 2) * 0.15, 1),
+            sIdx === 0 ? bushMat : bushMat2
+          );
+          bush.scale.set(1.25, 0.72, 1.15);
+          bush.position.set(bx, 0.42, bz);
+          scene.add(bush);
+        });
       }
     });
 
-    // Helper: Build Realistic Multi-Part Architectural Pavilions
-    const clickableBuildings = [];
-    const darkWall = new THREE.MeshStandardMaterial({ color: 0x252c37, roughness: 0.75 });
-    const lightWall = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.42,
-      roughness: 0.1,
-      metalness: 0.25,
+    // Dedicated Narrow Garden Path & Bushes leading South to the About Me Statue
+    const statuePath = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 12.2), stoneMat);
+    statuePath.position.set(0, 0.05, 16.4);
+    statuePath.receiveShadow = true;
+    scene.add(statuePath);
+    [13.4, 17.6, 20.4].forEach((sz, idx) => {
+      [-1.75, 1.75].forEach((sx) => {
+        const bush = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.55 + (idx % 2) * 0.1, 1),
+          idx % 2 === 0 ? bushMat : bushMat2
+        );
+        bush.scale.set(1.2, 0.72, 1.1);
+        bush.position.set(sx, 0.36, sz);
+        scene.add(bush);
+      });
     });
 
+    // Place Plaza-Rim Lanterns (avoiding all path openings) & Outer Ring-Road Lanterns
+    const pathAngles = [...PARK_BUILDINGS.map((b) => Math.atan2(b.z, b.x)), Math.PI / 2];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.14;
+      const blocksPath = pathAngles.some((pa) => {
+        let diff = Math.abs(a - pa) % (Math.PI * 2);
+        if (diff > Math.PI) diff = Math.PI * 2 - diff;
+        return diff < 0.24;
+      });
+      if (!blocksPath) addLantern(Math.cos(a) * 10.7, Math.sin(a) * 10.7);
+    }
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r = i % 2 === 0 ? 31.1 : 36.9;
+      const lx = Math.cos(a) * r;
+      const lz = Math.sin(a) * r;
+      const nearB = PARK_BUILDINGS.some((b) => Math.hypot(lx - b.x, lz - b.z) < 9.5);
+      if (!nearB) addLantern(lx, lz);
+    }
+
+    // Distinctive Architectural Landmarks + Repositioned JS Monument
+    const clickableBuildings = [];
+    const labelTextures = [];
+    let trophyGroup = null;
+    let planePivot = null;
+    let envelopeGroup = null;
+    let monumentCrystal = null;
+
+    // About Me Statue Monument (Deep in South Lawn)
+    {
+      const mGroup = new THREE.Group();
+      mGroup.position.set(PARK_MONUMENT.x, 0, PARK_MONUMENT.z);
+      const mPad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.22, 24), stoneMat);
+      mPad.position.y = 0.11;
+      mPad.receiveShadow = true;
+      mGroup.add(mPad);
+      const mStep = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 0.35, 8), curbMat);
+      mStep.position.y = 0.35;
+      mGroup.add(mStep);
+      const mPed = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 2.0, 8), lightWall);
+      mPed.position.y = 1.48;
+      mPed.castShadow = true;
+      mGroup.add(mPed);
+      monumentCrystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.85, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x5eead4,
+          emissive: 0x2dd4bf,
+          emissiveIntensity: 0.55,
+          roughness: 0.2,
+          metalness: 0.5,
+        })
+      );
+      monumentCrystal.position.y = 3.55;
+      mGroup.add(monumentCrystal);
+      const mRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.05, 8, 28), glowMat);
+      mRing.rotation.x = Math.PI / 2;
+      mRing.position.y = 3.55;
+      mGroup.add(mRing);
+      const mHit = new THREE.Mesh(new THREE.BoxGeometry(4.6, 5.6, 4.6), new THREE.MeshBasicMaterial({ visible: false }));
+      mHit.position.y = 2.6;
+      mHit.userData = { buildingId: 'about' };
+      mGroup.add(mHit);
+      clickableBuildings.push(mHit);
+
+      const { sprite: mLabel, tex: mTex } = createParkLabelSprite(
+        THREE,
+        TRANSLATIONS[lang].park.shortNames.about,
+        PARK_MONUMENT.color
+      );
+      mLabel.position.set(0, 5.5, 0);
+      mGroup.add(mLabel);
+      labelTextures.push(mTex);
+      scene.add(mGroup);
+    }
+
+    // 5 Main Buildings Around the Outer Ring
     PARK_BUILDINGS.forEach((b) => {
       const g = new THREE.Group();
       g.position.set(b.x, 0, b.z);
       g.rotation.y = Math.atan2(-b.x, -b.z);
 
-      // Stone foundation pad
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 8.6, 0.24, 32), stoneMat);
+      const accentMat = new THREE.MeshBasicMaterial({ color: b.color });
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.24, 32), stoneMat);
       pad.position.y = 0.12;
       pad.receiveShadow = true;
       g.add(pad);
 
-      const accentMat = new THREE.MeshBasicMaterial({ color: b.color });
-
       if (b.id === 'employers') {
-        // Neoclassical University Hall with columns & pediment
-        const body = new THREE.Mesh(new THREE.BoxGeometry(10, 5.2, 7.2), lightWall);
-        body.position.y = 2.8;
+        // Neoclassical University Hall
+        const body = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.4, 6.8), lightWall);
+        body.position.y = 2.9;
         body.castShadow = true;
         g.add(body);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 2.4, 4), darkWall);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(7.0, 2.2, 4), darkWall);
         roof.rotation.y = Math.PI / 4;
-        roof.position.y = 6.6;
+        roof.position.y = 6.7;
         g.add(roof);
-        for (let i = -3.6; i <= 3.6; i += 1.8) {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 4.8, 12), curbMat);
-          col.position.set(i, 2.6, 4.1);
+        [-3.4, -1.2, 1.2, 3.4].forEach((cx) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 4.8, 12), curbMat);
+          col.position.set(cx, 2.6, 3.65);
           g.add(col);
-        }
-        const frieze = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.28, 0.35), accentMat);
-        frieze.position.set(0, 5.15, 4.15);
-        g.add(frieze);
+        });
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.55, 1.2), curbMat);
+        lintel.position.set(0, 5.15, 3.65);
+        g.add(lintel);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.14, 0.16), accentMat);
+        strip.position.set(0, 5.48, 4.22);
+        g.add(strip);
       } else if (b.id === 'photography') {
-        // Modern Glass Photo Studio with skylight & studio backdrop
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(9.4, 4.6, 6.8), glassMat);
-        frame.position.y = 2.5;
-        g.add(frame);
-        const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.45, 7.6), darkWall);
-        roofSlab.position.y = 5.0;
-        g.add(roofSlab);
-        const neon = new THREE.Mesh(new THREE.BoxGeometry(10.3, 0.16, 7.7), accentMat);
-        neon.position.y = 5.25;
-        g.add(neon);
-        // Inner cyclorama & softbox light
-        const cyc = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 0.3), curbMat);
-        cyc.position.set(0, 1.8, -1.8);
-        g.add(cyc);
-        const softbox = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.25), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-        softbox.position.set(-2.4, 2.8, 0.4);
-        softbox.rotation.y = 0.5;
-        g.add(softbox);
-      } else if (b.id === 'projects') {
-        // Innovation Tech Lab + Rooftop Drone Landing Pad
-        const main = new THREE.Mesh(new THREE.BoxGeometry(8.8, 5.4, 7.4), darkWall);
-        main.position.y = 2.9;
-        main.castShadow = true;
-        g.add(main);
-        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(9.0, 1.5, 5.4), glassMat);
-        glassBand.position.y = 3.2;
-        g.add(glassBand);
-        const hPad = new THREE.Mesh(new THREE.RingGeometry(1.8, 2.2, 28), accentMat);
-        hPad.rotation.x = -Math.PI / 2;
-        hPad.position.y = 5.65;
-        g.add(hPad);
-      } else if (b.id === 'travels') {
-        // Observatory Dome for Space & Travels
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.9, 3.8, 28), lightWall);
-        base.position.y = 2.1;
+        // Glass Photo Studio + Camera Aperture Ring
+        const base = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.8, 7.0), darkWall);
+        base.position.y = 2.6;
         base.castShadow = true;
         g.add(base);
-        const dome = new THREE.Mesh(
-          new THREE.SphereGeometry(4.35, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2),
-          darkWall
+        const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.4, 0.3), glassMat);
+        frontGlass.position.set(0, 2.6, 3.55);
+        g.add(frontGlass);
+        const sky = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.35, 4.4), glassMat);
+        sky.position.y = 5.15;
+        g.add(sky);
+        const lensOuter = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 14, 32), curbMat);
+        lensOuter.position.set(0, 6.7, 1.4);
+        g.add(lensOuter);
+        const lensGlow = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.08, 10, 28), accentMat);
+        lensGlow.position.set(0, 6.7, 1.4);
+        g.add(lensGlow);
+      } else if (b.id === 'projects') {
+        // Maker Tech Lab + Rotating Golden 3D Trophy
+        const main = new THREE.Mesh(new THREE.BoxGeometry(8.8, 5.0, 7.4), darkWall);
+        main.position.y = 2.7;
+        main.castShadow = true;
+        g.add(main);
+        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(9.0, 1.6, 5.6), glassMat);
+        glassBand.position.y = 3.0;
+        g.add(glassBand);
+        const hPad = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 28), accentMat);
+        hPad.rotation.x = -Math.PI / 2;
+        hPad.position.y = 5.28;
+        g.add(hPad);
+
+        trophyGroup = new THREE.Group();
+        trophyGroup.position.y = 6.9;
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: 0x92400e,
+          emissiveIntensity: 0.25,
+          metalness: 0.78,
+          roughness: 0.22,
+        });
+        const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.34, 16), darkWall);
+        tBase.position.y = -0.95;
+        trophyGroup.add(tBase);
+        const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 0.75, 14), goldMat);
+        tStem.position.y = -0.45;
+        trophyGroup.add(tStem);
+        const tCup = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.46, 1.4, 20), goldMat);
+        tCup.position.y = 0.55;
+        trophyGroup.add(tCup);
+        const tRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 10, 26), goldMat);
+        tRim.rotation.x = Math.PI / 2;
+        tRim.position.y = 1.24;
+        trophyGroup.add(tRim);
+        [-1.08, 1.08].forEach((side) => {
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.075, 8, 18), goldMat);
+          handle.position.set(side, 0.65, 0);
+          trophyGroup.add(handle);
+        });
+        const tStar = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.32, 0),
+          new THREE.MeshBasicMaterial({ color: 0x5eead4 })
         );
-        dome.position.y = 4.0;
-        g.add(dome);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(4.42, 0.14, 10, 36), accentMat);
+        tStar.position.y = 1.82;
+        trophyGroup.add(tStar);
+        g.add(trophyGroup);
+      } else if (b.id === 'travels') {
+        // Airport Terminal + Control Tower + Orbiting Model Airplane
+        const term = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.6, 5.8), lightWall);
+        term.position.set(-0.6, 2.0, 0);
+        term.castShadow = true;
+        g.add(term);
+        const termGlass = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.0, 0.25), glassMat);
+        termGlass.position.set(-0.6, 2.1, 2.95);
+        g.add(termGlass);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 7.2, 12), darkWall);
+        tower.position.set(3.5, 3.8, -1.2);
+        g.add(tower);
+        const cab = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, 1.25, 12), glassMat);
+        cab.position.set(3.5, 7.6, -1.2);
+        g.add(cab);
+        const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 0.22, 12), accentMat);
+        cabRoof.position.set(3.5, 8.32, -1.2);
+        g.add(cabRoof);
+
+        // Sleek Silver Model Plane orbiting above terminal
+        planePivot = new THREE.Group();
+        planePivot.position.set(0, 7.8, 0);
+        const planeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 });
+        const plane = new THREE.Group();
+        plane.position.set(4.4, 0, 0);
+        plane.rotation.z = -0.22;
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 2.4, 10), planeMat);
+        fuse.rotation.x = Math.PI / 2;
+        plane.add(fuse);
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.55), planeMat);
+        plane.add(wing);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.32), planeMat);
+        tail.position.z = -1.0;
+        plane.add(tail);
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.35), accentMat);
+        fin.position.set(0, 0.28, -1.0);
+        plane.add(fin);
+        planePivot.add(plane);
+        g.add(planePivot);
+      } else if (b.id === 'contact') {
+        // Post / Signal Pavilion + Floating 3D Aquamarine Envelope
+        const pav = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 4.4, 8), darkWall);
+        pav.position.y = 2.4;
+        pav.castShadow = true;
+        g.add(pav);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.14, 10, 24), accentMat);
         ring.rotation.x = Math.PI / 2;
-        ring.position.y = 4.0;
+        ring.position.y = 4.6;
         g.add(ring);
-        const telescope = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 4.2, 14), curbMat);
-        telescope.position.set(0, 6.2, 1.8);
-        telescope.rotation.x = 0.8;
-        g.add(telescope);
-      } else {
-        // Signal Pavilion (Contact)
-        const deck = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.6, 6), darkWall);
-        deck.position.y = 0.5;
-        g.add(deck);
-        const canopy = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.0, 0.45, 6), lightWall);
-        canopy.position.y = 4.6;
-        g.add(canopy);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 4.0, 10), curbMat);
-          pillar.position.set(Math.cos(a) * 4.4, 2.6, Math.sin(a) * 4.4);
-          g.add(pillar);
-        }
-        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 3.2, 10), accentMat);
-        spire.position.y = 6.3;
-        g.add(spire);
+
+        envelopeGroup = new THREE.Group();
+        envelopeGroup.position.y = 6.8;
+        const envMat = new THREE.MeshStandardMaterial({
+          color: 0x5eead4,
+          emissive: 0x14b8a6,
+          emissiveIntensity: 0.35,
+          roughness: 0.25,
+          metalness: 0.3,
+        });
+        const envBody = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.9, 0.26), envMat);
+        envelopeGroup.add(envBody);
+        const flapL = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.32), darkWall);
+        flapL.position.set(-0.68, 0.36, 0.04);
+        flapL.rotation.z = -0.52;
+        envelopeGroup.add(flapL);
+        const flapR = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.32), darkWall);
+        flapR.position.set(0.68, 0.36, 0.04);
+        flapR.rotation.z = 0.52;
+        envelopeGroup.add(flapR);
+        g.add(envelopeGroup);
       }
 
-      // Glowing Entry Portal Threshold
-      const portal = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.12, 10, 28), accentMat);
-      portal.position.set(0, 1.75, 4.7);
-      g.add(portal);
-
-      // Invisible click hitbox
       const hitbox = new THREE.Mesh(
-        new THREE.BoxGeometry(12, 9, 12),
+        new THREE.BoxGeometry(12, 10, 12),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      hitbox.position.y = 4.5;
+      hitbox.position.y = 5.0;
       hitbox.userData = { buildingId: b.id };
       g.add(hitbox);
       clickableBuildings.push(hitbox);
 
+      // Floating Landmark Signpost
+      const { sprite: bLabel, tex: bTex } = createParkLabelSprite(
+        THREE,
+        TRANSLATIONS[lang].park.shortNames[b.id],
+        b.color
+      );
+      bLabel.position.set(0, 10.6, 0);
+      g.add(bLabel);
+      labelTextures.push(bTex);
+
       scene.add(g);
     });
 
-    // Stylized Pine Trees (Safe from plazas & avenues)
+    // Exact Point-to-Segment Distance so NO trees ever spawn on any path
+    const distToSegment = (px, pz, ax, az, bx, bz) => {
+      const vx = bx - ax;
+      const vz = bz - az;
+      const len2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len2));
+      return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+    };
+
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.9 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x163832, roughness: 0.85 });
-    for (let i = 0; i < 65; i++) {
-      const a = (i / 65) * Math.PI * 2 + (i % 3) * 0.13;
-      const r = 16 + ((i * 19) % 36);
+    const leafMatAlt = new THREE.MeshStandardMaterial({ color: 0x1c453c, roughness: 0.86 });
+    for (let i = 0; i < 110; i++) {
+      const a = (i / 110) * Math.PI * 2 + (i % 5) * 0.07;
+      const r = 14.5 + ((i * 17) % 44);
       const tx = Math.cos(a) * r;
       const tz = Math.sin(a) * r;
-      const nearRoad = PARK_BUILDINGS.some((b) => Math.hypot(tx - b.x, tz - b.z) < 12) || (r > 29 && r < 39);
-      if (nearRoad) continue;
+      const onRingRoad = r > 28.8 && r < 39.2;
+      const nearMonument = Math.hypot(tx - PARK_MONUMENT.x, tz - PARK_MONUMENT.z) < 6.2;
+      const onStatuePath = distToSegment(tx, tz, 0, 0, PARK_MONUMENT.x, PARK_MONUMENT.z) < 3.6;
+      const nearBuilding = PARK_BUILDINGS.some((b) => Math.hypot(tx - b.x, tz - b.z) < 12.2);
+      const onRadialPath = PARK_BUILDINGS.some((b) => distToSegment(tx, tz, 0, 0, b.x, b.z) < 4.8);
+      if (onRingRoad || nearMonument || onStatuePath || nearBuilding || onRadialPath) continue;
+
       const tree = new THREE.Group();
-      tree.position.set(tx, 0, tz);
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.6, 8), trunkMat);
-      trunk.position.y = 0.8;
+      const s = 0.85 + (i % 4) * 0.16;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.28 * s, 2.2 * s, 7), trunkMat);
+      trunk.position.y = 1.1 * s;
       tree.add(trunk);
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 8), leafMat);
-      c1.position.y = 2.8;
-      c1.castShadow = true;
-      tree.add(c1);
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.5, 8), leafMat);
-      c2.position.y = 4.6;
-      tree.add(c2);
+      const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.65 * s, 3.4 * s, 7), i % 2 === 0 ? leafMat : leafMatAlt);
+      crown1.position.y = 3.2 * s;
+      crown1.castShadow = true;
+      tree.add(crown1);
+      const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15 * s, 2.5 * s, 7), leafMatAlt);
+      crown2.position.y = 4.7 * s;
+      tree.add(crown2);
+      tree.position.set(tx, 0, tz);
       scene.add(tree);
     }
 
-    // Perimeter Topography Hills Pushed Far Back (Radius 72–96 -> Zero Building Clipping!)
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0x141f24, roughness: 0.96 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const dist = 76 + (i % 3) * 8;
-      const rad = 16 + (i % 4) * 4;
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(rad, 20, 14), hillMat);
-      hill.scale.set(1.4, 0.52, 1.2);
-      hill.position.set(Math.cos(a) * dist, -rad * 0.18, Math.sin(a) * dist);
-      scene.add(hill);
+    // Subtle Floating Twilight Fireflies
+    const ffGeo = new THREE.BufferGeometry();
+    const ffPos = new Float32Array(90 * 3);
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 6 + Math.random() * 44;
+      ffPos[i * 3] = Math.cos(a) * r;
+      ffPos[i * 3 + 1] = 1.2 + Math.random() * 4.5;
+      ffPos[i * 3 + 2] = Math.sin(a) * r;
     }
-
-    // Avatar Mesh
-    const avatar = new THREE.Group();
-    avatar.position.set(0, 0, 7.5);
-    const avBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.45, 1.25, 16),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    const fireflies = new THREE.Points(
+      ffGeo,
+      new THREE.PointsMaterial({ color: 0x99f6e4, size: 0.22, transparent: true, opacity: 0.72 })
     );
-    avBody.position.y = 0.72;
+    scene.add(fireflies);
+
+    // Explorer Avatar
+    const avatar = new THREE.Group();
+    avatar.position.set(0, 0, 8);
+    const avBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.42, 1.25, 16),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+    );
+    avBody.position.y = 0.78;
     avBody.castShadow = true;
     avatar.add(avBody);
     const avHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x2dd4bf, emissiveIntensity: 0.45 })
+      new THREE.SphereGeometry(0.32, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
     );
-    avHead.position.y = 1.65;
+    avHead.position.y = 1.66;
     avatar.add(avHead);
-    const avRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.76, 28), glowMat);
-    avRing.rotation.x = -Math.PI / 2;
-    avRing.position.y = 0.14;
-    avatar.add(avRing);
+    const beacon = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 24), glowMat);
+    beacon.rotation.x = -Math.PI / 2;
+    beacon.position.y = 0.14;
+    avatar.add(beacon);
     scene.add(avatar);
 
-    // Controls: WASD/Arrows, Shift sprint, R/F pitch, Q/E yaw, Drag orbit/tilt, Click ground to walk
-    const keys = {};
-    let walkTarget = null;
-    let isDragging = false;
-    let dragged = false;
-    let prevX = 0;
-    let prevY = 0;
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
+    // Click-to-Walk Destination Ripple Marker
+    const targetMarker = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.68, 28),
+      new THREE.MeshBasicMaterial({ color: 0x5eead4, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    targetMarker.rotation.x = -Math.PI / 2;
+    targetMarker.position.y = 0.16;
+    targetMarker.visible = false;
+    scene.add(targetMarker);
 
+    let walkTarget = null;
+
+    // Input Handling (WASD + Click/Tap-to-Walk + Drag-to-Orbit + Touch Pinch-to-Zoom)
+    const keys = {};
     const onKeyDown = (e) => {
       const k = e.key.toLowerCase();
       keys[k] = true;
       if (k === 'enter' || k === 'e') {
-        const hit = PARK_BUILDINGS.find((b) => Math.hypot(avatar.position.x - b.x, avatar.position.z - b.z) < 10.5);
+        const hit =
+          PARK_BUILDINGS.find((b) => Math.hypot(avatar.position.x - b.x, avatar.position.z - b.z) < 10.5) ||
+          (Math.hypot(avatar.position.x - PARK_MONUMENT.x, avatar.position.z - PARK_MONUMENT.z) < 5.0
+            ? PARK_MONUMENT
+            : null);
         if (hit) onEnterRef.current(hit.id);
       }
     };
@@ -1983,43 +2353,85 @@ function ThreeParkExplorer({ lang, onEnterPage, onExit3D }) {
       keys[e.key.toLowerCase()] = false;
     };
 
+    let dragging = false;
+    let moved = false;
+    let prevX = 0;
+    let prevY = 0;
+    let pinchDist = null;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
     const onPointerDown = (e) => {
-      isDragging = true;
-      dragged = false;
+      if (e.pointerType === 'touch' && pinchDist !== null) return;
+      dragging = true;
+      moved = false;
       prevX = e.clientX;
       prevY = e.clientY;
     };
     const onPointerMove = (e) => {
-      if (!isDragging) return;
+      if (!dragging || pinchDist !== null) return;
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragged = true;
-      yawRef.current -= dx * 0.0055;
-      const nextPitch = Math.max(8 * (Math.PI / 180), Math.min(62 * (Math.PI / 180), pitchRef.current + dy * 0.0045));
-      pitchRef.current = nextPitch;
-      setPitchDeg(Math.round((nextPitch * 180) / Math.PI));
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      camStateRef.current.yaw -= dx * 0.006;
+      const nextPitch = Math.max(0.14, Math.min(1.28, camStateRef.current.pitch + dy * 0.005));
+      camStateRef.current.pitch = nextPitch;
+      setCamPitchDeg(Math.round((nextPitch * 180) / Math.PI));
       prevX = e.clientX;
       prevY = e.clientY;
     };
     const onPointerUp = (e) => {
-      if (!dragged) {
+      if (!moved && pinchDist === null) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointer, camera);
 
-        const bHits = raycaster.intersectObjects(clickableBuildings);
-        if (bHits.length > 0 && bHits[0].object.userData.buildingId) {
-          onEnterRef.current(bHits[0].object.userData.buildingId);
+        const hits = raycaster.intersectObjects(clickableBuildings);
+        if (hits.length > 0 && hits[0].object.userData?.buildingId) {
+          onEnterRef.current(hits[0].object.userData.buildingId);
         } else {
-          const gHits = raycaster.intersectObject(ground);
-          if (gHits.length > 0) {
-            const pt = gHits[0].point;
-            if (Math.hypot(pt.x, pt.z) < 55) walkTarget = { x: pt.x, z: pt.z };
+          const groundHits = raycaster.intersectObject(ground);
+          if (groundHits.length > 0) {
+            const pt = groundHits[0].point;
+            const r = Math.hypot(pt.x, pt.z);
+            if (r > 4.9 && r < 52) {
+              walkTarget = { x: pt.x, z: pt.z };
+              targetMarker.position.set(pt.x, 0.16, pt.z);
+              targetMarker.visible = true;
+            }
           }
         }
       }
-      isDragging = false;
+      dragging = false;
+    };
+    const onWheel = (e) => {
+      e.preventDefault();
+      camStateRef.current.dist = Math.max(8, Math.min(34, camStateRef.current.dist + e.deltaY * 0.015));
+    };
+    const onTouchStart = (e) => {
+      if (e.touches.length === 2) {
+        dragging = false;
+        moved = true;
+        pinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    };
+    const onTouchMove = (e) => {
+      if (e.touches.length === 2 && pinchDist !== null) {
+        e.preventDefault();
+        const nextDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        camStateRef.current.dist = Math.max(8, Math.min(34, camStateRef.current.dist + (pinchDist - nextDist) * 0.04));
+        pinchDist = nextDist;
+      }
+    };
+    const onTouchEnd = (e) => {
+      if (e.touches.length < 2) pinchDist = null;
     };
 
     const dom = renderer.domElement;
@@ -2028,102 +2440,124 @@ function ThreeParkExplorer({ lang, onEnterPage, onExit3D }) {
     dom.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    dom.addEventListener('wheel', onWheel, { passive: false });
+    dom.addEventListener('touchstart', onTouchStart, { passive: true });
+    dom.addEventListener('touchmove', onTouchMove, { passive: false });
+    dom.addEventListener('touchend', onTouchEnd);
 
     const onResize = () => {
-      if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight - 64;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
 
+    let animId = 0;
     let frame = 0;
     let lastNearby = null;
-    let animId;
+    const speed = 0.24;
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
       frame++;
 
-      if (keys['q']) yawRef.current += 0.03;
-      if (keys['e'] && !lastNearby) yawRef.current -= 0.03;
-      if (keys['r']) {
-        pitchRef.current = Math.max(8 * (Math.PI / 180), pitchRef.current - 0.015);
-        if (frame % 4 === 0) setPitchDeg(Math.round((pitchRef.current * 180) / Math.PI));
-      }
-      if (keys['f']) {
-        pitchRef.current = Math.min(62 * (Math.PI / 180), pitchRef.current + 0.015);
-        if (frame % 4 === 0) setPitchDeg(Math.round((pitchRef.current * 180) / Math.PI));
-      }
-
-      const speed = keys['shift'] ? 0.42 : 0.24;
-      let moveX = 0;
-      let moveZ = 0;
-      if (keys['w'] || keys['arrowup']) moveZ -= 1;
-      if (keys['s'] || keys['arrowdown']) moveZ += 1;
-      if (keys['a'] || keys['arrowleft']) moveX -= 1;
-      if (keys['d'] || keys['arrowright']) moveX += 1;
-
-      if (moveX !== 0 || moveZ !== 0) {
+      const fwd = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
+      const strafe = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+      if (fwd !== 0 || strafe !== 0) {
         walkTarget = null;
-        const len = Math.hypot(moveX, moveZ);
-        const sinY = Math.sin(yawRef.current);
-        const cosY = Math.cos(yawRef.current);
-        const dx = ((moveX / len) * cosY + (moveZ / len) * sinY) * speed;
-        const dz = (-(moveX / len) * sinY + (moveZ / len) * cosY) * speed;
-        const nx = avatar.position.x + dx;
-        const nz = avatar.position.z + dz;
-        if (Math.hypot(nx, nz) < 56 && Math.hypot(nx, nz) > 5.0) {
+        targetMarker.visible = false;
+        const yaw = camStateRef.current.yaw;
+        const moveX = -Math.sin(yaw) * fwd + Math.cos(yaw) * strafe;
+        const moveZ = -Math.cos(yaw) * fwd - Math.sin(yaw) * strafe;
+        const len = Math.hypot(moveX, moveZ) || 1;
+        const nx = avatar.position.x + (moveX / len) * speed;
+        const nz = avatar.position.z + (moveZ / len) * speed;
+        const r = Math.hypot(nx, nz);
+        if (r > 5.0 && r < 52) {
           avatar.position.x = nx;
           avatar.position.z = nz;
-          avatar.rotation.y = Math.atan2(dx, dz);
+          avatar.rotation.y = Math.atan2(moveX, moveZ);
         }
       } else if (walkTarget) {
         const dx = walkTarget.x - avatar.position.x;
         const dz = walkTarget.z - avatar.position.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 0.6) {
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.35) {
           walkTarget = null;
+          targetMarker.visible = false;
         } else {
-          const step = Math.min(speed, d);
-          const nx = avatar.position.x + (dx / d) * step;
-          const nz = avatar.position.z + (dz / d) * step;
-          if (Math.hypot(nx, nz) > 5.0) {
+          const step = Math.min(0.24, dist);
+          const nx = avatar.position.x + (dx / dist) * step;
+          const nz = avatar.position.z + (dz / dist) * step;
+          const r = Math.hypot(nx, nz);
+          if (r > 4.9 && r < 52) {
             avatar.position.x = nx;
             avatar.position.z = nz;
             avatar.rotation.y = Math.atan2(dx, dz);
           } else {
             walkTarget = null;
+            targetMarker.visible = false;
           }
+          const pulse = 1 + Math.sin(frame * 0.14) * 0.18;
+          targetMarker.scale.setScalar(pulse);
         }
       }
 
-      // Smooth Camera Orbit with Adjustable Pitch Angle
-      const camDist = 15.5;
-      const pitch = pitchRef.current;
-      const yaw = yawRef.current;
-      const horizDist = Math.cos(pitch) * camDist;
-      const camHeight = Math.max(2.2, Math.sin(pitch) * camDist + 1.8);
-      const targetCamX = avatar.position.x + Math.sin(yaw) * horizDist;
-      const targetCamZ = avatar.position.z + Math.cos(yaw) * horizDist;
+      // Animate fountain water, ripples, landmarks, and fireflies
+      const tSec = frame * 0.016;
+      waterDrops.forEach((d) => {
+        const u = d.userData;
+        const prog = (u.phase + tSec * 0.85) % 1;
+        const out = u.r + prog * 0.36;
+        d.position.set(
+          Math.cos(u.angle) * out,
+          u.topY - prog * prog * (u.topY - u.botY),
+          Math.sin(u.angle) * out
+        );
+      });
+      const rip = 1 + ((tSec * 0.45) % 1) * 0.72;
+      rippleRing.scale.setScalar(rip);
+      rippleRing.material.opacity = 0.35 * (1 - ((tSec * 0.45) % 1));
+      if (trophyGroup) {
+        trophyGroup.rotation.y += 0.015;
+        trophyGroup.position.y = 6.9 + Math.sin(tSec * 1.6) * 0.22;
+      }
+      if (planePivot) planePivot.rotation.y += 0.014;
+      if (envelopeGroup) {
+        envelopeGroup.rotation.y += 0.01;
+        envelopeGroup.position.y = 6.8 + Math.sin(tSec * 1.8) * 0.24;
+      }
+      if (monumentCrystal) {
+        monumentCrystal.rotation.y += 0.018;
+        monumentCrystal.position.y = 3.55 + Math.sin(tSec * 2.0) * 0.16;
+      }
+      fireflies.rotation.y += 0.0005;
+      fireflies.position.y = Math.sin(tSec * 0.9) * 0.25;
 
-      camera.position.x += (targetCamX - camera.position.x) * 0.1;
-      camera.position.y += (camHeight - camera.position.y) * 0.1;
-      camera.position.z += (targetCamZ - camera.position.z) * 0.1;
-      camera.lookAt(avatar.position.x, 1.8, avatar.position.z);
+      // Update camera smoothly
+      const { yaw, pitch, dist } = camStateRef.current;
+      const horiz = Math.cos(pitch) * dist;
+      const camX = avatar.position.x + Math.sin(yaw) * horiz;
+      const camY = 1.6 + Math.sin(pitch) * dist;
+      const camZ = avatar.position.z + Math.cos(yaw) * horiz;
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.14);
+      camera.lookAt(avatar.position.x, 1.5, avatar.position.z);
 
-      // Proximity check for buildings
-      const near = PARK_BUILDINGS.find((b) => Math.hypot(avatar.position.x - b.x, avatar.position.z - b.z) < 10.5);
+      const near =
+        PARK_BUILDINGS.find((b) => Math.hypot(avatar.position.x - b.x, avatar.position.z - b.z) < 10.5) ||
+        (Math.hypot(avatar.position.x - PARK_MONUMENT.x, avatar.position.z - PARK_MONUMENT.z) < 5.0
+          ? PARK_MONUMENT
+          : null);
       const nearId = near ? near.id : null;
       if (nearId !== lastNearby) {
         lastNearby = nearId;
         setNearbyBuilding(nearId);
       }
-
       if (frame % 6 === 0) {
-        setAvatarPos({ x: avatar.position.x, z: avatar.position.z, rot: avatar.rotation.y });
+        setAvatarCoord({ x: avatar.position.x, z: avatar.position.z });
       }
-
       renderer.render(scene, camera);
     };
     animate();
@@ -2135,500 +2569,125 @@ function ThreeParkExplorer({ lang, onEnterPage, onExit3D }) {
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('touchstart', onTouchStart);
+      dom.removeEventListener('touchmove', onTouchMove);
+      dom.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('resize', onResize);
+      labelTextures.forEach((tex) => tex.dispose());
       renderer.dispose();
     };
-  }, [threeReady]);
+  }, [threeReady, lang]);
+
+  const t = TRANSLATIONS[lang].park;
 
   return (
-    <div className="relative w-full h-screen pt-16 bg-[#0f141c] overflow-hidden select-none touch-none">
+    <div className="relative w-full h-[calc(100vh-4rem)] mt-16 overflow-hidden select-none touch-none">
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
-      {/* Top Controls Hint Pill */}
-      <div className="absolute top-20 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#16191E]/85 backdrop-blur-md border border-[#2A303B] text-[11px] font-mono text-[#CBD5E1] text-center max-w-[92vw] truncate">
-        {t.park.controlsHint}
-      </div>
-
-      {/* Camera Angle HUD (Bottom-Left) */}
-      <div className="absolute bottom-5 left-5 z-20 p-3 rounded-2xl bg-[#16191E]/85 backdrop-blur-md border border-[#2A303B] space-y-2.5 w-60 shadow-xl">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#94A3B8]">
-          <span className="flex items-center gap-1.5 text-[#5EEAD4]">
-            <Icons.Eye className="w-3.5 h-3.5" />
-            <span>{t.park.camPitchLabel}</span>
-          </span>
-          <span>{pitchDeg}°</span>
+      {!threeReady && (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#111722] text-xs font-mono text-[#5EEAD4]">
+          Loading 3D Park…
         </div>
-        <input
-          type="range"
-          min="8"
-          max="62"
-          value={pitchDeg}
-          onChange={(e) => setCameraPreset(Number(e.target.value))}
-          className="w-full accent-[#5EEAD4] cursor-pointer"
-        />
-        <div className="grid grid-cols-3 gap-1.5">
+      )}
+
+      {/* Top-Left Controls & Camera Presets */}
+      <div className="absolute top-4 left-4 flex flex-col gap-2 max-w-[calc(100%-9rem)]">
+        <div className="px-3.5 py-2 rounded-2xl bg-[#16191E]/85 backdrop-blur-md border border-[#2A303B] text-[11px] text-[#CBD5E1]">
+          {t.controlsHint}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { label: t.park.camFlat, deg: 10 },
-            { label: t.park.camExplorer, deg: 26 },
-            { label: t.park.camBird, deg: 54 },
+            { label: t.camFlat, p: 0.22, d: 13 },
+            { label: t.camExplorer, p: 0.49, d: 16 },
+            { label: t.camBird, p: 1.15, d: 28 },
           ].map((preset) => (
             <button
-              key={preset.deg}
-              onClick={() => setCameraPreset(preset.deg)}
-              className={`px-2 py-1 rounded-lg text-[10px] font-mono border transition ${
-                Math.abs(pitchDeg - preset.deg) < 5
-                  ? 'bg-[#5EEAD4]/20 border-[#5EEAD4]/60 text-[#5EEAD4]'
-                  : 'bg-[#1E2229] border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]'
-              }`}
+              key={preset.label}
+              onClick={() => setCameraPreset(preset.p, preset.d)}
+              className="px-2.5 py-1 rounded-full bg-[#16191E]/85 border border-[#2A303B] hover:border-[#5EEAD4]/55 text-[11px] text-[#CBD5E1] hover:text-[#5EEAD4] transition"
             >
               {preset.label}
             </button>
           ))}
+          <span className="px-2.5 py-1 rounded-full bg-[#16191E]/75 border border-[#2A303B] text-[10px] font-mono text-[#94A3B8]">
+            {t.camPitchLabel}: {camPitchDeg}°
+          </span>
         </div>
       </div>
 
-      {/* Interactive Mini-Map HUD (Top-Right) */}
-      <div className="hidden sm:block absolute top-20 right-5 z-20 p-3 rounded-2xl bg-[#16191E]/85 backdrop-blur-md border border-[#2A303B] shadow-xl">
-        <div className="text-[10px] font-mono text-[#94A3B8] uppercase tracking-wider mb-2 text-center">
-          {t.park.minimapTitle}
-        </div>
-        <div className="relative w-32 h-32 rounded-full bg-[#10181D] border border-[#2A303B] overflow-hidden">
-          <div className="absolute inset-4 rounded-full border border-[#5EEAD4]/20" />
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#1b4d5c] border border-[#5EEAD4]/40" />
-          {PARK_BUILDINGS.map((b) => {
-            const left = 50 + (b.x / 52) * 44;
-            const top = 50 + (b.z / 52) * 44;
-            return (
-              <button
-                key={b.id}
-                onClick={() => onEnterPage(b.id)}
-                title={t.park.buildings[b.id]}
-                style={{ left: `${left}%`, top: `${top}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#5EEAD4]/85 hover:scale-125 transition ring-2 ring-[#16191E]"
-              />
-            );
-          })}
+      {/* Top-Right Minimap */}
+      <div className="hidden sm:flex flex-col items-center p-2.5 rounded-2xl bg-[#16191E]/85 backdrop-blur-md border border-[#2A303B] absolute top-4 right-4">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8] mb-1.5">{t.minimapTitle}</span>
+        <div className="relative w-28 h-28 rounded-full bg-[#111722] border border-[#2A303B]">
+          <div className="absolute inset-5 rounded-full border border-[#2A303B]/70" />
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#2DD4BF]/50" />
+          {[...PARK_BUILDINGS, PARK_MONUMENT].map((b) => (
+            <button
+              key={b.id}
+              onClick={() => onEnterPage(b.id)}
+              title={t.buildings[b.id]}
+              style={{
+                left: `${50 + (b.x / 46) * 44}%`,
+                top: `${50 + (b.z / 46) * 44}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#5EEAD4] hover:scale-150 transition"
+            />
+          ))}
           <div
             style={{
-              left: `${50 + (avatarPos.x / 52) * 44}%`,
-              top: `${50 + (avatarPos.z / 52) * 44}%`,
+              left: `${50 + (avatarCoord.x / 46) * 44}%`,
+              top: `${50 + (avatarCoord.z / 46) * 44}%`,
             }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_#fff]"
+            className="absolute -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-[#F8FAFC] ring-2 ring-[#5EEAD4]/60"
           />
         </div>
       </div>
 
-      {/* Building Entry Prompt Banner */}
+      {/* Bottom Center Proximity Prompt */}
       {nearbyBuilding && (
-        <div className="absolute bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-5 py-3 rounded-2xl bg-[#16191E]/95 backdrop-blur-xl border border-[#5EEAD4]/60 shadow-2xl">
-          <div className="text-xs sm:text-sm font-medium text-[#F1F5F9]">{t.park.buildings[nearbyBuilding]}</div>
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20">
           <button
             onClick={() => onEnterPage(nearbyBuilding)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#5EEAD4] text-[#16191E] text-xs font-semibold hover:bg-[#2DD4BF] transition"
+            className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-[#16191E]/92 backdrop-blur-md border border-[#5EEAD4]/65 text-sm font-medium text-[#F1F5F9] shadow-2xl hover:bg-[#5EEAD4] hover:text-[#16191E] transition"
           >
-            <span>{t.park.enterPrompt}</span>
-            <Icons.ArrowRight className="w-3.5 h-3.5" />
+            <span>
+              {t.enterPrompt}: {t.buildings[nearbyBuilding]}
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#5EEAD4]/20 text-[10px] font-mono">{t.pressE}</span>
           </button>
         </div>
       )}
 
-      {/* Quick Exit 3D Button (Mobile friendly) */}
+      {/* Bottom-Left Exit 3D Button */}
       <button
         onClick={onExit3D}
-        className="sm:hidden absolute top-20 right-4 z-20 px-3 py-1.5 rounded-full bg-[#16191E]/85 border border-[#2A303B] text-xs text-[#F1F5F9]"
+        className="absolute bottom-5 left-5 px-4 py-2 rounded-full bg-[#16191E]/85 border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs text-[#CBD5E1] hover:text-[#5EEAD4] transition"
       >
-        {t.park.exit3d}
+        {t.exit3d}
       </button>
     </div>
   );
 }
 
 /* ============================================================================
-   9. COLLAPSIBLE LEFT SIDEBAR ('LEISTE')
-   ============================================================================ */
-
-function LeftSidebar({
-  open,
-  pinned,
-  setPinned,
-  onClose,
-  lang,
-  setLang,
-  page,
-  is3DMode,
-  onNavigate,
-  onToggle3D,
-  onOpenAI,
-  onOpenImpressum,
-}) {
-  const t = TRANSLATIONS[lang];
-  const navItems = [
-    { id: 'home', label: t.nav.home, Icon: Icons.Home },
-    { id: 'employers', label: t.nav.employers, Icon: Icons.Briefcase },
-    { id: 'photography', label: t.nav.photography, Icon: Icons.Camera },
-    { id: 'projects', label: t.nav.projects, Icon: Icons.Code2 },
-    { id: 'travels', label: t.nav.travels, Icon: Icons.Globe },
-    { id: 'contact', label: t.nav.contact, Icon: Icons.Mail },
-  ];
-
-  const handleSelect = (id) => {
-    onNavigate(id);
-    if (!pinned) onClose();
-  };
-
-  return (
-    <>
-      {/* Backdrop on mobile or unpinned */}
-      {open && !pinned && (
-        <div
-          onClick={onClose}
-          className="fixed inset-0 z-40 bg-[#0B0D11]/60 backdrop-blur-xs transition-opacity"
-        />
-      )}
-
-      <aside
-        className={`fixed top-0 left-0 bottom-0 z-50 w-72 bg-[#16191E]/95 backdrop-blur-2xl border-r border-[#2A303B] flex flex-col justify-between p-5 transition-transform duration-300 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="space-y-6">
-          {/* Header Row */}
-          <div className="flex items-center justify-between">
-            <button onClick={() => handleSelect('home')} className="flex items-center gap-3 group">
-              <JSLogo size={36} />
-              <div className="text-left">
-                <div className="text-sm font-semibold text-[#F1F5F9] tracking-tight">Joel Santo</div>
-                <div className="text-[11px] font-mono text-[#5EEAD4]">Zurich · Portfolio</div>
-              </div>
-            </button>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPinned((p) => !p)}
-                title={pinned ? t.nav.unpinSidebar : t.nav.pinSidebar}
-                className={`hidden lg:inline-flex p-2 rounded-xl border transition ${
-                  pinned
-                    ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/40 text-[#5EEAD4]'
-                    : 'bg-[#1E2229] border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]'
-                }`}
-              >
-                {pinned ? <Icons.PinOff className="w-3.5 h-3.5" /> : <Icons.Pin className="w-3.5 h-3.5" />}
-              </button>
-              <button
-                onClick={onClose}
-                className="p-2 rounded-xl bg-[#1E2229] border border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]"
-              >
-                <Icons.X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Primary Navigation */}
-          <div className="space-y-1.5">
-            <div className="px-3 text-[10px] font-mono uppercase tracking-widest text-[#64748B]">
-              {t.nav.sidebarNav}
-            </div>
-            {navItems.map(({ id, label, Icon }) => {
-              const active = !is3DMode && page === id;
-              return (
-                <button
-                  key={id}
-                  onClick={() => handleSelect(id)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition border ${
-                    active
-                      ? 'bg-[#5EEAD4]/12 border-[#5EEAD4]/35 text-[#5EEAD4]'
-                      : 'border-transparent text-[#CBD5E1] hover:bg-[#1E2229] hover:text-[#F1F5F9]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Interactive Modes */}
-          <div className="space-y-2 pt-2 border-t border-[#2A303B]">
-            <div className="px-3 text-[10px] font-mono uppercase tracking-widest text-[#64748B]">
-              {t.nav.sidebarInteractive}
-            </div>
-            <button
-              onClick={() => {
-                onToggle3D();
-                if (!pinned) onClose();
-              }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium border transition ${
-                is3DMode
-                  ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4]'
-                  : 'bg-[#1E2229] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/40'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Icons.Box className="w-4 h-4" />
-                <span>{t.nav.parkToggleLabel}</span>
-              </span>
-              <span className="text-[10px] font-mono uppercase opacity-80">{is3DMode ? 'ON' : 'OFF'}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                onOpenAI();
-                if (!pinned) onClose();
-              }}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium bg-[#1E2229] text-[#CBD5E1] border border-[#2A303B] hover:border-[#5EEAD4]/40 hover:text-[#5EEAD4] transition"
-            >
-              <Icons.Sparkles className="w-4 h-4 text-[#5EEAD4]" />
-              <span>{t.nav.aiGuideLabel}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Bottom Language & Links */}
-        <div className="space-y-4 pt-4 border-t border-[#2A303B]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono text-[#64748B]">{t.nav.sidebarLang}</span>
-            <div className="flex items-center rounded-full bg-[#1E2229] border border-[#2A303B] p-0.5 text-[11px] font-mono">
-              {['en', 'de'].map((l) => (
-                <button
-                  key={l}
-                  onClick={() => setLang(l)}
-                  className={`px-2.5 py-1 rounded-full uppercase transition ${
-                    lang === l ? 'bg-[#5EEAD4]/20 text-[#5EEAD4]' : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-                  }`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-[#64748B]">
-            <div className="flex items-center gap-3">
-              <a href="https://github.com" target="_blank" rel="noreferrer" className="hover:text-[#5EEAD4]">
-                <Icons.Github className="w-4 h-4" />
-              </a>
-              <a href="https://linkedin.com" target="_blank" rel="noreferrer" className="hover:text-[#5EEAD4]">
-                <Icons.Linkedin className="w-4 h-4" />
-              </a>
-            </div>
-            <button onClick={onOpenImpressum} className="hover:text-[#5EEAD4] transition">
-              {t.footer.impressum}
-            </button>
-          </div>
-        </div>
-      </aside>
-    </>
-  );
-}
-
-/* ============================================================================
-   10. GEMINI AI NAVIGATION CONCIERGE
-   ============================================================================ */
-
-function AIConcierge({ lang, onNavigate, open, setOpen }) {
-  const t = TRANSLATIONS[lang];
-  const [input, setInput] = useState('');
-  const [messages, setMessages] = useState([{ role: 'ai', text: t.ai.welcome, route: null }]);
-
-  useEffect(() => {
-    setMessages([{ role: 'ai', text: TRANSLATIONS[lang].ai.welcome, route: null }]);
-  }, [lang]);
-
-  const replyToPrompt = useCallback(
-    (raw) => {
-      const q = raw.toLowerCase();
-      let text = '';
-      let route = null;
-
-      if (q.includes('3d') || q.includes('park') || q.includes('game') || q.includes('walk')) {
-        text =
-          lang === 'de'
-            ? 'Ich bringe dich gerne in den interaktiven 3D-Stadtpark — dort kannst du frei herumspazieren und jedes Gebäude betreten!'
-            : 'I can launch the interactive 3D Twilight City Park for you — walk around freely and enter any building!';
-        route = { id: '3dpark', label: t.nav.mode3d };
-      } else if (
-        q.includes('recruit') ||
-        q.includes('cv') ||
-        q.includes('employ') ||
-        q.includes('arbeit') ||
-        q.includes('uzh') ||
-        q.includes('eth') ||
-        q.includes('job')
-      ) {
-        text =
-          lang === 'de'
-            ? 'Für Arbeitgeber gibt es eine eigene Seite mit Joels UZH/ETH Informatik-Profil, Skills, Hackathons und druckbarem CV.'
-            : 'The For Employers section has Joel’s UZH & ETH Zurich CS background, tech stack, hackathons, and printable CV.';
-        route = { id: 'employers', label: t.nav.employers };
-      } else if (
-        q.includes('photo') ||
-        q.includes('foto') ||
-        q.includes('drone') ||
-        q.includes('drohne') ||
-        q.includes('video') ||
-        q.includes('shoot')
-      ) {
-        text =
-          lang === 'de'
-            ? 'Im Bereich Foto & Video findest du Joels Fotografie, ruhige Drohnen-Aufnahmen mit optionalem Ambient-Audio und die Shooting-Anfrage.'
-            : 'Head into Photo & Video to explore Joel’s photography, calm drone cinematography with optional ambient audio, and booking options.';
-        route = { id: 'photography', label: t.nav.photography };
-      } else if (
-        q.includes('travel') ||
-        q.includes('reis') ||
-        q.includes('globe') ||
-        q.includes('globus') ||
-        q.includes('map') ||
-        q.includes('world')
-      ) {
-        text =
-          lang === 'de'
-            ? 'Auf der Reisen-Seite kannst du einen 3D-Globus im Weltraum mit allen 25 besuchten Ländern und Regionen drehen!'
-            : 'Check out the Travels page to spin the interactive 3D Earth in space featuring all 25 visited countries and regions!';
-        route = { id: 'travels', label: t.nav.travels };
-      } else if (q.includes('project') || q.includes('projekt') || q.includes('app') || q.includes('braingain')) {
-        text =
-          lang === 'de'
-            ? 'Unter Projekte findest du Software-Builds, App-Konzepte wie Braingain und kommende 2027 Hackathons.'
-            : 'In Projects you will find software builds, app concepts like Braingain, and Joel’s 2027 hackathon roadmap.';
-        route = { id: 'projects', label: t.nav.projects };
-      } else if (q.includes('contact') || q.includes('kontakt') || q.includes('mail') || q.includes('book')) {
-        text =
-          lang === 'de'
-            ? 'Auf der Kontakt-Seite kannst du Joel direkt für Recruiting, Shootings oder Projektideen schreiben.'
-            : 'You can reach Joel directly via the Contact page for recruiting, photo/drone bookings, or collaborations.';
-        route = { id: 'contact', label: t.nav.contact };
-      } else {
-        text =
-          lang === 'de'
-            ? 'Sag mir gerne, ob du nach Joels CV, Fotografie/Drohne, Projekten, Reisen oder dem 3D-Park suchst!'
-            : 'Let me know if you are looking for Joel’s CV, photography/drone work, projects, travels, or the 3D Park!';
-        route = { id: 'home', label: t.nav.home };
-      }
-
-      setMessages((prev) => [...prev, { role: 'user', text: raw }, { role: 'ai', text, route }]);
-    },
-    [lang, t.nav]
-  );
-
-  const handleSend = (e) => {
-    e.preventDefault();
-    const trimmed = input.trim();
-    if (!trimmed) return;
-    setInput('');
-    replyToPrompt(trimmed);
-  };
-
-  return (
-    <div className="fixed bottom-5 right-5 z-40">
-      {open ? (
-        <div className="w-[330px] sm:w-[360px] rounded-3xl bg-[#16191E]/95 backdrop-blur-xl border border-[#2A303B] shadow-2xl overflow-hidden flex flex-col">
-          <div className="px-4 py-3.5 bg-[#1E2229] border-b border-[#2A303B] flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#5EEAD4]/15 border border-[#5EEAD4]/40 flex items-center justify-center text-[#5EEAD4]">
-                <Icons.Sparkles className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-[#F1F5F9]">{t.ai.title}</div>
-                <div className="text-[10px] font-mono text-[#5EEAD4]">{t.ai.subtitle}</div>
-              </div>
-            </div>
-            <button
-              onClick={() => setOpen(false)}
-              className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9]"
-            >
-              <Icons.X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="p-4 space-y-3 max-h-72 overflow-y-auto text-xs">
-            {messages.map((m, idx) => (
-              <div key={idx} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} space-y-1.5`}>
-                <div
-                  className={`px-3.5 py-2.5 rounded-2xl max-w-[85%] leading-relaxed ${
-                    m.role === 'user'
-                      ? 'bg-[#5EEAD4] text-[#16191E] font-medium'
-                      : 'bg-[#1E2229] border border-[#2A303B] text-[#CBD5E1]'
-                  }`}
-                >
-                  {m.text}
-                </div>
-                {m.route && (
-                  <button
-                    onClick={() => {
-                      onNavigate(m.route.id);
-                      setOpen(false);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5EEAD4]/15 border border-[#5EEAD4]/45 text-[#5EEAD4] hover:bg-[#5EEAD4]/25 text-[11px] font-medium transition"
-                  >
-                    <span>
-                      {t.ai.goThere}: {m.route.label}
-                    </span>
-                    <Icons.ArrowRight className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="px-4 pb-2 flex flex-wrap gap-1.5">
-            {t.ai.starters.map((s, idx) => (
-              <button
-                key={idx}
-                onClick={() => replyToPrompt(s.prompt)}
-                className="px-2.5 py-1 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/40 text-[10px] text-[#94A3B8] hover:text-[#5EEAD4] transition"
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-
-          <form onSubmit={handleSend} className="p-3 border-t border-[#2A303B] flex items-center gap-2">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={t.ai.placeholder}
-              className="flex-1 px-3 py-2 rounded-xl bg-[#1E2229] border border-[#2A303B] focus:border-[#5EEAD4]/50 text-xs text-[#F1F5F9] placeholder-[#64748B] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="p-2 rounded-xl bg-[#5EEAD4] text-[#16191E] hover:bg-[#2DD4BF] transition"
-            >
-              <Icons.Send className="w-3.5 h-3.5" />
-            </button>
-          </form>
-        </div>
-      ) : (
-        <button
-          onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1E2229]/90 backdrop-blur-md border border-[#5EEAD4]/45 text-xs font-medium text-[#F1F5F9] hover:border-[#5EEAD4] hover:text-[#5EEAD4] shadow-xl transition"
-        >
-          <Icons.Sparkles className="w-4 h-4 text-[#5EEAD4]" />
-          <span>{t.ai.button}</span>
-        </button>
-      )}
-    </div>
-  );
-}
-
-/* ============================================================================
-   11. SUBPAGES: HOME, EMPLOYERS, PHOTO & VIDEO, PROJECTS, TRAVELS, CONTACT
+   8. PAGES (Home, Employers, Photo & Video, Projects, Travels, About, Contact)
    ============================================================================ */
 
 function HomePage({ lang, onNavigate, onEnable3D }) {
   const t = TRANSLATIONS[lang];
   const cardMeta = {
-    employers: { Icon: Icons.Briefcase, gradient: 'from-[#172830] to-[#16191E]' },
-    photography: { Icon: Icons.Camera, gradient: 'from-[#16272e] to-[#16191E]' },
-    projects: { Icon: Icons.Code2, gradient: 'from-[#1d2233] to-[#16191E]' },
-    travels: { Icon: Icons.Globe, gradient: 'from-[#142929] to-[#16191E]' },
-    contact: { Icon: Icons.Mail, gradient: 'from-[#22252e] to-[#16191E]' },
+    employers: { Icon: Icons.Briefcase, gradient: 'from-[#1C2733] to-[#191E26]' },
+    photography: { Icon: Icons.Camera, gradient: 'from-[#192A2D] to-[#191E26]' },
+    projects: { Icon: Icons.Code2, gradient: 'from-[#232536] to-[#191E26]' },
+    travels: { Icon: Icons.Globe, gradient: 'from-[#172C28] to-[#191E26]' },
+    about: { Icon: Icons.User, gradient: 'from-[#1C2830] to-[#191E26]' },
+    contact: { Icon: Icons.Mail, gradient: 'from-[#222230] to-[#191E26]' },
   };
 
   return (
-    <div className="min-h-[calc(100vh-4.5rem)] flex flex-col items-center justify-center px-6 pt-24 pb-16">
-      <div className="max-w-5xl w-full flex flex-col items-center space-y-12">
-        {/* Clean Minimal Center Brand — Zero Clutter */}
+    <div className="min-h-[calc(100vh-4.5rem)] flex flex-col items-center justify-center px-6 pt-24 pb-28">
+      <div className="max-w-4xl w-full flex flex-col items-center space-y-12">
         <div className="flex flex-col items-center space-y-4">
           <JSLogo size={76} className="drop-shadow-[0_0_24px_rgba(94,234,212,0.22)]" />
           <h1 className="text-2xl sm:text-3xl font-light tracking-[0.26em] uppercase text-[#F1F5F9]">
@@ -2636,132 +2695,151 @@ function HomePage({ lang, onNavigate, onEnable3D }) {
           </h1>
         </div>
 
-        {/* Visual Category Doorways */}
-        <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        {/* Balanced 3x2 Architectural Grid */}
+        <div className="w-full grid grid-cols-2 sm:grid-cols-3 gap-4">
           {t.home.cards.map((card) => {
             const { Icon, gradient } = cardMeta[card.id];
             return (
               <button
                 key={card.id}
                 onClick={() => onNavigate(card.id)}
-                className={`group relative aspect-[4/5] sm:aspect-[3/4] rounded-3xl bg-gradient-to-b ${gradient} border border-[#2A303B] hover:border-[#5EEAD4]/60 p-5 flex flex-col items-center justify-between overflow-hidden transition-all duration-300 hover:-translate-y-1.5 shadow-xl`}
+                className={`group relative h-40 sm:h-48 rounded-2xl bg-gradient-to-b ${gradient} border border-[#2A303B] hover:border-[#5EEAD4]/55 p-5 flex flex-col items-center justify-between transition-all duration-300 hover:-translate-y-1 shadow-lg`}
               >
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(94,234,212,0.12),transparent_65%)] opacity-0 group-hover:opacity-100 transition-opacity" />
                 <div className="w-full flex justify-end">
                   <Icons.ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#5EEAD4] group-hover:translate-x-0.5 transition" />
                 </div>
-                <div className="w-14 h-14 rounded-2xl bg-[#16191E]/80 border border-[#2A303B] group-hover:border-[#5EEAD4]/50 flex items-center justify-center text-[#CBD5E1] group-hover:text-[#5EEAD4] transition">
-                  <Icon className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-xl bg-[#16191E]/75 border border-[#2A303B] group-hover:border-[#5EEAD4]/40 flex items-center justify-center text-[#CBD5E1] group-hover:text-[#5EEAD4] transition">
+                  <Icon className="w-5 h-5" />
                 </div>
-                <span className="text-xs sm:text-sm font-medium tracking-wide text-[#E2E8F0] group-hover:text-[#5EEAD4] transition">
-                  {card.title}
-                </span>
+                <div className="text-center space-y-0.5">
+                  <div className="text-sm font-medium text-[#F1F5F9]">{card.title}</div>
+                  <div className="text-[11px] text-[#94A3B8] hidden sm:block">{card.sub}</div>
+                </div>
               </button>
             );
           })}
         </div>
 
-        {/* Subtle 3D Park Mode Pill */}
         <button
           onClick={onEnable3D}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#1E2229]/80 backdrop-blur-md border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition"
+          className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/60 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition shadow-md"
         >
           <Icons.Compass className="w-4 h-4 text-[#5EEAD4]" />
-          <span>{t.nav.explore3d}</span>
+          <span>{t.home.explore3d}</span>
         </button>
       </div>
     </div>
   );
 }
 
-function EmployersPage({ lang, onContactEmployer, onOpenCV }) {
-  const t = TRANSLATIONS[lang];
+function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
+  const t = TRANSLATIONS[lang].employers;
   return (
-    <div className="max-w-5xl mx-auto px-6 pt-28 pb-20 space-y-10">
+    <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-12">
       {/* Header Card */}
-      <div className="p-7 sm:p-9 rounded-3xl bg-[#1E2229] border border-[#2A303B] flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-3">
-          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#5EEAD4]/12 border border-[#5EEAD4]/35 text-[11px] font-mono text-[#5EEAD4]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#5EEAD4]" />
-            <span>{t.employers.badge}</span>
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-semibold text-[#F1F5F9] tracking-tight">Joel Santo</h1>
-          <p className="text-sm text-[#CBD5E1]">{t.employers.role}</p>
-          <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-            <Icons.MapPin className="w-3.5 h-3.5 text-[#5EEAD4]" />
-            <span>{t.employers.location}</span>
-          </div>
+      <div className="p-7 sm:p-10 rounded-3xl bg-[#1E2229] border border-[#2A303B] flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <div className="space-y-2.5">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.roleMain}</h2>
+          <p className="text-sm sm:text-base text-[#94A3B8] font-medium">{t.roleSub}</p>
+          <p className="text-xs text-[#94A3B8] pt-1">
+            {t.location} · <span className="text-[#CBD5E1]">{t.availability}</span>
+          </p>
         </div>
-
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 shrink-0">
           <button
             onClick={onOpenCV}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#5EEAD4] text-[#16191E] font-semibold text-xs sm:text-sm hover:bg-[#2DD4BF] transition"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5EEAD4] text-[#16191E] text-xs font-semibold hover:bg-[#2DD4BF] transition"
           >
             <Icons.Printer className="w-4 h-4" />
-            <span>{t.employers.downloadCv}</span>
+            <span>{t.viewCv}</span>
           </button>
           <button
-            onClick={onContactEmployer}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-[#F1F5F9] text-xs sm:text-sm font-medium transition"
+            onClick={() => onNavigateContact('career')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs font-medium text-[#E2E8F0] transition"
           >
             <Icons.Mail className="w-4 h-4 text-[#5EEAD4]" />
-            <span>{t.employers.getInTouch}</span>
+            <span>{t.contactBtn}</span>
           </button>
         </div>
       </div>
 
-      {/* Education */}
+      {/* Summary */}
+      <p className="text-sm sm:text-base text-[#CBD5E1] leading-relaxed max-w-3xl">
+        {EMPLOYER_DATA.summary[lang]}
+      </p>
+
+      {/* Experience & IT Projects */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-          <Icons.GraduationCap className="w-4 h-4 text-[#5EEAD4]" />
-          <h2>{t.employers.eduTitle}</h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {EMPLOYER_DATA.education.map((edu, idx) => (
-            <div key={idx} className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-3">
-              <div className="flex items-start justify-between gap-3">
+        <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.expTitle}</h3>
+        <div className="space-y-4">
+          {EMPLOYER_DATA.experience.map((exp, idx) => (
+            <div key={idx} className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                 <div>
-                  <h3 className="text-base font-semibold text-[#F1F5F9]">{edu.institution}</h3>
-                  <p className="text-xs text-[#5EEAD4] mt-0.5">{edu.degree[lang]}</p>
+                  <div className="text-base font-medium text-[#F1F5F9]">{exp.role[lang]}</div>
+                  <div className="text-xs text-[#5EEAD4]/90">{exp.org}</div>
                 </div>
-                <span className="text-[11px] font-mono text-[#94A3B8] shrink-0">{edu.period}</span>
+                <span className="text-xs font-mono text-[#94A3B8]">{exp.period}</span>
               </div>
-              <div className="pt-2 space-y-1.5">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
-                  {t.employers.courseworkLabel}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {edu.coursework.map((c, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-1 rounded-lg bg-[#16191E] border border-[#2A303B] text-[11px] text-[#CBD5E1]"
-                    >
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm text-[#CBD5E1]">
+                {exp.bullets[lang].map((b, bi) => (
+                  <li key={bi}>{b}</li>
+                ))}
+              </ul>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Skills */}
+      {/* Education */}
       <section className="space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-          <Icons.Code2 className="w-4 h-4 text-[#5EEAD4]" />
-          <h2>{t.employers.skillsTitle}</h2>
+        <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.eduTitle}</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {EMPLOYER_DATA.education.map((edu, idx) => (
+            <div key={idx} className="p-5 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-2">
+              <div className="text-[11px] font-mono text-[#5EEAD4]">{edu.period}</div>
+              <div className="text-sm font-semibold text-[#F1F5F9]">{edu.institution}</div>
+              <div className="text-xs text-[#CBD5E1]">{edu.degree[lang]}</div>
+              {edu.details[lang] && <p className="text-[11px] text-[#94A3B8] leading-relaxed pt-1">{edu.details[lang]}</p>}
+            </div>
+          ))}
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      </section>
+
+      {/* Chronological 2027 Hackathons */}
+      <section className="space-y-4">
+        <div>
+          <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.hackTitle}</h3>
+          <p className="text-xs text-[#94A3B8] mt-0.5">{t.hackSub}</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {EMPLOYER_DATA.hackathons.map((h, idx) => (
+            <div key={idx} className="p-5 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#5EEAD4]">
+                <span>{h.date}</span>
+                <Icons.Trophy className="w-3.5 h-3.5" />
+              </div>
+              <div className="text-sm font-semibold text-[#F1F5F9]">{h.name}</div>
+              <div className="text-xs text-[#94A3B8]">{h.location}</div>
+              <div className="text-xs text-[#CBD5E1] pt-1">{h.focus[lang]}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Skills & Languages */}
+      <section className="space-y-4">
+        <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.skillsTitle}</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {EMPLOYER_DATA.skills.map((grp, idx) => (
             <div key={idx} className="p-5 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-3">
-              <h3 className="text-xs font-mono uppercase tracking-wider text-[#5EEAD4]">{grp.group[lang]}</h3>
-              <div className="flex flex-wrap gap-2">
-                {grp.items.map((item, i) => (
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#F1F5F9]">{grp.group[lang]}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {grp.items.map((item) => (
                   <span
-                    key={i}
-                    className="px-2.5 py-1 rounded-lg bg-[#16191E] border border-[#2A303B] text-xs text-[#E2E8F0]"
+                    key={item}
+                    className="px-2.5 py-1 rounded-lg bg-[#16191E] border border-[#2A303B] text-[11px] text-[#CBD5E1]"
                   >
                     {item}
                   </span>
@@ -2771,161 +2849,104 @@ function EmployersPage({ lang, onContactEmployer, onOpenCV }) {
           ))}
         </div>
       </section>
-
-      {/* Hackathons */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-          <Icons.Award className="w-4 h-4 text-[#5EEAD4]" />
-          <h2>{t.employers.hackathonsTitle}</h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {EMPLOYER_DATA.hackathons.map((h, idx) => (
-            <div key={idx} className="p-5 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-2">
-              <div className="text-[11px] font-mono text-[#5EEAD4]">{h.date}</div>
-              <h3 className="text-sm font-semibold text-[#F1F5F9]">{h.name}</h3>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">{h.desc[lang]}</p>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
 
-function PhotographyPage({ lang, onBookShoot }) {
-  const t = TRANSLATIONS[lang];
-  const { isPlaying, toggleAudio } = useAmbientAudio();
+function PhotographyPage({ lang, onNavigateContact }) {
+  const t = TRANSLATIONS[lang].photography;
   const [filter, setFilter] = useState('all');
-  const [lightbox, setLightbox] = useState(null);
+  const [activeItem, setActiveItem] = useState(null);
 
-  const items = useMemo(
-    () => (filter === 'all' ? MEDIA_ITEMS : MEDIA_ITEMS.filter((m) => m.type === filter)),
-    [filter]
-  );
+  const visible = filter === 'all' ? GALLERY_ITEMS : GALLERY_ITEMS.filter((i) => i.cat === filter);
 
   return (
-    <div className="max-w-6xl mx-auto px-6 pt-28 pb-20 space-y-12">
-      {/* Calm Aerial Drone Hero with Ambient Audio Toggle */}
-      <div className="relative rounded-3xl overflow-hidden border border-[#2A303B] bg-gradient-to-br from-[#0e222b] via-[#162a33] to-[#16191E] p-8 sm:p-14 min-h-[300px] flex flex-col justify-between">
-        {/*
-          DRONE VIDEO DROP-IN SLOT:
-          <video autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover opacity-50">
-            <source src="/media/drone-beach-intro.mp4" type="video/mp4" />
-          </video>
-        */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-          <span className="px-3 py-1 rounded-full bg-[#16191E]/75 border border-[#5EEAD4]/35 text-[11px] font-mono text-[#5EEAD4]">
-            {t.photography.heroTag}
-          </span>
-          <button
-            onClick={toggleAudio}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium border backdrop-blur-md transition ${
-              isPlaying
-                ? 'bg-[#5EEAD4]/20 border-[#5EEAD4]/60 text-[#5EEAD4]'
-                : 'bg-[#16191E]/80 border-[#2A303B] text-[#CBD5E1] hover:border-[#5EEAD4]/40'
-            }`}
-          >
-            {isPlaying ? <Icons.Volume2 className="w-4 h-4" /> : <Icons.VolumeX className="w-4 h-4" />}
-            <span>{isPlaying ? t.photography.soundOn : t.photography.soundOff}</span>
-          </button>
+    <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.title}</h2>
+          <p className="text-sm text-[#94A3B8] max-w-xl">{t.subtitle}</p>
         </div>
-
-        <div className="relative z-10 space-y-2 mt-12">
-          <h1 className="text-3xl sm:text-4xl font-semibold text-[#F1F5F9] tracking-tight">
-            {t.photography.heroTitle}
-          </h1>
-          <p className="text-sm text-[#CBD5E1] max-w-xl">{t.photography.heroSubtitle}</p>
-          <p className="text-[11px] font-mono text-[#64748B] pt-1">{t.photography.videoNote}</p>
-        </div>
+        <button
+          onClick={() => onNavigateContact('photo')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs font-medium text-[#5EEAD4] transition self-start"
+        >
+          <Icons.Camera className="w-4 h-4" />
+          <span>{t.bookCta}</span>
+        </button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: 'all', label: t.photography.filterAll },
-          { id: 'photo', label: t.photography.filterPhoto },
-          { id: 'drone', label: t.photography.filterDrone },
-        ].map((tab) => (
+      {/* Category Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {Object.entries(t.filters).map(([key, label]) => (
           <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id)}
-            className={`px-4 py-2 rounded-full text-xs font-medium border transition ${
-              filter === tab.id
-                ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/55 text-[#5EEAD4]'
-                : 'bg-[#1E2229] border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]'
+            key={key}
+            onClick={() => setFilter(key)}
+            className={`px-3.5 py-1.5 rounded-full text-xs border transition ${
+              filter === key
+                ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4] font-semibold'
+                : 'bg-[#1E2229] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/40'
             }`}
           >
-            {tab.label}
+            {label}
           </button>
         ))}
       </div>
 
       {/* Gallery Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {items.map((item) => (
+        {visible.map((item) => (
           <button
             key={item.id}
-            onClick={() => setLightbox(item)}
-            className={`group relative rounded-2xl overflow-hidden border border-[#2A303B] hover:border-[#5EEAD4]/50 bg-gradient-to-br ${item.gradient} ${item.aspect} p-5 flex flex-col justify-between text-left transition`}
+            onClick={() => setActiveItem(item)}
+            className={`group relative h-60 rounded-2xl overflow-hidden border border-[#2A303B] hover:border-[#5EEAD4]/55 bg-gradient-to-br ${item.grad} p-5 flex flex-col justify-between text-left transition-all hover:-translate-y-1`}
           >
-            <div className="flex justify-end">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#16191E]/75 text-[10px] font-mono text-[#5EEAD4]">
-                {item.type === 'drone' ? <Icons.Play className="w-3 h-3" /> : <Icons.Camera className="w-3 h-3" />}
-                <span>{item.type === 'drone' ? 'DRONE' : 'STILL'}</span>
+            <div className="flex items-center justify-between w-full">
+              <span className="px-2.5 py-1 rounded-full bg-[#16191E]/75 text-[10px] font-mono text-[#5EEAD4] uppercase">
+                {t.filters[item.cat]}
               </span>
+              {item.cat === 'drone' && <Icons.Play className="w-4 h-4 text-[#CBD5E1] group-hover:text-[#5EEAD4]" />}
             </div>
-            <div>
-              <h3 className="text-base font-medium text-[#F1F5F9] group-hover:text-[#5EEAD4] transition">
-                {item.title[lang]}
-              </h3>
-              <p className="text-xs text-[#94A3B8]">{item.location}</p>
-              <p className="text-[10px] font-mono text-[#64748B] mt-1">{item.meta}</p>
+            <div className="space-y-1">
+              <div className="text-sm font-medium text-[#F1F5F9]">{item.title[lang]}</div>
+              <div className="text-[11px] text-[#94A3B8]">
+                {item.loc} · {item.specs}
+              </div>
             </div>
           </button>
         ))}
       </div>
 
-      {/* Booking CTA */}
-      <div className="p-8 rounded-3xl bg-[#1E2229] border border-[#2A303B] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="space-y-1.5">
-          <h2 className="text-xl font-semibold text-[#F1F5F9]">{t.photography.ctaTitle}</h2>
-          <p className="text-xs sm:text-sm text-[#94A3B8] max-w-xl">{t.photography.ctaSubtitle}</p>
-        </div>
-        <button
-          onClick={onBookShoot}
-          className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#5EEAD4] text-[#16191E] font-semibold text-sm hover:bg-[#2DD4BF] transition shrink-0"
-        >
-          <span>{t.photography.ctaButton}</span>
-          <Icons.ArrowRight className="w-4 h-4" />
-        </button>
-      </div>
+      <p className="text-xs font-mono text-[#64748B]">{t.mediaNote}</p>
 
       {/* Lightbox Modal */}
-      {lightbox && (
+      {activeItem && (
         <div
-          onClick={() => setLightbox(null)}
-          className="fixed inset-0 z-50 bg-[#0B0D11]/90 backdrop-blur-md flex items-center justify-center p-6"
+          onClick={() => setActiveItem(null)}
+          className="fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`w-full max-w-2xl rounded-3xl overflow-hidden border border-[#2A303B] bg-gradient-to-br ${lightbox.gradient} p-8 space-y-6 shadow-2xl`}
+            className="w-full max-w-2xl rounded-3xl bg-[#1E2229] border border-[#2A303B] overflow-hidden shadow-2xl"
           >
-            <div className="flex items-start justify-between">
+            <div className={`h-72 sm:h-96 bg-gradient-to-br ${activeItem.grad} flex items-center justify-center p-6`}>
+              <div className="text-center space-y-2">
+                <Icons.Camera className="w-8 h-8 text-[#5EEAD4] mx-auto opacity-80" />
+                <div className="text-xs font-mono text-[#CBD5E1]">{activeItem.specs}</div>
+              </div>
+            </div>
+            <div className="p-5 flex items-center justify-between">
               <div>
-                <h3 className="text-xl font-semibold text-[#F1F5F9]">{lightbox.title[lang]}</h3>
-                <p className="text-xs text-[#94A3B8]">
-                  {lightbox.location} · {lightbox.meta}
-                </p>
+                <div className="text-base font-medium text-[#F1F5F9]">{activeItem.title[lang]}</div>
+                <div className="text-xs text-[#94A3B8]">{activeItem.loc}</div>
               </div>
               <button
-                onClick={() => setLightbox(null)}
-                className="p-2 rounded-xl bg-[#16191E]/70 text-[#CBD5E1] hover:text-[#F1F5F9]"
+                onClick={() => setActiveItem(null)}
+                className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9]"
               >
                 <Icons.X className="w-4 h-4" />
               </button>
-            </div>
-            <div className="aspect-video rounded-2xl bg-[#16191E]/60 border border-white/10 flex items-center justify-center text-xs font-mono text-[#94A3B8]">
-              {lightbox.type === 'drone' ? '4K Drone Video Preview Slot' : 'High-Resolution Photograph Slot'}
             </div>
           </div>
         </div>
@@ -2935,425 +2956,394 @@ function PhotographyPage({ lang, onBookShoot }) {
 }
 
 function ProjectsPage({ lang }) {
-  const t = TRANSLATIONS[lang];
-  const [filter, setFilter] = useState('all');
-  const [activeProject, setActiveProject] = useState(null);
-
-  const filtered = useMemo(
-    () => (filter === 'all' ? PROJECTS_DATA : PROJECTS_DATA.filter((p) => p.category === filter)),
-    [filter]
-  );
-
-  const badgeStyle = (status) => {
-    if (status === 'Live v2') return 'bg-[#5EEAD4]/15 text-[#5EEAD4] border-[#5EEAD4]/35';
-    if (status === 'In Concept / Prototype') return 'bg-sky-400/15 text-sky-300 border-sky-400/30';
-    if (status === 'Upcoming') return 'bg-amber-400/15 text-amber-300 border-amber-400/30';
-    return 'bg-white/5 text-[#CBD5E1] border-white/15';
-  };
-
+  const t = TRANSLATIONS[lang].projects;
   return (
-    <div className="max-w-5xl mx-auto px-6 pt-28 pb-20 space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-semibold text-[#F1F5F9] tracking-tight">{t.projects.title}</h1>
-        <p className="text-sm text-[#94A3B8]">{t.projects.subtitle}</p>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: 'all', label: t.projects.filterAll },
-          { id: 'apps', label: t.projects.filterApps },
-          { id: 'systems', label: t.projects.filterSystems },
-          { id: 'hackathons', label: t.projects.filterHackathons },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id)}
-            className={`px-4 py-2 rounded-full text-xs font-medium transition border ${
-              filter === tab.id
-                ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4]'
-                : 'bg-[#1E2229] border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+    <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.title}</h2>
+          <p className="text-sm text-[#94A3B8] max-w-xl">{t.subtitle}</p>
+        </div>
+        <a
+          href="https://github.com/joelandreasanto"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition self-start"
+        >
+          <Icons.Code2 className="w-4 h-4 text-[#5EEAD4]" />
+          <span>{t.viewGithub}</span>
+          <Icons.ExternalLink className="w-3.5 h-3.5" />
+        </a>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filtered.map((p) => (
+        {PROJECTS_DATA.map((proj) => (
           <div
-            key={p.id}
-            className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/40 transition flex flex-col justify-between space-y-4"
+            key={proj.id}
+            className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/40 transition flex flex-col justify-between space-y-5"
           >
             <div className="space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="text-lg font-semibold text-[#F1F5F9]">{p.title[lang]}</h2>
-                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono border shrink-0 ${badgeStyle(p.status)}`}>
-                  {t.projects.statusLabels[p.status]}
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#5EEAD4]/15 text-[#5EEAD4] text-[10px] font-mono uppercase">
+                  {t.statusLabels[proj.status]}
                 </span>
+                {proj.link && (
+                  <a
+                    href={proj.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-[#94A3B8] hover:text-[#5EEAD4] inline-flex items-center gap-1"
+                  >
+                    <span>GitHub</span>
+                    <Icons.ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
               </div>
-              <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">{p.short[lang]}</p>
+              <h3 className="text-lg font-semibold text-[#F1F5F9]">{proj.title}</h3>
+              <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">{proj.desc[lang]}</p>
             </div>
-
-            <div className="space-y-3 pt-2">
-              <div className="flex flex-wrap gap-1.5">
-                {p.tags.map((tag, i) => (
-                  <span key={i} className="px-2.5 py-0.5 rounded-md bg-[#16191E] border border-[#2A303B] text-[11px] font-mono text-[#94A3B8]">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              <button
-                onClick={() => setActiveProject(p)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5EEAD4] hover:text-[#2DD4BF] transition"
-              >
-                <span>{t.projects.detailsClosed}</span>
-                <Icons.ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {activeProject && (
-        <div
-          onClick={() => setActiveProject(null)}
-          className="fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-center justify-center p-6"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-3xl bg-[#1E2229] border border-[#2A303B] p-7 space-y-5 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono border mb-2 ${badgeStyle(activeProject.status)}`}>
-                  {t.projects.statusLabels[activeProject.status]}
-                </span>
-                <h3 className="text-xl font-semibold text-[#F1F5F9]">{activeProject.title[lang]}</h3>
-              </div>
-              <button
-                onClick={() => setActiveProject(null)}
-                className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9]"
-              >
-                <Icons.X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-sm text-[#CBD5E1] leading-relaxed">{activeProject.details[lang]}</p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              {activeProject.tags.map((tag, i) => (
-                <span key={i} className="px-3 py-1 rounded-full bg-[#16191E] border border-[#2A303B] text-xs font-mono text-[#5EEAD4]">
-                  {tag}
+            <div className="flex flex-wrap gap-1.5">
+              {proj.stack.map((tech) => (
+                <span
+                  key={tech}
+                  className="px-2.5 py-1 rounded-lg bg-[#16191E] border border-[#2A303B] text-[11px] font-mono text-[#94A3B8]"
+                >
+                  {tech}
                 </span>
               ))}
             </div>
           </div>
-        </div>
-      )}
+        ))}
+      </div>
     </div>
   );
 }
 
 function TravelsPage({ lang }) {
-  const t = TRANSLATIONS[lang];
-  const [selected, setSelected] = useState(null);
+  const t = TRANSLATIONS[lang].travels;
+  const [selectedDest, setSelectedDest] = useState(TRAVEL_DESTINATIONS[0]);
   const [moonTrueScale, setMoonTrueScale] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
-  const [search, setSearch] = useState('');
-  const [continent, setContinent] = useState('All');
 
-  const filteredDests = useMemo(() => {
-    return TRAVEL_DESTINATIONS.filter((d) => {
-      const matchCont = continent === 'All' || d.continent === continent;
-      const q = search.trim().toLowerCase();
-      const matchText = !q || d.name.en.toLowerCase().includes(q) || d.name.de.toLowerCase().includes(q);
-      return matchCont && matchText;
-    });
-  }, [continent, search]);
+  const continents = useMemo(() => new Set(TRAVEL_DESTINATIONS.map((d) => d.region)).size, []);
 
   return (
-    <div className="max-w-6xl mx-auto px-6 pt-28 pb-20 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="text-3xl font-semibold text-[#F1F5F9] tracking-tight">{t.travels.title}</h1>
-          <p className="text-sm text-[#94A3B8]">{t.travels.subtitle}</p>
+    <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-8">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.title}</h2>
+          <p className="text-sm text-[#94A3B8] max-w-2xl">{t.subtitle}</p>
         </div>
-        <span className="text-[11px] font-mono text-[#5EEAD4]/85">{t.travels.dragHint}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setMoonTrueScale((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs text-[#CBD5E1]"
+          >
+            <Icons.Moon className="w-3.5 h-3.5 text-[#5EEAD4]" />
+            <span>{moonTrueScale ? t.moonScaleReal : t.moonScaleClose}</span>
+          </button>
+          <button
+            onClick={() => setAutoRotate((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs text-[#CBD5E1]"
+          >
+            <Icons.Globe className="w-3.5 h-3.5 text-[#5EEAD4]" />
+            <span>{autoRotate ? t.autoRotateOn : t.autoRotateOff}</span>
+          </button>
+        </div>
       </div>
 
-      <div className="relative rounded-3xl bg-[#05070b] border border-[#2A303B] overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-2xl">
-        <div className={`relative ${selected ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
-          <ThreeSpaceGlobe
-            destinations={TRAVEL_DESTINATIONS}
-            selectedDest={selected}
-            onSelectDest={setSelected}
-            moonTrueScale={moonTrueScale}
-            autoRotate={autoRotate}
-          />
-
-          <div className="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setMoonTrueScale((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono backdrop-blur-md border transition ${
-                moonTrueScale
-                  ? 'bg-[#5EEAD4]/20 border-[#5EEAD4]/60 text-[#5EEAD4]'
-                  : 'bg-[#16191E]/80 border-[#2A303B] text-[#CBD5E1] hover:border-[#5EEAD4]/40'
-              }`}
-            >
-              <Icons.Orbit className="w-3.5 h-3.5" />
-              <span>{moonTrueScale ? t.travels.moonTrue : t.travels.moonCinematic}</span>
-            </button>
-
-            <button
-              onClick={() => setAutoRotate((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-mono bg-[#16191E]/80 backdrop-blur-md border border-[#2A303B] text-[#CBD5E1] hover:border-[#5EEAD4]/40 transition"
-            >
-              {autoRotate ? <Icons.Pause className="w-3 h-3 text-[#5EEAD4]" /> : <Icons.Play className="w-3 h-3 text-[#5EEAD4]" />}
-              <span>{autoRotate ? t.travels.autoRotateOn : t.travels.autoRotateOff}</span>
-            </button>
-          </div>
+      {/* Stats Bar */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <div className="p-4 rounded-2xl bg-[#1E2229] border border-[#2A303B]">
+          <div className="text-xl sm:text-2xl font-semibold text-[#5EEAD4]">{TRAVEL_DESTINATIONS.length}</div>
+          <div className="text-[11px] text-[#94A3B8]">{t.countriesLabel}</div>
         </div>
-
-        {selected && (
-          <div className="lg:col-span-5 p-6 sm:p-8 bg-[#16191E]/95 border-t lg:border-t-0 lg:border-l border-[#2A303B] flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-[11px] font-mono text-[#5EEAD4] uppercase tracking-wider">{selected.date}</span>
-                  <h2 className="text-2xl font-semibold text-[#F1F5F9] mt-0.5">{selected.name[lang]}</h2>
-                  <p className="text-xs text-[#94A3B8]">{selected.region[lang]}</p>
-                </div>
-                <button
-                  onClick={() => setSelected(null)}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-[#94A3B8] hover:text-[#F1F5F9]"
-                  aria-label={t.travels.closePanel}
-                >
-                  <Icons.X className="w-4 h-4" />
-                </button>
-              </div>
-              <p className="text-sm text-[#CBD5E1] leading-relaxed">{selected.note[lang]}</p>
-              <div className="space-y-2 pt-2">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">{t.travels.mediaLabel}</div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {selected.photos.map((ph, idx) => (
-                    <div
-                      key={idx}
-                      className="aspect-square rounded-xl bg-gradient-to-br from-[#1b363f] to-[#16191e] border border-[#2A303B] p-2 flex items-end"
-                    >
-                      <span className="text-[10px] text-[#CBD5E1] leading-tight">{ph}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="text-[10px] font-mono text-[#64748B]">
-              {selected.lat.toFixed(2)}° N · {selected.lng.toFixed(2)}° E
-            </div>
-          </div>
-        )}
+        <div className="p-4 rounded-2xl bg-[#1E2229] border border-[#2A303B]">
+          <div className="text-xl sm:text-2xl font-semibold text-[#F1F5F9]">{continents}</div>
+          <div className="text-[11px] text-[#94A3B8]">{t.continentsLabel}</div>
+        </div>
+        <div className="p-4 rounded-2xl bg-[#1E2229] border border-[#2A303B]">
+          <div className="text-xl sm:text-2xl font-semibold text-[#A7F3D0]">CH</div>
+          <div className="text-[11px] text-[#94A3B8]">{t.homeLabel}</div>
+        </div>
       </div>
 
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {['All', 'Europe', 'Americas', 'Africa', 'Asia'].map((c) => (
-              <button
-                key={c}
-                onClick={() => setContinent(c)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
-                  continent === c
-                    ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/55 text-[#5EEAD4]'
-                    : 'bg-[#1E2229] border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]'
-                }`}
-              >
-                {c === 'All' ? t.travels.allRegions : c}
-              </button>
-            ))}
-          </div>
-          <div className="relative w-full sm:w-56">
-            <Icons.Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.travels.searchPlaceholder}
-              className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#1E2229] border border-[#2A303B] text-xs text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#5EEAD4]/50"
-            />
-          </div>
-        </div>
+      {/* 3D Progressive 4K Globe */}
+      <ThreeSpaceGlobe
+        destinations={TRAVEL_DESTINATIONS}
+        selectedDest={selectedDest}
+        onSelectDest={setSelectedDest}
+        moonTrueScale={moonTrueScale}
+        autoRotate={autoRotate}
+      />
 
-        <div className="flex flex-wrap gap-2">
-          {filteredDests.map((dest) => (
+      {/* Selected Destination Detail */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-[#1E2229] border border-[#5EEAD4]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Icons.MapPin className="w-4 h-4 text-[#5EEAD4]" />
+            <span className="text-base font-semibold text-[#F1F5F9]">{selectedDest.name[lang]}</span>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#16191E] text-[#94A3B8]">
+              {selectedDest.region}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#CBD5E1]">{selectedDest.note[lang]}</p>
+        </div>
+        <span className="text-[11px] font-mono text-[#64748B] shrink-0">
+          {selectedDest.lat.toFixed(2)}°, {selectedDest.lng.toFixed(2)}°
+        </span>
+      </div>
+
+      {/* Interactive Country Index Pills */}
+      <div className="flex flex-wrap gap-2">
+        {TRAVEL_DESTINATIONS.map((d) => {
+          const active = selectedDest?.id === d.id;
+          return (
             <button
-              key={dest.id}
-              onClick={() => setSelected(dest)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border transition ${
-                selected?.id === dest.id
-                  ? 'bg-[#5EEAD4]/20 border-[#5EEAD4] text-[#5EEAD4]'
-                  : dest.isHome
-                  ? 'bg-[#A7F3D0]/10 border-[#A7F3D0]/40 text-[#A7F3D0] hover:border-[#A7F3D0]'
-                  : 'bg-[#1E2229] border-[#2A303B] text-[#CBD5E1] hover:border-[#5EEAD4]/40'
+              key={d.id}
+              onClick={() => setSelectedDest(d)}
+              className={`px-3 py-1.5 rounded-full text-xs border transition ${
+                active
+                  ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4] font-semibold'
+                  : 'bg-[#1E2229] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/50'
               }`}
             >
-              <Icons.MapPin className="w-3 h-3 text-[#5EEAD4]" />
-              <span>{dest.name[lang]}</span>
+              {d.name[lang]}
             </button>
-          ))}
-        </div>
-        <div className="text-[11px] text-[#64748B] font-mono">{t.travels.sampleNote}</div>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function ContactPage({ lang, initialCategory }) {
+function AboutPage({ lang }) {
   const t = TRANSLATIONS[lang];
-  const [category, setCategory] = useState(initialCategory || 'general');
+  const [imgSrc, setImgSrc] = useState('/media/profile.png');
+  const [imgError, setImgError] = useState(false);
+
+  return (
+    <div className="max-w-4xl mx-auto px-6 pt-28 pb-28 space-y-10">
+      <div className="p-7 sm:p-10 rounded-3xl bg-[#1E2229] border border-[#2A303B] grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+        <div className="md:col-span-4 flex flex-col items-center space-y-2">
+          <div className="w-44 h-44 sm:w-48 sm:h-48 rounded-3xl overflow-hidden border border-[#5EEAD4]/35 bg-[#16191E] flex items-center justify-center shadow-xl">
+            {!imgError ? (
+              <img
+                src={imgSrc}
+                alt="Joel Santo"
+                onError={() => {
+                  if (imgSrc === '/media/profile.png') setImgSrc('/media/profile.jpg');
+                  else setImgError(true);
+                }}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-2 p-4 text-center">
+                <JSLogo size={54} />
+                <span className="text-[10px] font-mono text-[#64748B]">{t.about.photoHint}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="md:col-span-8 space-y-3">
+          <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.about.tag}</div>
+          <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.about.title}</h2>
+          <p className="text-xs sm:text-sm text-[#94A3B8] font-medium">{t.about.subtitle}</p>
+          <p className="text-sm text-[#CBD5E1] leading-relaxed pt-2 italic">{t.about.bioPlaceholder}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-4">
+          <h3 className="text-xs font-mono uppercase tracking-widest text-[#5EEAD4]">{t.about.currentlyTitle}</h3>
+          <ul className="space-y-2.5 text-xs sm:text-sm text-[#CBD5E1]">
+            {t.about.currentlyItems.map((item, idx) => (
+              <li key={idx} className="flex items-start gap-2.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#5EEAD4] mt-2 shrink-0" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-4">
+          <h3 className="text-xs font-mono uppercase tracking-widest text-[#5EEAD4]">{t.about.interestsTitle}</h3>
+          <div className="flex flex-wrap gap-2">
+            {t.about.interests.map((interest) => (
+              <span
+                key={interest}
+                className="px-3 py-1.5 rounded-xl bg-[#16191E] border border-[#2A303B] text-xs text-[#CBD5E1]"
+              >
+                {interest}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ContactPage({ lang, preset }) {
+  const t = TRANSLATIONS[lang].contact;
+  const [topic, setTopic] = useState(preset || 'general');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    if (initialCategory) setCategory(initialCategory);
-  }, [initialCategory]);
+    if (preset) setTopic(preset);
+  }, [preset]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) return;
-    setSubmitted(true);
+    setSent(true);
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-6 pt-28 pb-20 space-y-10">
-      <div className="space-y-2 text-center max-w-xl mx-auto">
-        <h1 className="text-3xl font-semibold text-[#F1F5F9] tracking-tight">{t.contact.title}</h1>
-        <p className="text-sm text-[#94A3B8]">{t.contact.subtitle}</p>
+    <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-8">
+      <div className="space-y-2">
+        <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
+        <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.title}</h2>
+        <p className="text-sm text-[#94A3B8]">{t.subtitle}</p>
       </div>
 
+      {/* Side-by-Side Layout from md: upward */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-        <div className="md:col-span-8 p-6 sm:p-8 rounded-3xl bg-[#1E2229] border border-[#2A303B]">
-          {submitted ? (
-            <div className="py-12 text-center space-y-4">
-              <Icons.CheckCircle2 className="w-12 h-12 text-[#5EEAD4] mx-auto" />
-              <h2 className="text-xl font-semibold text-[#F1F5F9]">{t.contact.sentTitle}</h2>
-              <p className="text-sm text-[#94A3B8] max-w-sm mx-auto">{t.contact.sentText}</p>
+        <div className="md:col-span-7 p-6 sm:p-8 rounded-3xl bg-[#1E2229] border border-[#2A303B]">
+          {sent ? (
+            <div className="py-10 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#5EEAD4]/15 text-[#5EEAD4] flex items-center justify-center mx-auto">
+                <Icons.Check className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-semibold text-[#F1F5F9]">{t.sentTitle}</h3>
+              <p className="text-xs sm:text-sm text-[#94A3B8] max-w-md mx-auto">{t.sentBody}</p>
               <button
                 onClick={() => {
-                  setSubmitted(false);
-                  setName('');
-                  setEmail('');
+                  setSent(false);
                   setMessage('');
                 }}
-                className="mt-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-[#2A303B] text-xs text-[#F1F5F9] transition"
+                className="px-4 py-2 rounded-xl bg-[#16191E] border border-[#2A303B] text-xs text-[#5EEAD4] hover:border-[#5EEAD4]/50"
               >
-                {t.contact.sendAnother}
+                {t.sendAnother}
               </button>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-[#CBD5E1]">{t.contact.categoryLabel}</label>
-                <div className="flex flex-wrap gap-2">
-                  {Object.entries(t.contact.categories).map(([key, label]) => (
-                    <button
-                      type="button"
-                      key={key}
-                      onClick={() => setCategory(key)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-medium border transition ${
-                        category === key
-                          ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/60 text-[#5EEAD4]'
-                          : 'bg-[#16191E] border-[#2A303B] text-[#94A3B8] hover:text-[#F1F5F9]'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(t.topics).map(([k, label]) => (
+                  <button
+                    type="button"
+                    key={k}
+                    onClick={() => setTopic(k)}
+                    className={`px-3 py-1.5 rounded-full text-xs border transition ${
+                      topic === k
+                        ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4] font-semibold'
+                        : 'bg-[#16191E] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/40'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs text-[#94A3B8]">{t.contact.nameLabel}</label>
+                  <label className="text-xs text-[#94A3B8]">{t.nameLabel}</label>
                   <input
                     required
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={t.contact.namePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] focus:border-[#5EEAD4]/60 text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none"
+                    placeholder={t.namePlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] focus:border-[#5EEAD4]/60 focus:outline-none text-sm text-[#F1F5F9] placeholder-[#64748B]"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs text-[#94A3B8]">{t.contact.emailLabel}</label>
+                  <label className="text-xs text-[#94A3B8]">{t.emailLabel}</label>
                   <input
                     required
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t.contact.emailPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] focus:border-[#5EEAD4]/60 text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none"
+                    placeholder={t.emailPlaceholder}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] focus:border-[#5EEAD4]/60 focus:outline-none text-sm text-[#F1F5F9] placeholder-[#64748B]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs text-[#94A3B8]">{t.contact.messageLabel}</label>
+                <label className="text-xs text-[#94A3B8]">{t.messageLabel}</label>
                 <textarea
                   required
-                  rows={4}
+                  rows={5}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder={t.contact.messagePlaceholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] focus:border-[#5EEAD4]/60 text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none resize-none"
+                  placeholder={t.messagePlaceholder}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#16191E] border border-[#2A303B] focus:border-[#5EEAD4]/60 focus:outline-none text-sm text-[#F1F5F9] placeholder-[#64748B] resize-none"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#5EEAD4] text-[#16191E] font-semibold text-sm hover:bg-[#2DD4BF] transition"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#5EEAD4] text-[#16191E] text-xs font-semibold hover:bg-[#2DD4BF] transition"
               >
-                <Icons.Send className="w-4 h-4" />
-                <span>{t.contact.sendBtn}</span>
+                <Icons.Send className="w-3.5 h-3.5" />
+                <span>{t.sendBtn}</span>
               </button>
             </form>
           )}
         </div>
 
-        <div className="md:col-span-4 p-6 rounded-3xl bg-[#1E2229] border border-[#2A303B] flex flex-col justify-between space-y-6">
+        <div className="md:col-span-5 p-6 sm:p-8 rounded-3xl bg-[#1E2229] border border-[#2A303B] flex flex-col justify-between space-y-6">
           <div className="space-y-4">
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">{t.contact.directTitle}</h2>
-            <div className="space-y-2.5 text-xs">
+            <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.directTitle}</h3>
+            <div className="space-y-3">
               <a
                 href="mailto:hello@joelsanto.ch"
-                className="flex items-center gap-3 p-3 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/40 text-[#CBD5E1] transition"
+                className="flex items-center justify-between p-3.5 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs sm:text-sm text-[#F1F5F9] transition"
               >
-                <Icons.Mail className="w-4 h-4 text-[#5EEAD4]" />
-                <span>hello@joelsanto.ch</span>
+                <span className="flex items-center gap-3">
+                  <Icons.Mail className="w-4 h-4 text-[#5EEAD4]" />
+                  <span>hello@joelsanto.ch</span>
+                </span>
+                <Icons.ExternalLink className="w-3.5 h-3.5 text-[#64748B]" />
               </a>
+
               <a
-                href="https://github.com"
+                href="https://www.linkedin.com/in/joel-andrea-santo"
                 target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-3 p-3 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/40 text-[#CBD5E1] transition"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between p-3.5 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs sm:text-sm text-[#F1F5F9] transition"
               >
-                <Icons.Github className="w-4 h-4 text-[#5EEAD4]" />
-                <span>GitHub</span>
+                <span className="flex items-center gap-3">
+                  <Icons.Briefcase className="w-4 h-4 text-[#5EEAD4]" />
+                  <span>LinkedIn</span>
+                </span>
+                <Icons.ExternalLink className="w-3.5 h-3.5 text-[#64748B]" />
               </a>
+
               <a
-                href="https://linkedin.com"
+                href="https://github.com/joelandreasanto"
                 target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-3 p-3 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/40 text-[#CBD5E1] transition"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between p-3.5 rounded-xl bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/55 text-xs sm:text-sm text-[#F1F5F9] transition"
               >
-                <Icons.Linkedin className="w-4 h-4 text-[#5EEAD4]" />
-                <span>LinkedIn</span>
+                <span className="flex items-center gap-3">
+                  <Icons.Code2 className="w-4 h-4 text-[#5EEAD4]" />
+                  <span>GitHub</span>
+                </span>
+                <Icons.ExternalLink className="w-3.5 h-3.5 text-[#64748B]" />
               </a>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs text-[#94A3B8] pt-4 border-t border-[#2A303B]">
-            <Icons.MapPin className="w-3.5 h-3.5 text-[#5EEAD4]" />
-            <span>{t.contact.basedIn}</span>
-          </div>
+
+          <p className="text-xs text-[#94A3B8] leading-relaxed border-t border-[#2A303B] pt-4">{t.directNote}</p>
         </div>
       </div>
     </div>
@@ -3361,130 +3351,488 @@ function ContactPage({ lang, initialCategory }) {
 }
 
 /* ============================================================================
-   12. ERROR BOUNDARY & MAIN APPLICATION SHELL
+   9. SIDEBAR, AI CONCIERGE & KEYBOARD COMMAND PALETTE (Ctrl+K / Cmd+K)
    ============================================================================ */
 
-class PortfolioErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, message: '' };
-  }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-[#16191E] text-[#F1F5F9] flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-2xl bg-[#1E2229] border border-[#2A303B] p-6 space-y-3">
-            <h2 className="text-base font-semibold text-[#5EEAD4]">Something went wrong</h2>
-            <p className="text-xs text-[#94A3B8] font-mono break-words">{this.state.message}</p>
+function Sidebar({ open, pinned, onClose, onTogglePin, lang, setLang, page, is3DMode, onNavigate, onToggle3D, onOpenAI }) {
+  const t = TRANSLATIONS[lang].nav;
+  const items = [
+    { id: 'home', label: t.home, Icon: Icons.Home },
+    { id: 'employers', label: t.employers, Icon: Icons.Briefcase },
+    { id: 'photography', label: t.photography, Icon: Icons.Camera },
+    { id: 'projects', label: t.projects, Icon: Icons.Code2 },
+    { id: 'travels', label: t.travels, Icon: Icons.Globe },
+    { id: 'about', label: t.about, Icon: Icons.User },
+    { id: 'contact', label: t.contact, Icon: Icons.Mail },
+  ];
+
+  if (!open) return null;
+
+  return (
+    <>
+      {!pinned && (
+        <div onClick={onClose} className="fixed inset-0 z-40 bg-[#0B0D11]/60 backdrop-blur-[2px] lg:bg-transparent" />
+      )}
+      <aside className="fixed top-16 left-0 bottom-0 w-64 z-40 bg-[#181C22]/96 backdrop-blur-xl border-r border-[#2A303B] p-4 flex flex-col justify-between">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between px-2">
+            <span className="text-[11px] font-mono uppercase tracking-widest text-[#94A3B8]">Navigation</span>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onTogglePin}
+                title={pinned ? t.unpinSidebar : t.pinSidebar}
+                className={`hidden lg:inline-flex p-1.5 rounded-lg transition ${
+                  pinned ? 'text-[#5EEAD4] bg-[#5EEAD4]/15' : 'text-[#64748B] hover:text-[#CBD5E1]'
+                }`}
+              >
+                <Icons.Pin className="w-3.5 h-3.5" />
+              </button>
+              <button onClick={onClose} className="p-1.5 rounded-lg text-[#64748B] hover:text-[#F1F5F9]">
+                <Icons.X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <nav className="space-y-1">
+            {items.map((item) => {
+              const active = !is3DMode && page === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    onNavigate(item.id);
+                    if (!pinned) onClose();
+                  }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm transition ${
+                    active
+                      ? 'bg-[#5EEAD4]/15 text-[#5EEAD4] font-medium'
+                      : 'text-[#CBD5E1] hover:bg-[#1E2229] hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  <item.Icon className="w-4 h-4" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="space-y-2 border-t border-[#2A303B] pt-4">
+          <button
+            onClick={() => {
+              onToggle3D();
+              if (!pinned) onClose();
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs text-[#CBD5E1]"
+          >
+            <Icons.Box className="w-4 h-4 text-[#5EEAD4]" />
+            <span>{is3DMode ? t.mode2d : t.mode3d}</span>
+          </button>
+          <button
+            onClick={() => {
+              onOpenAI();
+              if (!pinned) onClose();
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs text-[#CBD5E1]"
+          >
+            <Icons.Sparkles className="w-4 h-4 text-[#5EEAD4]" />
+            <span>{t.aiGuide}</span>
+          </button>
+          <div className="flex items-center justify-between px-2 pt-1 text-[11px] font-mono text-[#94A3B8]">
+            <span>Language</span>
             <button
-              onClick={() => this.setState({ hasError: false, message: '' })}
-              className="px-4 py-2 rounded-xl bg-[#5EEAD4] text-[#16191E] text-xs font-semibold"
+              onClick={() => setLang((l) => (l === 'en' ? 'de' : 'en'))}
+              className="text-[#5EEAD4] hover:underline"
             >
-              Retry
+              {lang.toUpperCase()}
             </button>
           </div>
         </div>
-      );
+      </aside>
+    </>
+  );
+}
+
+function AIConcierge({ lang, onNavigate, onEnable3D, open, setOpen }) {
+  const t = TRANSLATIONS[lang].ai;
+  const [input, setInput] = useState('');
+  const [messages, setMessages] = useState([]);
+
+  useEffect(() => {
+    setMessages([{ role: 'bot', text: TRANSLATIONS[lang].ai.greeting }]);
+  }, [lang]);
+
+  const replyTo = (raw) => {
+    const q = raw.toLowerCase();
+    let text =
+      lang === 'en'
+        ? 'Joel is a 2nd-year CS student at UZH & ETH Zürich (Software Systems & Neuroinformatics) with industry experience at UBS and ETH 3D-Imaging. Use the buttons or Ctrl+K to jump anywhere!'
+        : 'Joel studiert Informatik im 2. Jahr an der UZH & ETH Zürich (Softwaresysteme & Neuroinformatik) mit Erfahrung bei UBS und ETH 3D-Imaging. Nutze Ctrl+K für den Direktsprung!';
+    let action = null;
+
+    if (q.includes('cv') || q.includes('employ') || q.includes('erfahr') || q.includes('job') || q.includes('intern')) {
+      text =
+        lang === 'en'
+          ? 'Joel combines a Swiss commercial EFZ, UBS Private Clients experience, and ETH 3D-Imaging with B.Sc. Informatics studies. Opening the Employers & CV section gives you the full timeline.'
+          : 'Joel verbindet Kaufmann EFZ, UBS-Erfahrung und ETH 3D-Imaging mit dem Informatikstudium. Auf der Arbeitgeber-Seite findest du den kompletten Lebenslauf.';
+      action = { label: TRANSLATIONS[lang].nav.employers, run: () => onNavigate('employers') };
+    } else if (q.includes('hack')) {
+      text =
+        lang === 'en'
+          ? '2027 Hackathon roadmap (earliest first): MIT iQuHACK / Global Game Jam (Jan 29–31), Hack Winterthur (Feb 12–14), and START Hack St. Gallen (Mar 17–19).'
+          : 'Hackathon-Planung 2027 (frühester Termin zuerst): MIT iQuHACK / Global Game Jam (29.–31. Jan), Hack Winterthur (12.–14. Feb) und START Hack St. Gallen (17.–19. Mär).';
+      action = { label: TRANSLATIONS[lang].nav.employers, run: () => onNavigate('employers') };
+    } else if (q.includes('3d') || q.includes('park')) {
+      text =
+        lang === 'en'
+          ? 'Launching the interactive 3D Twilight Park — click the ground to walk around the 3-tier fountain and visit each landmark!'
+          : 'Starte den interaktiven 3D-Park — klicke einfach auf den Boden zum Laufen und erkunde alle Gebäude rund um den Brunnen!';
+      action = { label: TRANSLATIONS[lang].nav.mode3d, run: onEnable3D };
+    } else if (q.includes('contact') || q.includes('kontakt') || q.includes('mail')) {
+      text =
+        lang === 'en'
+          ? 'You can reach Joel at hello@joelsanto.ch, on LinkedIn, or via the Contact page.'
+          : 'Du erreichst Joel über hello@joelsanto.ch, auf LinkedIn oder direkt über die Kontakt-Seite.';
+      action = { label: TRANSLATIONS[lang].nav.contact, run: () => onNavigate('contact') };
+    } else if (q.includes('travel') || q.includes('reise') || q.includes('globe')) {
+      text =
+        lang === 'en'
+          ? 'Joel has explored 26+ countries & regions across 4 continents — check out the interactive 4K Earth-Moon globe!'
+          : 'Joel hat über 26 Länder & Regionen auf 4 Kontinenten bereist — schau dir den interaktiven 4K-Globus an!';
+      action = { label: TRANSLATIONS[lang].nav.travels, run: () => onNavigate('travels') };
     }
-    return this.props.children;
-  }
+
+    setMessages((prev) => [...prev, { role: 'user', text: raw }, { role: 'bot', text, action }]);
+  };
+
+  const handleSend = (e) => {
+    e.preventDefault();
+    if (!input.trim()) return;
+    replyTo(input.trim());
+    setInput('');
+  };
+
+  return (
+    <div className="fixed bottom-5 right-5 z-40">
+      {open ? (
+        <div className="w-80 sm:w-96 rounded-2xl bg-[#1A1E26] border border-[#2A303B] shadow-2xl overflow-hidden flex flex-col">
+          <div className="px-4 py-3 border-b border-[#2A303B] flex items-center justify-between bg-[#16191E]">
+            <div className="flex items-center gap-2">
+              <Icons.Sparkles className="w-4 h-4 text-[#5EEAD4]" />
+              <div>
+                <div className="text-xs font-semibold text-[#F1F5F9]">{t.title}</div>
+                <div className="text-[10px] text-[#94A3B8]">{t.subtitle}</div>
+              </div>
+            </div>
+            <button onClick={() => setOpen(false)} className="p-1 text-[#94A3B8] hover:text-[#F1F5F9]">
+              <Icons.X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-3.5 space-y-3 max-h-64 overflow-y-auto text-xs">
+            {messages.map((m, idx) => (
+              <div key={idx} className={m.role === 'user' ? 'text-right' : 'text-left'}>
+                <div
+                  className={`inline-block px-3 py-2 rounded-xl leading-relaxed ${
+                    m.role === 'user'
+                      ? 'bg-[#5EEAD4] text-[#16191E] font-medium'
+                      : 'bg-[#222731] text-[#E2E8F0]'
+                  }`}
+                >
+                  {m.text}
+                </div>
+                {m.action && (
+                  <div className="mt-1.5">
+                    <button
+                      onClick={() => {
+                        m.action.run();
+                        setOpen(false);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#5EEAD4]/15 border border-[#5EEAD4]/40 text-[11px] text-[#5EEAD4] hover:bg-[#5EEAD4]/25"
+                    >
+                      {m.action.label} →
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="px-3 pb-2 flex flex-wrap gap-1.5">
+            {t.chips.map((chip) => (
+              <button
+                key={chip}
+                onClick={() => replyTo(chip)}
+                className="px-2.5 py-1 rounded-full bg-[#16191E] border border-[#2A303B] hover:border-[#5EEAD4]/45 text-[10px] text-[#CBD5E1]"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleSend} className="p-2.5 border-t border-[#2A303B] flex items-center gap-2">
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={t.placeholder}
+              className="flex-1 px-3 py-1.5 rounded-lg bg-[#16191E] border border-[#2A303B] text-xs text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-[#5EEAD4]/50"
+            />
+            <button type="submit" className="p-2 rounded-lg bg-[#5EEAD4] text-[#16191E] hover:bg-[#2DD4BF]">
+              <Icons.Send className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        </div>
+      ) : (
+        <button
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1E2229]/92 backdrop-blur-md border border-[#5EEAD4]/45 text-xs font-medium text-[#F1F5F9] hover:border-[#5EEAD4] shadow-xl transition"
+        >
+          <Icons.Sparkles className="w-3.5 h-3.5 text-[#5EEAD4]" />
+          <span>{TRANSLATIONS[lang].nav.aiGuide}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CommandPalette({ open, onClose, lang, onNavigate, onToggle3D, onToggleLang, onOpenCV, onOpenAI }) {
+  const t = TRANSLATIONS[lang];
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (open) {
+      setQuery('');
+      setActiveIdx(0);
+      setTimeout(() => inputRef.current?.focus(), 20);
+    }
+  }, [open]);
+
+  const commands = [
+    { group: t.cmd.pagesGroup, label: t.nav.home, Icon: Icons.Home, run: () => onNavigate('home') },
+    { group: t.cmd.pagesGroup, label: t.nav.employers, Icon: Icons.Briefcase, run: () => onNavigate('employers') },
+    { group: t.cmd.pagesGroup, label: t.nav.photography, Icon: Icons.Camera, run: () => onNavigate('photography') },
+    { group: t.cmd.pagesGroup, label: t.nav.projects, Icon: Icons.Code2, run: () => onNavigate('projects') },
+    { group: t.cmd.pagesGroup, label: t.nav.travels, Icon: Icons.Globe, run: () => onNavigate('travels') },
+    { group: t.cmd.pagesGroup, label: t.nav.about, Icon: Icons.User, run: () => onNavigate('about') },
+    { group: t.cmd.pagesGroup, label: t.nav.contact, Icon: Icons.Mail, run: () => onNavigate('contact') },
+    { group: t.cmd.actionsGroup, label: t.cmd.toggle3d, Icon: Icons.Box, run: onToggle3D },
+    { group: t.cmd.actionsGroup, label: t.cmd.openCv, Icon: Icons.Printer, run: onOpenCV },
+    { group: t.cmd.actionsGroup, label: t.cmd.toggleLang, Icon: Icons.Globe, run: onToggleLang },
+    { group: t.cmd.actionsGroup, label: t.cmd.openAi, Icon: Icons.Sparkles, run: onOpenAI },
+  ];
+
+  const q = query.trim().toLowerCase();
+  const filtered = q ? commands.filter((c) => c.label.toLowerCase().includes(q)) : commands;
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query]);
+
+  if (!open) return null;
+
+  const handleKeyDown = (e) => {
+    if (!filtered.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => (i + 1) % filtered.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => (i - 1 + filtered.length) % filtered.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = filtered[activeIdx] || filtered[0];
+      if (chosen) {
+        chosen.run();
+        onClose();
+      }
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#0B0D11]/80 backdrop-blur-sm flex items-start justify-center pt-24 px-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-2xl bg-[#1E2229] border border-[#2A303B] shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#2A303B]">
+          <Icons.Search className="w-4 h-4 text-[#5EEAD4]" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={t.cmd.placeholder}
+            className="flex-1 bg-transparent text-sm text-[#F1F5F9] placeholder-[#64748B] focus:outline-none"
+          />
+          <kbd className="px-2 py-0.5 rounded bg-[#16191E] border border-[#2A303B] text-[10px] font-mono text-[#94A3B8]">
+            ESC
+          </kbd>
+        </div>
+        <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+          {filtered.length === 0 ? (
+            <div className="px-3 py-6 text-center text-xs text-[#64748B]">{t.cmd.empty}</div>
+          ) : (
+            filtered.map((cmd, idx) => (
+              <button
+                key={idx}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={() => {
+                  cmd.run();
+                  onClose();
+                }}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm transition ${
+                  idx === activeIdx
+                    ? 'bg-[#5EEAD4]/15 text-[#5EEAD4]'
+                    : 'text-[#E2E8F0] hover:bg-[#5EEAD4]/12 hover:text-[#5EEAD4]'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <cmd.Icon className="w-4 h-4 text-[#5EEAD4]" />
+                  <span>{cmd.label}</span>
+                </span>
+                <span className="text-[10px] font-mono text-[#64748B]">{cmd.group}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+   10. MAIN APPLICATION SHELL, HASH ROUTING, PRINT CV MODAL & ERROR BOUNDARY
+   ============================================================================ */
+
+const VALID_PAGES = new Set(['home', 'employers', 'photography', 'projects', 'travels', 'about', 'contact']);
+
+function readInitialRoute() {
+  if (typeof window === 'undefined') return { page: 'home', is3D: false };
+  const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  if (h === '3d') return { page: 'home', is3D: true };
+  if (VALID_PAGES.has(h)) return { page: h, is3D: false };
+  return { page: 'home', is3D: false };
 }
 
 function PortfolioApp() {
+  const initialRoute = useMemo(() => readInitialRoute(), []);
   const [lang, setLang] = useState('en');
-  const [page, setPage] = useState('home');
-  const [is3DMode, setIs3DMode] = useState(false);
-  const [cameFrom3D, setCameFrom3D] = useState(false);
+  const [page, setPage] = useState(initialRoute.page);
   const [contactPreset, setContactPreset] = useState('general');
+  const [is3DMode, setIs3DMode] = useState(initialRoute.is3D);
+  const [cameFrom3D, setCameFrom3D] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [showImpressum, setShowImpressum] = useState(false);
   const [showCV, setShowCV] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
 
   const t = TRANSLATIONS[lang];
 
-  const navigateTo = useCallback((target, preset = null) => {
-    if (target === '3dpark') {
-      setIs3DMode(true);
-      setCameFrom3D(false);
-      return;
-    }
-    if (preset) setContactPreset(preset);
-    setIs3DMode(false);
-    setPage(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Sync URL Hash for Browser Back/Forward & Shareable Direct Links (#employers, #3d, etc.)
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = readInitialRoute();
+      setIs3DMode(next.is3D);
+      if (!next.is3D) setPage(next.page);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const enterFrom3D = useCallback((target) => {
-    setCameFrom3D(true);
-    setIs3DMode(false);
-    setPage(target);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const syncHash = useCallback((target) => {
+    if (typeof window === 'undefined') return;
+    const nextHash = target === 'home' ? '' : `#${target}`;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, '', nextHash || window.location.pathname + window.location.search);
+    }
   }, []);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const navigateTo = useCallback(
+    (nextPage, preset) => {
+      if (preset) setContactPreset(preset);
+      setPage(nextPage);
+      setIs3DMode(false);
+      syncHash(nextPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [syncHash]
+  );
+
+  const toggle3DMode = useCallback(() => {
+    setIs3DMode((prev) => {
+      const next = !prev;
+      setCameFrom3D(false);
+      syncHash(next ? '3d' : page);
+      return next;
+    });
+  }, [page, syncHash]);
+
+  const enterFrom3D = useCallback(
+    (targetPage) => {
+      setCameFrom3D(true);
+      setPage(targetPage);
+      setIs3DMode(false);
+      syncHash(targetPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [syncHash]
+  );
 
   return (
-    <div className="min-h-screen bg-[#16191E] text-[#F1F5F9] font-sans selection:bg-[#5EEAD4]/25 selection:text-[#5EEAD4] flex flex-col">
-      {!is3DMode && page === 'home' && <AmbientBackdrop />}
-
-      <LeftSidebar
-        open={sidebarOpen}
-        pinned={sidebarPinned}
-        setPinned={setSidebarPinned}
-        onClose={() => {
-          setSidebarOpen(false);
-          setSidebarPinned(false);
-        }}
-        lang={lang}
-        setLang={setLang}
-        page={page}
-        is3DMode={is3DMode}
-        onNavigate={navigateTo}
-        onToggle3D={() => {
-          setIs3DMode((p) => !p);
-          setCameFrom3D(false);
-        }}
-        onOpenAI={() => setAiOpen(true)}
-        onOpenImpressum={() => setShowImpressum(true)}
-      />
-
-      <header
-        className={`fixed top-0 right-0 z-30 h-16 px-4 sm:px-8 flex items-center justify-between bg-[#16191E]/75 backdrop-blur-xl border-b border-[#2A303B]/70 transition-all duration-300 ${
-          sidebarOpen && sidebarPinned ? 'lg:left-72 left-0' : 'left-0'
-        }`}
-      >
-        <button
-          onClick={() => setSidebarOpen((o) => !o)}
-          title={t.nav.openMenu}
-          className="group flex items-center gap-2.5 pr-2.5 py-1 rounded-2xl hover:bg-[#1E2229] border border-transparent hover:border-[#2A303B] transition"
-        >
-          <JSLogo size={36} className="group-hover:drop-shadow-[0_0_10px_rgba(94,234,212,0.35)] transition" />
-          <div className="flex items-center gap-1 text-[#94A3B8] group-hover:text-[#5EEAD4] transition">
-            <Icons.PanelLeft className="w-3.5 h-3.5" />
-            <Icons.ChevronRight className={`w-3.5 h-3.5 transition-transform ${sidebarOpen ? 'rotate-180' : ''}`} />
-          </div>
-        </button>
-
-        {!is3DMode && page !== 'home' && (
-          <div className="hidden sm:flex items-center gap-2 text-xs text-[#94A3B8]">
-            <button onClick={() => setPage('home')} className="hover:text-[#5EEAD4] transition flex items-center gap-1">
-              <Icons.ArrowLeft className="w-3.5 h-3.5" />
-              <span>{t.nav.backHome}</span>
-            </button>
-            <span className="text-white/20">/</span>
-            <span className="text-[#F1F5F9] font-medium">{t.nav[page]}</span>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2.5">
+    <div className="min-h-screen bg-[#16191E] text-[#F1F5F9] font-sans selection:bg-[#5EEAD4]/25 selection:text-[#5EEAD4]">
+      {/* Top Navigation Bar */}
+      <header className="fixed top-0 left-0 right-0 h-16 z-40 bg-[#16191E]/88 backdrop-blur-md border-b border-[#2A303B]/75 px-4 sm:px-6 flex items-center justify-between">
+        <div className="flex items-center gap-3">
           <button
-            onClick={() => {
-              setIs3DMode((prev) => !prev);
-              setCameFrom3D(false);
-            }}
+            onClick={() => navigateTo('home')}
+            className="flex items-center gap-2.5 hover:opacity-90 transition"
+            aria-label="Go to Home"
+          >
+            <JSLogo size={34} />
+          </button>
+          <button
+            onClick={() => setSidebarOpen((o) => !o)}
+            className="p-2 rounded-xl bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-[#CBD5E1] hover:text-[#5EEAD4] transition"
+            aria-label="Toggle Menu"
+          >
+            <Icons.Menu className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setCmdOpen(true)}
+            className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs text-[#94A3B8] hover:text-[#F1F5F9] transition"
+          >
+            <Icons.Search className="w-3.5 h-3.5 text-[#5EEAD4]" />
+            <span>{t.nav.searchHint}</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-[#16191E] text-[10px] font-mono text-[#64748B]">Ctrl K</kbd>
+          </button>
+
+          <button
+            onClick={toggle3DMode}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition ${
               is3DMode
                 ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4]'
@@ -3495,120 +3843,215 @@ function PortfolioApp() {
             <span>{is3DMode ? t.nav.mode2d : t.nav.mode3d}</span>
           </button>
 
-          <div className="flex items-center rounded-full bg-[#1E2229] border border-[#2A303B] p-0.5 text-[11px] font-mono">
-            {['en', 'de'].map((l) => (
+          <div className="inline-flex rounded-full bg-[#1E2229] border border-[#2A303B] p-0.5 text-[11px] font-mono">
+            {['en', 'de'].map((code) => (
               <button
-                key={l}
-                onClick={() => setLang(l)}
-                className={`px-2.5 py-1 rounded-full uppercase transition ${
-                  lang === l ? 'bg-[#5EEAD4]/20 text-[#5EEAD4]' : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                key={code}
+                onClick={() => setLang(code)}
+                className={`px-2.5 py-1 rounded-full transition ${
+                  lang === code ? 'bg-[#5EEAD4] text-[#16191E] font-semibold' : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
-                {l}
+                {code.toUpperCase()}
               </button>
             ))}
           </div>
         </div>
       </header>
 
-      <main className={`flex-1 transition-all duration-300 ${sidebarOpen && sidebarPinned ? 'lg:pl-72' : ''}`}>
+      <Sidebar
+        open={sidebarOpen}
+        pinned={sidebarPinned}
+        onClose={() => setSidebarOpen(false)}
+        onTogglePin={() => setSidebarPinned((p) => !p)}
+        lang={lang}
+        setLang={setLang}
+        page={page}
+        is3DMode={is3DMode}
+        onNavigate={navigateTo}
+        onToggle3D={toggle3DMode}
+        onOpenAI={() => setAiOpen(true)}
+      />
+
+      <main className={`transition-all duration-300 ${sidebarOpen && sidebarPinned ? 'lg:pl-64' : ''}`}>
         {is3DMode ? (
-          <ThreeParkExplorer lang={lang} onEnterPage={enterFrom3D} onExit3D={() => setIs3DMode(false)} />
+          <ThreeCityPark
+            lang={lang}
+            onEnterPage={enterFrom3D}
+            onExit3D={() => {
+              setIs3DMode(false);
+              setCameFrom3D(false);
+              syncHash(page);
+            }}
+          />
         ) : (
           <>
             {page === 'home' && (
-              <HomePage lang={lang} onNavigate={navigateTo} onEnable3D={() => setIs3DMode(true)} />
+              <HomePage
+                lang={lang}
+                onNavigate={navigateTo}
+                onEnable3D={() => {
+                  setIs3DMode(true);
+                  setCameFrom3D(false);
+                  syncHash('3d');
+                }}
+              />
             )}
             {page === 'employers' && (
               <EmployersPage
                 lang={lang}
-                onContactEmployer={() => navigateTo('contact', 'employer')}
                 onOpenCV={() => setShowCV(true)}
+                onNavigateContact={(preset) => navigateTo('contact', preset)}
               />
             )}
             {page === 'photography' && (
-              <PhotographyPage lang={lang} onBookShoot={() => navigateTo('contact', 'photo')} />
+              <PhotographyPage lang={lang} onNavigateContact={(preset) => navigateTo('contact', preset)} />
             )}
             {page === 'projects' && <ProjectsPage lang={lang} />}
             {page === 'travels' && <TravelsPage lang={lang} />}
-            {page === 'contact' && <ContactPage lang={lang} initialCategory={contactPreset} />}
+            {page === 'about' && <AboutPage lang={lang} />}
+            {page === 'contact' && <ContactPage lang={lang} preset={contactPreset} />}
+
+            {/* Footer with generous corner clearance so floating pills NEVER cover links */}
+            <footer className="border-t border-[#2A303B]/70 pt-6 pb-20 sm:pb-16 px-6 sm:px-36">
+              <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
+                <div>Joel Santo · Zurich, Switzerland</div>
+                <div className="flex flex-wrap items-center justify-center gap-5">
+                  <a
+                    href="https://github.com/joelandreasanto"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#5EEAD4] transition"
+                  >
+                    GitHub
+                  </a>
+                  <a
+                    href="https://www.linkedin.com/in/joel-andrea-santo"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#5EEAD4] transition"
+                  >
+                    LinkedIn
+                  </a>
+                  <a href="mailto:hello@joelsanto.ch" className="hover:text-[#5EEAD4] transition">
+                    Email
+                  </a>
+                  <button onClick={() => setShowImpressum(true)} className="hover:text-[#5EEAD4] transition">
+                    {t.nav.impressum}
+                  </button>
+                </div>
+              </div>
+            </footer>
           </>
         )}
       </main>
 
+      {/* Bottom-Left Return to 3D Park Pill (when entered via a 3D landmark) */}
       {!is3DMode && cameFrom3D && (
         <button
-          onClick={() => setIs3DMode(true)}
-          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1E2229]/90 backdrop-blur-md border border-[#5EEAD4]/50 text-xs font-medium text-[#5EEAD4] shadow-xl hover:bg-[#5EEAD4]/15 transition"
+          onClick={() => {
+            setIs3DMode(true);
+            syncHash('3d');
+          }}
+          className="fixed bottom-5 left-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#1E2229]/92 backdrop-blur-md border border-[#5EEAD4]/50 text-xs font-medium text-[#5EEAD4] shadow-xl hover:bg-[#5EEAD4]/15 transition"
         >
           <Icons.Box className="w-3.5 h-3.5" />
           <span>{t.nav.returnPark}</span>
         </button>
       )}
 
-      {!is3DMode && (
-        <footer
-          className={`border-t border-[#2A303B]/70 bg-[#16191E]/85 py-6 px-6 transition-all duration-300 ${
-            sidebarOpen && sidebarPinned ? 'lg:pl-72' : ''
-          }`}
-        >
-          <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#64748B]">
-            <span>{t.footer.rights}</span>
-            <div className="flex items-center gap-5">
-              <a href="https://github.com" target="_blank" rel="noreferrer" className="hover:text-[#5EEAD4] transition">
-                GitHub
-              </a>
-              <a href="https://linkedin.com" target="_blank" rel="noreferrer" className="hover:text-[#5EEAD4] transition">
-                LinkedIn
-              </a>
-              <button onClick={() => navigateTo('contact', 'general')} className="hover:text-[#5EEAD4] transition">
-                Email
-              </button>
-              <button onClick={() => setShowImpressum(true)} className="hover:text-[#5EEAD4] transition">
-                {t.footer.impressum}
-              </button>
-            </div>
-          </div>
-        </footer>
-      )}
+      <AIConcierge
+        lang={lang}
+        onNavigate={navigateTo}
+        onEnable3D={() => {
+          setIs3DMode(true);
+          setCameFrom3D(false);
+          syncHash('3d');
+        }}
+        open={aiOpen}
+        setOpen={setAiOpen}
+      />
 
-      <AIConcierge lang={lang} onNavigate={navigateTo} open={aiOpen} setOpen={setAiOpen} />
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        lang={lang}
+        onNavigate={navigateTo}
+        onToggle3D={toggle3DMode}
+        onToggleLang={() => setLang((l) => (l === 'en' ? 'de' : 'en'))}
+        onOpenCV={() => setShowCV(true)}
+        onOpenAI={() => setAiOpen(true)}
+      />
 
+      {/* Impressum & Privacy Modal */}
       {showImpressum && (
         <div
           onClick={() => setShowImpressum(false)}
-          className="fixed inset-0 z-50 bg-[#0B0D11]/80 backdrop-blur-sm flex items-center justify-center p-6"
+          className="fixed inset-0 z-50 bg-[#0B0D11]/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl bg-[#1E2229] border border-[#2A303B] p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-[#F1F5F9]">{t.footer.impressumTitle}</h3>
-              <button onClick={() => setShowImpressum(false)} className="p-1.5 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9]">
+              <h3 className="text-sm font-semibold text-[#F1F5F9]">{t.impressum.title}</h3>
+              <button onClick={() => setShowImpressum(false)} className="text-[#94A3B8] hover:text-[#F1F5F9]">
                 <Icons.X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[#CBD5E1] whitespace-pre-line leading-relaxed">{t.footer.impressumBody}</p>
+            <div className="space-y-2.5 text-xs text-[#CBD5E1] leading-relaxed">
+              <p>{t.impressum.operator}</p>
+              <p>{t.impressum.privacy}</p>
+              <p className="text-[#94A3B8]">{t.impressum.copyright}</p>
+            </div>
           </div>
         </div>
       )}
 
+      {/* Privacy-Safe Bilingual Printable CV Modal */}
       {showCV && (
         <div
           onClick={() => setShowCV(false)}
-          className="fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
         >
+          <style>{`
+            @media print {
+              body { background: #ffffff !important; }
+              body * { visibility: hidden; }
+              #printable-cv, #printable-cv * { visibility: visible; }
+              #printable-cv {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0 !important;
+                padding: 18px 24px !important;
+                background: #ffffff !important;
+                color: #1f2937 !important;
+                border: none !important;
+                box-shadow: none !important;
+              }
+              #printable-cv .cv-heading { color: #111827 !important; }
+              #printable-cv .cv-accent { color: #0f766e !important; border-color: #cbd5e1 !important; }
+              #printable-cv .cv-muted { color: #475569 !important; }
+              #printable-cv .cv-body { color: #1f2937 !important; }
+              .no-print { display: none !important; }
+            }
+          `}</style>
           <div
+            id="printable-cv"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-2xl bg-[#1E2229] border border-[#2A303B] p-6 sm:p-8 space-y-6 shadow-2xl"
+            className="w-full max-w-3xl my-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] p-6 sm:p-9 space-y-6 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#2A303B] pb-4">
-              <h3 className="text-lg font-semibold text-[#F1F5F9]">{t.employers.cvModalTitle}</h3>
+            <div className="flex items-center justify-between border-b border-[#2A303B] pb-4 no-print">
+              <div>
+                <h3 className="text-lg font-semibold text-[#F1F5F9]">{t.employers.cvModalTitle}</h3>
+                <p className="text-[11px] font-mono text-[#94A3B8]">{t.employers.privacyNote}</p>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5EEAD4] text-[#16191E] text-xs font-semibold hover:bg-[#2DD4BF]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#5EEAD4] text-[#16191E] text-xs font-semibold hover:bg-[#2DD4BF]"
                 >
                   <Icons.Printer className="w-3.5 h-3.5" />
                   <span>{t.employers.printBtn}</span>
@@ -3619,24 +4062,80 @@ function PortfolioApp() {
               </div>
             </div>
 
-            <div className="space-y-4 text-xs text-[#CBD5E1]">
-              <div>
-                <div className="text-base font-semibold text-[#F1F5F9]">Joel Santo</div>
-                <div className="text-[#94A3B8]">
-                  {t.employers.role} · {t.employers.location}
+            <div className="space-y-5 text-xs text-[#CBD5E1] cv-body">
+              <div className="space-y-1.5">
+                <div className="text-xl font-semibold text-[#F1F5F9] cv-heading">Joel Santo</div>
+                <div className="text-sm text-[#5EEAD4] font-medium cv-accent">
+                  {t.employers.roleMain} · {t.employers.roleSub}
                 </div>
+                <div className="text-[11px] text-[#94A3B8] cv-muted">
+                  {t.employers.location} · hello@joelsanto.ch · linkedin.com/in/joel-andrea-santo · github.com/joelandreasanto
+                </div>
+                <p className="pt-2 leading-relaxed cv-body">{EMPLOYER_DATA.summary[lang]}</p>
               </div>
-              <div className="space-y-2">
-                <div className="font-mono uppercase text-[#5EEAD4] text-[11px]">{t.employers.eduTitle}</div>
+
+              <div className="space-y-2.5">
+                <div className="font-mono uppercase text-[#5EEAD4] text-[11px] border-b border-[#2A303B] pb-1 cv-accent">
+                  {t.employers.eduTitle}
+                </div>
                 {EMPLOYER_DATA.education.map((e, i) => (
-                  <div key={i}>
-                    <span className="font-semibold text-[#F1F5F9]">{e.institution}</span> — {e.degree[lang]} ({e.period})
+                  <div key={i} className="space-y-0.5">
+                    <div className="flex justify-between gap-2">
+                      <span className="font-semibold text-[#F1F5F9] cv-heading">{e.institution}</span>
+                      <span className="font-mono text-[10px] text-[#94A3B8] cv-muted">{e.period}</span>
+                    </div>
+                    <div className="cv-body">{e.degree[lang]}</div>
                   </div>
                 ))}
               </div>
+
+              <div className="space-y-3">
+                <div className="font-mono uppercase text-[#5EEAD4] text-[11px] border-b border-[#2A303B] pb-1 cv-accent">
+                  {t.employers.expTitle}
+                </div>
+                {EMPLOYER_DATA.experience.map((exp, i) => (
+                  <div key={i} className="space-y-1">
+                    <div className="flex justify-between gap-2">
+                      <span className="font-semibold text-[#F1F5F9] cv-heading">
+                        {exp.role[lang]} — {exp.org}
+                      </span>
+                      <span className="font-mono text-[10px] text-[#94A3B8] shrink-0 cv-muted">{exp.period}</span>
+                    </div>
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-[#CBD5E1] cv-body">
+                      {exp.bullets[lang].map((b, bi) => (
+                        <li key={bi}>{b}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="font-mono uppercase text-[#5EEAD4] text-[11px] border-b border-[#2A303B] pb-1 cv-accent">
+                  {t.employers.skillsTitle}
+                </div>
+                {EMPLOYER_DATA.skills.map((g, i) => (
+                  <div key={i} className="cv-body">
+                    <span className="font-semibold text-[#F1F5F9] cv-heading">{g.group[lang]}: </span>
+                    <span>{g.items.join(', ')}</span>
+                  </div>
+                ))}
+              </div>
+
               <div className="space-y-1">
-                <div className="font-mono uppercase text-[#5EEAD4] text-[11px]">{t.employers.skillsTitle}</div>
-                <p>{EMPLOYER_DATA.skills.flatMap((g) => g.items).join(' · ')}</p>
+                <div className="font-mono uppercase text-[#5EEAD4] text-[11px] border-b border-[#2A303B] pb-1 cv-accent">
+                  {t.employers.militaryTitle}
+                </div>
+                <div className="text-[11px] cv-body">{t.employers.militaryEntry}</div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="font-mono uppercase text-[#5EEAD4] text-[11px] border-b border-[#2A303B] pb-1 cv-accent">
+                  {t.employers.referencesTitle}
+                </div>
+                <div className="text-[11px] text-[#94A3B8] cv-muted leading-relaxed">
+                  {t.employers.referencesText}
+                </div>
               </div>
             </div>
           </div>
@@ -3646,10 +4145,39 @@ function PortfolioApp() {
   );
 }
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#16191E] text-[#F1F5F9] flex items-center justify-center p-6 text-center">
+          <div className="space-y-3 max-w-sm">
+            <JSLogo size={54} className="mx-auto" />
+            <div className="text-sm font-medium">Something went wrong loading the view.</div>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-[#5EEAD4] text-[#16191E] text-xs font-semibold"
+            >
+              Reload Page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <PortfolioErrorBoundary>
+    <ErrorBoundary>
       <PortfolioApp />
-    </PortfolioErrorBoundary>
+    </ErrorBoundary>
   );
 }

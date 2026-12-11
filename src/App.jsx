@@ -170,7 +170,7 @@ const Icons = {
 };
 
 /* ============================================================================
-   2. BILINGUAL CONTENT, EMPLOYER CV DATA & TRAVEL DESTINATIONS
+   2. BILINGUAL CONTENT, VERIFIED CV DATA & EXACT TRAVEL DESTINATIONS
    ============================================================================ */
 
 const TRANSLATIONS = {
@@ -247,19 +247,17 @@ const TRANSLATIONS = {
       countriesLabel: 'Countries & Regions',
       continentsLabel: 'Continents',
       homeLabel: 'Home Base',
-      moonScaleReal: 'Moon: True Scale',
+      moonScaleReal: 'Moon: True Scale (1:60)',
       moonScaleClose: 'Moon: Scenic Orbit',
       autoRotateOn: 'Spin: On',
       autoRotateOff: 'Spin: Off',
-      loadingMap: 'Loading 4K borders…',
-      selectPrompt: 'Click any teal country on the globe or select from the list below.',
+      loadingMap: 'Upgrading 4K borders…',
     },
     about: {
       tag: 'About Me',
       title: 'Joel Santo',
       subtitle: 'Computer Science Student · Visual Creator · Explorer',
-      bioPlaceholder:
-        '[Placeholder] Personal introduction coming soon — bridging software systems, neuroinformatics, aerial cinematography, and curiosity across 26+ countries.',
+      bioPlaceholder: '[Placeholder] Personal introduction coming soon.',
       currentlyTitle: 'Currently',
       currentlyItems: [
         'B.Sc. Informatics (Software Systems & Neuroinformatics) at UZH & ETH Zürich',
@@ -423,19 +421,17 @@ const TRANSLATIONS = {
       countriesLabel: 'Länder & Regionen',
       continentsLabel: 'Kontinente',
       homeLabel: 'Heimat',
-      moonScaleReal: 'Mond: Echter Massstab',
+      moonScaleReal: 'Mond: Echter Massstab (1:60)',
       moonScaleClose: 'Mond: Nahansicht',
       autoRotateOn: 'Rotation: Ein',
       autoRotateOff: 'Rotation: Aus',
       loadingMap: 'Lade 4K-Ländergrenzen…',
-      selectPrompt: 'Klicke auf ein türkis markiertes Land auf dem Globus oder wähle unten einen Eintrag.',
     },
     about: {
       tag: 'Über mich',
       title: 'Joel Santo',
       subtitle: 'Informatikstudent · Fotografie & Drohne · Weltenbummler',
-      bioPlaceholder:
-        '[Platzhalter] Persönlicher Vorstellungstext folgt bald — zwischen Softwaresystemen, Neuroinformatik, ruhiger Drohnen-Videografie und über 26 bereisten Ländern.',
+      bioPlaceholder: '[Platzhalter] Persönlicher Vorstellungstext folgt bald.',
       currentlyTitle: 'Aktuell',
       currentlyItems: [
         'BSc Informatik (Major Softwaresysteme, Minor Neuroinformatik) an der UZH & ETH Zürich',
@@ -678,7 +674,7 @@ const EMPLOYER_DATA = {
   skills: [
     {
       group: { en: 'Programming', de: 'Programmierung' },
-      items: ['Python (primary)', 'C++ (Algorithms)', 'Java (basics)', 'JavaScript / React', 'Three.js / WebGL'],
+      items: ['Python (primary)', 'C++ (Algorithms)', 'Java (basics)'],
     },
     {
       group: { en: 'Tools & Systems', de: 'Tools & Systeme' },
@@ -707,7 +703,7 @@ const PROJECTS_DATA = [
     id: 'uzh-swc',
     status: 'academic',
     title: 'Language Interpreter & Stack-VM Tooling (UZH)',
-    stack: ['Python', 'Java', 'GitLab CI', 'OOP'],
+    stack: ['Python', 'Java', 'Git & GitLab', 'OOP'],
     desc: {
       en: 'Three-person Software Construction engineering sequence: custom OOP & unit-testing framework, interpreter extensions (type checking, structs, CLI debugger), and stack-VM conformance debugging.',
       de: 'Teamprojekt im Modul Software Construction (UZH): eigenes OOP- & Testsystem, Erweiterung eines Sprach-Interpreters (Typprüfung, Structs, CLI-Debugger) sowie Debugging einer Stack-VM.',
@@ -717,22 +713,22 @@ const PROJECTS_DATA = [
   {
     id: 'eth-disc3d',
     status: 'research',
-    title: 'ETH Zürich — DISC3D Entomological Digitization',
-    stack: ['DISC3D Optical Scanner', '3D Reconstruction', 'Georeferencing'],
+    title: 'DISC3D Optical Specimen Digitization (ETH Zürich)',
+    stack: ['3D Imaging', 'Databases', 'Georeferencing'],
     desc: {
-      en: 'Installed and operated an optical 3D imaging pipeline for ETH Zurich’s Entomological Collection, generating high-resolution 3D specimen models and validating historical metadata.',
-      de: 'Aufbau und Betrieb des optischen 3D-Scanners DISC3D an der Entomologischen Sammlung der ETH Zürich inklusive hochauflösender 3D-Modelle und Georeferenzierung.',
+      en: 'Setup and operation of the DISC3D optical scanning rig at ETH Zürich’s Entomological Collection to produce high-resolution 3D specimen models and georeferenced archival datasets.',
+      de: 'Aufbau und Betrieb des optischen 3D-Scanners DISC3D in der Entomologischen Sammlung der ETH Zürich inklusive hochauflösender 3D-Modelle und Georeferenzierung historischer Daten.',
     },
     link: null,
   },
   {
-    id: 'braingain',
+    id: 'braingain-concept',
     status: 'concept',
-    title: 'Braingain — Daily Logic & Virtual Escape Rooms',
-    stack: ['Mobile App Concept', 'Procedural Puzzles', 'Game Design'],
+    title: 'Braingain — Daily Logic & Escape-Room Puzzles',
+    stack: ['Python', 'Mobile Concept', 'Procedural Puzzles'],
     desc: {
-      en: 'Concept for a clean, healthy daily brain-training app combining algorithmic mini-puzzles (Wordle, Sudoku, Math, Reaction, Chess tactics) into asynchronous friend escape rooms.',
-      de: 'Konzept für eine cleane Denkspiel-App, die algorithmische Mini-Puzzles (Wordle, Sudoku, Mathe, Reaktion, Schach-Taktik) in virtuelle Escape Rooms mit Freunden verbindet.',
+      en: 'Planned multi-puzzle daily brain-training app combining procedural word, math, memory, chess, and multi-stage virtual escape rooms with shared progression.',
+      de: 'Geplante Multi-Puzzle-App für tägliches Gehirntraining mit prozeduralen Wort-, Mathe-, Memory-, Schach- und kombinierten virtuellen Escape-Room-Rätseln.',
     },
     link: null,
   },
@@ -743,7 +739,7 @@ const GALLERY_ITEMS = [
     id: 'p1',
     cat: 'drone',
     title: { en: 'Alpine Ridge at First Light', de: 'Alpiner Grat im ersten Licht' },
-    loc: 'Bernese Oberland, CH',
+    loc: 'Switzerland',
     specs: 'Aerial · 24mm · f/2.8',
     grad: 'from-[#1B3A4B] via-[#1E2E3A] to-[#131820]',
   },
@@ -774,8 +770,8 @@ const GALLERY_ITEMS = [
   {
     id: 'p5',
     cat: 'landscape',
-    title: { en: 'Nordic Fjord Silence', de: 'Stille im nordischen Fjord' },
-    loc: 'Norway',
+    title: { en: 'Crater Lake Horizon', de: 'Kratersee am Horizont' },
+    loc: 'Azores, PT',
     specs: 'Landscape · 28mm · Blue Hour',
     grad: 'from-[#183344] via-[#1D2836] to-[#12161E]',
   },
@@ -789,34 +785,35 @@ const GALLERY_ITEMS = [
   },
 ];
 
-// Visited Countries & Regions (Full Indonesia + Malaysia included; England clipped inside UK)
+/* Exact User-Confirmed Visited List (27 entries across 5 continents — ZERO unvisited countries) */
 const TRAVEL_DESTINATIONS = [
-  { id: 'ch', iso: '756', name: { en: 'Switzerland', de: 'Schweiz' }, region: 'Europe', lat: 46.818, lng: 8.227, isHome: true, note: { en: 'Home base — Zurich, alpine trails, and lakes.', de: 'Heimat — Zürich, alpine Pässe und Seen.' } },
-  { id: 'de', iso: '276', name: { en: 'Germany', de: 'Deutschland' }, region: 'Europe', lat: 51.165, lng: 10.451, note: { en: 'Cities, southern Alps, and road trips across the border.', de: 'Städte, Alpenraum und spontane Trips über die Grenze.' } },
-  { id: 'fr', iso: '250', name: { en: 'France', de: 'Frankreich' }, region: 'Europe', lat: 46.227, lng: 2.213, note: { en: 'Coastlines, architecture, and French-speaking regions.', de: 'Küsten, Architektur und französische Regionen.' } },
-  { id: 'it', iso: '380', name: { en: 'Italy', de: 'Italien' }, region: 'Europe', lat: 42.833, lng: 12.833, note: { en: 'Northern lakes, Mediterranean coast, and historic towns.', de: 'Oberitalienische Seen, Mittelmeer und historische Städte.' } },
-  { id: 'at', iso: '040', name: { en: 'Austria', de: 'Österreich' }, region: 'Europe', lat: 47.516, lng: 14.55, note: { en: 'Alpine valleys and mountain landscapes.', de: 'Alpentäler und Berglandschaften.' } },
-  { id: 'li', iso: '438', name: { en: 'Liechtenstein', de: 'Liechtenstein' }, region: 'Europe', lat: 47.166, lng: 9.555, isMicro: true, note: { en: 'Neighboring alpine principality along the Rhine.', de: 'Nachbar-Fürstentum direkt am Rhein.' } },
+  { id: 'ch', iso: '756', name: { en: 'Switzerland', de: 'Schweiz' }, region: 'Europe', lat: 46.818, lng: 8.227, isHome: true, note: { en: 'Home base — Zurich.', de: 'Heimat — Zürich.' } },
+  { id: 'de', iso: '276', name: { en: 'Germany', de: 'Deutschland' }, region: 'Europe', lat: 51.165, lng: 10.451, note: { en: 'Neighboring country across the northern border.', de: 'Nachbarland im Norden.' } },
+  { id: 'at', iso: '040', name: { en: 'Austria', de: 'Österreich' }, region: 'Europe', lat: 47.516, lng: 14.55, note: { en: 'Alpine valleys and eastern neighbor.', de: 'Alpentäler und östlicher Nachbar.' } },
+  { id: 'li', iso: '438', name: { en: 'Liechtenstein', de: 'Liechtenstein' }, region: 'Europe', lat: 47.166, lng: 9.555, isMicro: true, note: { en: 'Alpine principality along the Rhine.', de: 'Fürstentum direkt am Rhein.' } },
+  { id: 'fr', iso: '250', name: { en: 'France', de: 'Frankreich' }, region: 'Europe', lat: 46.227, lng: 2.213, note: { en: 'Coastlines, cities, and French-speaking regions.', de: 'Küsten, Städte und französische Regionen.' } },
   { id: 'mc', iso: '492', name: { en: 'Monaco', de: 'Monaco' }, region: 'Europe', lat: 43.738, lng: 7.424, isMicro: true, note: { en: 'Mediterranean harbor and coastal cliffs.', de: 'Mittelmeerhafen und steile Küste.' } },
+  { id: 'it', iso: '380', name: { en: 'Italy', de: 'Italien' }, region: 'Europe', lat: 42.833, lng: 12.833, note: { en: 'Mediterranean coast and historic towns.', de: 'Mittelmeer und historische Städte.' } },
   { id: 'va', iso: '336', name: { en: 'Vatican City', de: 'Vatikanstadt' }, region: 'Europe', lat: 41.903, lng: 12.453, isMicro: true, note: { en: 'Historic architecture and art collections.', de: 'Historische Architektur und Kunstsammlungen.' } },
-  { id: 'es', iso: '724', name: { en: 'Spain', de: 'Spanien' }, region: 'Europe', lat: 40.463, lng: -3.749, note: { en: 'Warm light, vibrant cities, and coastlines.', de: 'Warmes Licht, Städte und Küsten.' } },
-  { id: 'pt', iso: '620', name: { en: 'Portugal (incl. Madeira & Azores)', de: 'Portugal (inkl. Madeira & Azoren)' }, region: 'Europe', lat: 39.399, lng: -8.224, note: { en: 'Atlantic cliffs, volcanic islands, and lush trails.', de: 'Atlantikklippen, Vulkaninseln und grüne Wanderwege.' } },
-  { id: 'eng', iso: '826', name: { en: 'England', de: 'England' }, region: 'Europe', lat: 52.355, lng: -1.174, isRegional: true, note: { en: 'London & southern England.', de: 'London und Südengland.' } },
-  { id: 'nl', iso: '528', name: { en: 'Netherlands', de: 'Niederlande' }, region: 'Europe', lat: 52.132, lng: 5.291, note: { en: 'Canals, cycling culture, and flat horizons.', de: 'Grachten, Velokultur und weite Horizonte.' } },
-  { id: 'be', iso: '056', name: { en: 'Belgium', de: 'Belgien' }, region: 'Europe', lat: 50.503, lng: 4.469, note: { en: 'Historic town squares and architecture.', de: 'Historische Altstädte und Architektur.' } },
-  { id: 'lu', iso: '442', name: { en: 'Luxembourg', de: 'Luxemburg' }, region: 'Europe', lat: 49.815, lng: 6.129, note: { en: 'Fortress valleys and green hills.', de: 'Festungstäler und grüne Hügel.' } },
-  { id: 'cz', iso: '203', name: { en: 'Czechia', de: 'Tschechien' }, region: 'Europe', lat: 49.817, lng: 15.473, note: { en: 'Prague bridges and central European charm.', de: 'Prager Brücken und mitteleuropäisches Flair.' } },
-  { id: 'hr', iso: '191', name: { en: 'Croatia', de: 'Kroatien' }, region: 'Europe', lat: 45.1, lng: 15.2, note: { en: 'Clear Adriatic waters and stone towns.', de: 'Klares Adriawasser und Steinstädte.' } },
-  { id: 'si', iso: '705', name: { en: 'Slovenia', de: 'Slowenien' }, region: 'Europe', lat: 46.151, lng: 14.995, note: { en: 'Julian Alps and emerald rivers.', de: 'Julische Alpen und smaragdgrüne Flüsse.' } },
-  { id: 'gr', iso: '300', name: { en: 'Greece', de: 'Griechenland' }, region: 'Europe', lat: 39.074, lng: 21.824, note: { en: 'Islands, Aegean light, and ancient ruins.', de: 'Inseln, ägäisches Licht und antike Stätten.' } },
-  { id: 'se', iso: '752', name: { en: 'Sweden', de: 'Schweden' }, region: 'Europe', lat: 60.128, lng: 18.643, note: { en: 'Nordic archipelagos and calm summer evenings.', de: 'Nordische Schären und ruhige Sommerabende.' } },
-  { id: 'no', iso: '578', name: { en: 'Norway', de: 'Norwegen' }, region: 'Europe', lat: 60.472, lng: 8.468, note: { en: 'Dramatic fjords and mountain plateaus.', de: 'Dramatische Fjorde und Hochebenen.' } },
+  { id: 'es', iso: '724', name: { en: 'Spain', de: 'Spanien' }, region: 'Europe', lat: 40.463, lng: -3.749, note: { en: 'Warm light, cities, and coastlines.', de: 'Warmes Licht, Städte und Küsten.' } },
+  { id: 'pt', iso: '620', name: { en: 'Portugal (incl. Madeira & Azores)', de: 'Portugal (inkl. Madeira & Azoren)' }, region: 'Europe', lat: 39.399, lng: -8.224, note: { en: 'Mainland Portugal, Madeira, and the Azores.', de: 'Festland-Portugal, Madeira und die Azoren.' } },
+  { id: 'eng', iso: '826', name: { en: 'England', de: 'England' }, region: 'Europe', lat: 52.355, lng: -1.174, isRegional: true, note: { en: 'England (clipped regionally inside the UK).', de: 'England (regional hervorgehoben).' } },
+  { id: 'pl', iso: '616', name: { en: 'Poland', de: 'Polen' }, region: 'Europe', lat: 51.919, lng: 19.145, note: { en: 'Historic cities and Central European landscapes.', de: 'Historische Städte und mitteleuropäische Landschaften.' } },
+  { id: 'ro', iso: '642', name: { en: 'Romania', de: 'Rumänien' }, region: 'Europe', lat: 45.943, lng: 24.966, note: { en: 'Carpathian mountains and historic towns.', de: 'Karpaten und historische Städte.' } },
+  { id: 'gr', iso: '300', name: { en: 'Greece', de: 'Griechenland' }, region: 'Europe', lat: 39.074, lng: 21.824, note: { en: 'Aegean islands, coastlines, and ancient ruins.', de: 'Ägäische Inseln, Küsten und antike Stätten.' } },
+  { id: 'tr', iso: '792', name: { en: 'Turkey', de: 'Türkei' }, region: 'Asia', lat: 38.963, lng: 35.243, note: { en: 'Crossroads between Europe and Asia.', de: 'Brücke zwischen Europa und Asien.' } },
+  { id: 'ca', iso: '124', name: { en: 'Canada', de: 'Kanada' }, region: 'North America', lat: 56.13, lng: -106.346, note: { en: 'Vast nature, lakes, and North American cities.', de: 'Weite Natur, Seen und nordamerikanische Städte.' } },
   { id: 'us', iso: '840', name: { en: 'United States', de: 'USA' }, region: 'North America', lat: 39.828, lng: -98.579, note: { en: 'Wide landscapes and iconic cities.', de: 'Weite Landschaften und ikonische Städte.' } },
+  { id: 'pe', iso: '604', name: { en: 'Peru', de: 'Peru' }, region: 'South America', lat: -9.19, lng: -75.015, note: { en: 'Andean highlands, coastlines, and ancient heritage.', de: 'Andenhochland, Küsten und antikes Erbe.' } },
+  { id: 'bo', iso: '068', name: { en: 'Bolivia', de: 'Bolivien' }, region: 'South America', lat: -16.29, lng: -63.588, note: { en: 'High-altitude Altiplano and dramatic Andean landscapes.', de: 'Altiplano-Hochland und eindrucksvolle Andenlandschaften.' } },
+  { id: 'ma', iso: '504', name: { en: 'Morocco', de: 'Marokko' }, region: 'Africa', lat: 31.791, lng: -7.092, note: { en: 'Atlas foothills, vibrant medinas, and desert horizons.', de: 'Atlas-Ausläufer, lebendige Medinas und Wüstenhorizonte.' } },
+  { id: 'eg', iso: '818', name: { en: 'Egypt', de: 'Ägypten' }, region: 'Africa', lat: 26.82, lng: 30.802, note: { en: 'Red Sea reefs, desert light, and ancient history.', de: 'Rotes Meer, Wüstenlicht und antike Geschichte.' } },
+  { id: 'ae', iso: '784', name: { en: 'United Arab Emirates', de: 'Vereinigte Arabische Emirate' }, region: 'Asia', lat: 23.424, lng: 53.847, note: { en: 'Desert dunes and modern skyline architecture.', de: 'Wüstendünen und moderne Skyline-Architektur.' } },
   { id: 'th', iso: '764', name: { en: 'Thailand', de: 'Thailand' }, region: 'Asia', lat: 15.87, lng: 100.992, note: { en: 'Tropical islands, street food, and temples.', de: 'Tropische Inseln, Streetfood und Tempel.' } },
   { id: 'my', iso: '458', name: { en: 'Malaysia', de: 'Malaysia' }, region: 'Asia', lat: 4.21, lng: 101.975, note: { en: 'Kuala Lumpur skylines, rainforests, and diverse cuisine.', de: 'Kuala Lumpur, Regenwald und vielfältige Küche.' } },
   { id: 'sg', iso: '702', name: { en: 'Singapore', de: 'Singapur' }, region: 'Asia', lat: 1.352, lng: 103.82, isMicro: true, note: { en: 'Futuristic architecture integrated with tropical greenery.', de: 'Futuristische Architektur mitten im tropischen Grün.' } },
-  { id: 'id', iso: '360', name: { en: 'Indonesia', de: 'Indonesien' }, region: 'Asia', lat: -2.548, lng: 118.014, note: { en: 'Volcanic landscapes, islands, and dramatic aerial views.', de: 'Vulkanlandschaften, Inseln und beeindruckende Luftaufnahmen.' } },
-  { id: 'eg', iso: '818', name: { en: 'Egypt', de: 'Ägypten' }, region: 'Africa', lat: 26.82, lng: 30.802, note: { en: 'Red Sea reefs, desert light, and ancient history.', de: 'Rotes Meer, Wüstenlicht und antike Geschichte.' } },
+  { id: 'id', iso: '360', name: { en: 'Indonesia', de: 'Indonesien' }, region: 'Asia', lat: -2.548, lng: 118.014, note: { en: 'Volcanic islands, reefs, and dramatic aerial views.', de: 'Vulkaninseln, Riffe und beeindruckende Luftaufnahmen.' } },
+  { id: 'ph', iso: '608', name: { en: 'Philippines', de: 'Philippinen' }, region: 'Asia', lat: 12.879, lng: 121.774, note: { en: 'Tropical archipelagos, lagoons, and turquoise coasts.', de: 'Tropische Inselwelten, Lagunen und türkisfarbene Küsten.' } },
 ];
 
 const VISITED_FULL_ISOS = new Set(
@@ -826,8 +823,7 @@ const VISITED_FULL_ISOS = new Set(
 /* ============================================================================
    3. CUSTOM MODERN "JS" MONOGRAM SVG LOGO
    - Smooth modern sans-serif curves with crisp flat-cut tips (strokeLinecap="butt")
-   - Barless 'J' fused seamlessly into 'S' at BOTH the top-right vertical tangent
-     and the aligned lower bow
+   - Barless 'J' fused seamlessly into 'S' at BOTH top-right tangent & lower bow
    - Translucent dual-tone aquamarine with subtle screen blending
    ============================================================================ */
 
@@ -870,12 +866,12 @@ function JSLogo({ size = 38, className = '' }) {
         d="M43.8 18.8 C43.8 14.3, 38.6 12.5, 32 12.5 C25.2 12.5, 21 15.8, 21 20.8 C21 26.2, 25.5 28.8, 32.5 31.2 C39.5 33.6, 43.8 36.2, 43.8 42.2 C43.8 48.2, 38.8 51.5, 32 51.5 C26.2 51.5, 21.8 49.2, 20.2 44.5"
         stroke={`url(#${uid}_s)`}
         strokeWidth="5.4"
-        strokeOpacity="0.82"
+        strokeOpacity="0.84"
         strokeLinecap="butt"
         strokeLinejoin="round"
       />
 
-      {/* Barless 'J' fused seamlessly at the top-right end (x=43.8, y=18.4) and aligned along the lower bow */}
+      {/* Barless 'J' fused seamlessly at top-right (x=43.8, y=18.4) & aligned lower bow */}
       <path
         d="M43.8 18.4 L43.8 42.2 C43.8 48.2, 38.8 51.5, 32 51.5 C26.2 51.5, 21.8 49.2, 20.2 44.5"
         stroke={`url(#${uid}_j)`}
@@ -890,7 +886,7 @@ function JSLogo({ size = 38, className = '' }) {
 }
 
 /* ============================================================================
-   4. DYNAMIC THREE.JS LOADER HOOK (Zero npm install required for Three.js)
+   4. DYNAMIC THREE.JS LOADER HOOK
    ============================================================================ */
 
 let threeLoadPromise = null;
@@ -940,7 +936,7 @@ function useThreeJS() {
 }
 
 /* ============================================================================
-   5. TOPOJSON DECODER, PROGRESSIVE 4K EARTH RENDERER & REALISTIC MOON TEXTURES
+   5. TOPOJSON DECODER, 4K EARTH + VECTOR BORDERS & PHOTOREALISTIC MOON
    ============================================================================ */
 
 async function fetchWithTimeout(url, ms) {
@@ -1048,7 +1044,7 @@ function createBaseOceanCanvas(W = 1024, H = 512) {
   ocean.addColorStop(1, '#0A131D');
   ctx.fillStyle = ocean;
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(94, 234, 212, 0.06)';
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.05)';
   ctx.lineWidth = 0.8;
   for (let i = 1; i < 6; i++) {
     ctx.beginPath();
@@ -1079,8 +1075,8 @@ function renderEarthCanvasFromCountries(countries, W, H) {
   ctx.fillStyle = ocean;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = 'rgba(94, 234, 212, 0.045)';
-  ctx.lineWidth = W / 3400;
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.04)';
+  ctx.lineWidth = W / 3600;
   for (let lat = -60; lat <= 60; lat += 30) {
     const [, y] = toXY(0, lat);
     ctx.beginPath();
@@ -1145,40 +1141,58 @@ function renderEarthCanvasFromCountries(countries, W, H) {
     }
   }
 
+  // Zero blurry dots for microstates; clean hairline borders on canvas backed by crisp 3D vector lines
   ctx.lineJoin = 'round';
   for (const country of countries) {
     ctx.beginPath();
     for (const poly of country.polygons) {
       for (const ring of poly) traceRingClean(ring);
     }
-    ctx.strokeStyle = '#151A21';
-    ctx.lineWidth = W >= 4000 ? 1.4 : 0.9;
+    ctx.strokeStyle = 'rgba(11, 16, 24, 0.55)';
+    ctx.lineWidth = W >= 4000 ? 0.7 : 0.45;
     ctx.stroke();
   }
 
-  // Subtle surface glows for tiny microstates & island archipelagos
-  const glowR = W >= 4000 ? 10 : 6;
-  const microHighlights = [
-    [-25.67, 37.74],
-    [-16.96, 32.76],
-    [7.424, 43.738],
-    [9.555, 47.166],
-    [12.453, 41.903],
-    [103.82, 1.352],
-  ];
-  microHighlights.forEach(([lng, lat]) => {
-    const [x, y] = toXY(lng, lat);
-    const g = ctx.createRadialGradient(x, y, 1.2, x, y, glowR);
-    g.addColorStop(0, 'rgba(126, 245, 227, 0.95)');
-    g.addColorStop(0.5, 'rgba(94, 234, 212, 0.45)');
-    g.addColorStop(1, 'rgba(94, 234, 212, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, glowR, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
   return canvas;
+}
+
+// True 3D Vector Borders directly on the sphere surface (razor sharp at any zoom level)
+function buildVectorBorderLines(THREE, countries, radius = 1.5535) {
+  const positions = [];
+  const toVec3 = (lng, lat) => {
+    const phi = ((lng + 180) * Math.PI) / 180;
+    const theta = ((90 - lat) * Math.PI) / 180;
+    return [
+      -radius * Math.cos(phi) * Math.sin(theta),
+      radius * Math.cos(theta),
+      radius * Math.sin(phi) * Math.sin(theta),
+    ];
+  };
+
+  for (const country of countries) {
+    for (const poly of country.polygons) {
+      for (const ring of poly) {
+        if (!ring || ring.length < 2) continue;
+        for (let i = 1; i < ring.length; i++) {
+          const [lng1, lat1] = ring[i - 1];
+          const [lng2, lat2] = ring[i];
+          if (Math.abs(lng2 - lng1) > 180) continue;
+          const a = toVec3(lng1, lat1);
+          const b = toVec3(lng2, lat2);
+          positions.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+        }
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const mat = new THREE.LineBasicMaterial({
+    color: 0x0b1118,
+    transparent: true,
+    opacity: 0.78,
+  });
+  return new THREE.LineSegments(geo, mat);
 }
 
 async function loadProgressiveEarthTexture(THREE, maxAnisotropy, onUpdate) {
@@ -1190,7 +1204,7 @@ async function loadProgressiveEarthTexture(THREE, maxAnisotropy, onUpdate) {
     return;
   }
 
-  // Stage 1: Fast 110m vector pass (~100KB) so borders appear almost immediately
+  // Stage 1: Fast 110m pass so borders appear immediately
   const fastTopo =
     (await fetchWithTimeout('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json', 3500)) ||
     (await fetchWithTimeout('https://unpkg.com/world-atlas@2/countries-110m.json', 3500));
@@ -1204,10 +1218,10 @@ async function loadProgressiveEarthTexture(THREE, maxAnisotropy, onUpdate) {
     onUpdate(fastTex, fastCountries, false);
   }
 
-  // Stage 2: High-res 50m 4K upgrade in the background for razor-sharp close-up zoom
+  // Stage 2: High-res 50m 4K upgrade in the background
   const hdTopo =
-    (await fetchWithTimeout('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json', 8500)) ||
-    (await fetchWithTimeout('https://unpkg.com/world-atlas@2/countries-50m.json', 8500));
+    (await fetchWithTimeout('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json', 9000)) ||
+    (await fetchWithTimeout('https://unpkg.com/world-atlas@2/countries-50m.json', 9000));
   if (hdTopo) {
     const hdCountries = decodeTopoJSONCountries(hdTopo);
     const hdCanvas = renderEarthCanvasFromCountries(hdCountries, 4096, 2048);
@@ -1235,103 +1249,80 @@ function createProceduralMoonTextures(THREE) {
   bump.height = H;
   const bctx = bump.getContext('2d');
 
-  actx.fillStyle = '#B8BEC7';
+  // Cool monochrome lunar regolith grey (zero yellow tint)
+  actx.fillStyle = '#9EA4AE';
   actx.fillRect(0, 0, W, H);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, W, H);
 
-  // Deterministic pseudo-random helper
-  let seed = 4219;
+  let seed = 88421;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  // Dark Lunar Maria (basalt plains)
+  // Large lunar maria (dark basalt plains)
   const maria = [
-    [290, 210, 120, 82, 0.34],
-    [410, 185, 95, 68, 0.3],
-    [520, 245, 110, 74, 0.32],
-    [650, 205, 85, 62, 0.28],
-    [210, 275, 78, 52, 0.26],
-    [760, 270, 92, 58, 0.25],
-    [455, 315, 70, 46, 0.22],
+    [260, 200, 125, 0.42],
+    [355, 175, 92, 0.36],
+    [435, 225, 108, 0.38],
+    [545, 255, 118, 0.4],
+    [665, 210, 96, 0.34],
+    [185, 270, 82, 0.32],
+    [775, 265, 94, 0.3],
+    [470, 325, 76, 0.28],
   ];
-  maria.forEach(([x, y, rx, ry, op]) => {
-    const g = actx.createRadialGradient(x, y, rx * 0.15, x, y, rx);
-    g.addColorStop(0, `rgba(62, 68, 78, ${op})`);
-    g.addColorStop(0.65, `rgba(74, 80, 92, ${op * 0.65})`);
-    g.addColorStop(1, 'rgba(90, 96, 108, 0)');
-    actx.save();
-    actx.translate(x, y);
-    actx.scale(1, ry / rx);
-    actx.translate(-x, -y);
-    actx.fillStyle = g;
-    actx.beginPath();
-    actx.arc(x, y, rx, 0, Math.PI * 2);
-    actx.fill();
-    actx.restore();
-
-    const bg = bctx.createRadialGradient(x, y, 4, x, y, rx);
-    bg.addColorStop(0, 'rgba(65,65,65,0.45)');
-    bg.addColorStop(1, 'rgba(128,128,128,0)');
-    bctx.fillStyle = bg;
-    bctx.beginPath();
-    bctx.arc(x, y, rx, 0, Math.PI * 2);
-    bctx.fill();
+  maria.forEach(([x, y, rx, op]) => {
+    for (let lobe = 0; lobe < 3; lobe++) {
+      const lx = x + (rand() - 0.5) * rx * 0.65;
+      const ly = y + (rand() - 0.5) * rx * 0.55;
+      const lr = rx * (0.55 + rand() * 0.5);
+      const g = actx.createRadialGradient(lx, ly, lr * 0.1, lx, ly, lr);
+      g.addColorStop(0, `rgba(54, 58, 66, ${op})`);
+      g.addColorStop(0.65, `rgba(68, 73, 82, ${op * 0.55})`);
+      g.addColorStop(1, 'rgba(95, 100, 110, 0)');
+      actx.fillStyle = g;
+      actx.beginPath();
+      actx.arc(lx, ly, lr, 0, Math.PI * 2);
+      actx.fill();
+    }
   });
 
-  // Fine regolith mottling
-  for (let i = 0; i < 2400; i++) {
+  // Fine mineral grain
+  for (let i = 0; i < 6000; i++) {
     const x = rand() * W;
     const y = rand() * H;
-    const r = 1 + rand() * 5;
-    const v = rand() > 0.5 ? 215 : 135;
-    actx.fillStyle = `rgba(${v},${v},${v + 4},0.08)`;
-    actx.beginPath();
-    actx.arc(x, y, r, 0, Math.PI * 2);
-    actx.fill();
-    const bv = rand() > 0.5 ? 165 : 95;
-    bctx.fillStyle = `rgba(${bv},${bv},${bv},0.12)`;
-    bctx.beginPath();
-    bctx.arc(x, y, r, 0, Math.PI * 2);
-    bctx.fill();
+    const r = 0.6 + rand() * 2.6;
+    const shade = Math.floor(110 + rand() * 95);
+    actx.fillStyle = `rgba(${shade},${shade},${shade + 2},0.09)`;
+    actx.fillRect(x, y, r, r);
+    const bShade = Math.floor(85 + rand() * 85);
+    bctx.fillStyle = `rgba(${bShade},${bShade},${bShade},0.14)`;
+    bctx.fillRect(x, y, r, r);
   }
 
-  // Impact craters with bright rims, recessed bowls, and occasional ejecta rays
-  for (let i = 0; i < 180; i++) {
+  // Subtle realistic impact craters
+  for (let i = 0; i < 260; i++) {
     const x = rand() * W;
-    const y = 26 + rand() * (H - 52);
-    const r = 2.5 + Math.pow(rand(), 2.4) * 26;
+    const y = 20 + rand() * (H - 40);
+    const r = 1.6 + Math.pow(rand(), 3.0) * 19;
 
-    if (r > 12 && rand() > 0.45) {
-      actx.strokeStyle = 'rgba(226, 232, 240, 0.16)';
-      actx.lineWidth = 1.2;
-      for (let ray = 0; ray < 8; ray++) {
-        const a = (ray / 8) * Math.PI * 2 + rand() * 0.4;
-        actx.beginPath();
-        actx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-        actx.lineTo(x + Math.cos(a) * r * (2.2 + rand() * 1.4), y + Math.sin(a) * r * (2.2 + rand() * 1.4));
-        actx.stroke();
-      }
-    }
-
-    const cg = actx.createRadialGradient(x - r * 0.15, y - r * 0.15, r * 0.1, x, y, r);
-    cg.addColorStop(0, 'rgba(92, 98, 108, 0.52)');
-    cg.addColorStop(0.76, 'rgba(130, 136, 146, 0.35)');
-    cg.addColorStop(0.92, 'rgba(226, 232, 240, 0.48)');
-    cg.addColorStop(1, 'rgba(184, 190, 199, 0)');
+    const cg = actx.createRadialGradient(x, y, r * 0.1, x, y, r);
+    cg.addColorStop(0, 'rgba(78, 82, 90, 0.38)');
+    cg.addColorStop(0.78, 'rgba(118, 123, 132, 0.22)');
+    cg.addColorStop(0.94, 'rgba(202, 208, 218, 0.34)');
+    cg.addColorStop(1, 'rgba(158, 164, 174, 0)');
     actx.fillStyle = cg;
     actx.beginPath();
     actx.arc(x, y, r, 0, Math.PI * 2);
     actx.fill();
 
-    const bcr = bctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-    bcr.addColorStop(0, 'rgba(42, 42, 42, 0.85)');
-    bcr.addColorStop(0.78, 'rgba(85, 85, 85, 0.55)');
-    bcr.addColorStop(0.93, 'rgba(228, 228, 228, 0.85)');
-    bcr.addColorStop(1, 'rgba(128, 128, 128, 0)');
-    bctx.fillStyle = bcr;
+    const bg = bctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+    bg.addColorStop(0, 'rgba(56, 56, 56, 0.72)');
+    bg.addColorStop(0.8, 'rgba(108, 108, 108, 0.4)');
+    bg.addColorStop(0.94, 'rgba(195, 195, 195, 0.72)');
+    bg.addColorStop(1, 'rgba(128, 128, 128, 0)');
+    bctx.fillStyle = bg;
     bctx.beginPath();
     bctx.arc(x, y, r, 0, Math.PI * 2);
     bctx.fill();
@@ -1343,22 +1334,42 @@ function createProceduralMoonTextures(THREE) {
   };
 }
 
+function loadRealMoonTexture(THREE, onLoaded) {
+  const urls = [
+    'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/moon_1024.jpg',
+    'https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/planets/moon_1024.jpg',
+  ];
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+  const tryIdx = (idx) => {
+    if (idx >= urls.length) return;
+    loader.load(urls[idx], (tex) => onLoaded(tex), undefined, () => tryIdx(idx + 1));
+  };
+  tryIdx(0);
+}
+
 /* ============================================================================
-   6. REALISTIC 3D EARTH-MOON SPACE GLOBE (PROGRESSIVE 4K + POINT-IN-POLYGON)
+   6. REALISTIC 3D EARTH-MOON SPACE GLOBE
+   - Progressive 4K + 3D Vector Borders (never blurs on zoom)
+   - Real NASA Lunar Texture + True 1:60 Astronomical Distance with Auto-Zoom-Out
+   - Point-in-Polygon Country Clicking & Touch Pinch-to-Zoom
    ============================================================================ */
 
-function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueScale, autoRotate }) {
+function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueScale, autoRotate, loadingText }) {
   const containerRef = useRef(null);
   const threeReady = useThreeJS();
   const [mapLoading, setMapLoading] = useState(!cachedEarthCanvas);
   const targetRotRef = useRef({ x: 0.42, y: -1.72 });
   const moonTrueRef = useRef(moonTrueScale);
+  const camTargetZRef = useRef(moonTrueScale ? 118 : 4.9);
   const autoRotRef = useRef(autoRotate);
   const countriesRef = useRef(cachedCountries);
   const onSelectRef = useRef(onSelectDest);
 
   useEffect(() => {
     moonTrueRef.current = moonTrueScale;
+    // Automatically pull camera far back in True Scale mode so Earth & Moon appear at real 1:60 distance
+    camTargetZRef.current = moonTrueScale ? 118 : 4.9;
   }, [moonTrueScale]);
 
   useEffect(() => {
@@ -1387,8 +1398,8 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     const height = container.clientHeight || 520;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 400);
-    camera.position.set(0, 0.25, 4.9);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 900);
+    camera.position.set(0, 0.25, camTargetZRef.current);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1396,11 +1407,11 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Subtle starfield
+    // Subtle deep-space starfield
     const starGeo = new THREE.BufferGeometry();
-    const starPos = new Float32Array(1200 * 3);
-    for (let i = 0; i < 1200; i++) {
-      const r = 45 + Math.random() * 80;
+    const starPos = new Float32Array(1400 * 3);
+    for (let i = 0; i < 1400; i++) {
+      const r = 220 + Math.random() * 240;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
@@ -1410,17 +1421,17 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const stars = new THREE.Points(
       starGeo,
-      new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.18, transparent: true, opacity: 0.72 })
+      new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.55, transparent: true, opacity: 0.72 })
     );
     scene.add(stars);
 
-    // Lighting (Sun + soft ambient fill)
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.62));
-    const sun = new THREE.DirectionalLight(0xfffbeb, 1.35);
-    sun.position.set(9, 4, 8);
+    // Pure neutral white sunlight (keeps Moon crisp lunar grey, zero cheese tint)
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.54));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.38);
+    sun.position.set(18, 6, 14);
     scene.add(sun);
-    const rimLight = new THREE.DirectionalLight(0x5eead4, 0.35);
-    rimLight.position.set(-8, -3, -6);
+    const rimLight = new THREE.DirectionalLight(0x5eead4, 0.28);
+    rimLight.position.set(-12, -4, -10);
     scene.add(rimLight);
 
     const globeGroup = new THREE.Group();
@@ -1437,7 +1448,6 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     const earthMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55, 72, 72), earthMat);
     globeGroup.add(earthMesh);
 
-    // Subtle atmospheric halo
     const atmo = new THREE.Mesh(
       new THREE.SphereGeometry(1.61, 48, 48),
       new THREE.MeshBasicMaterial({
@@ -1449,30 +1459,67 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     );
     globeGroup.add(atmo);
 
-    // Realistic Cratered Moon with bump relief
-    const moonTextures = createProceduralMoonTextures(THREE);
-    const moonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 48, 48),
-      new THREE.MeshStandardMaterial({
-        map: moonTextures.map,
-        bumpMap: moonTextures.bumpMap,
-        bumpScale: 0.032,
-        roughness: 0.92,
-        metalness: 0.02,
-      })
+    // Subtle orbital path visible when viewing true 1:60.27 Earth-Moon distance
+    const REAL_MOON_DIST = 1.55 * 60.27;
+    const orbitPts = [];
+    for (let i = 0; i < 180; i++) {
+      const a = (i / 180) * Math.PI * 2;
+      orbitPts.push(Math.cos(a) * REAL_MOON_DIST, Math.sin(a * 0.5) * 2.4, Math.sin(a) * REAL_MOON_DIST);
+    }
+    const orbitGeo = new THREE.BufferGeometry();
+    orbitGeo.setAttribute('position', new THREE.Float32BufferAttribute(orbitPts, 3));
+    const orbitLine = new THREE.LineLoop(
+      orbitGeo,
+      new THREE.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.18 })
     );
+    orbitLine.visible = moonTrueRef.current;
+    scene.add(orbitLine);
+
+    // Realistic Moon: monochrome lunar fallback upgrades automatically to NASA LRO texture
+    const moonTextures = createProceduralMoonTextures(THREE);
+    const moonMat = new THREE.MeshStandardMaterial({
+      map: moonTextures.map,
+      bumpMap: moonTextures.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.96,
+      metalness: 0.0,
+    });
+    const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(1.55 * 0.2725, 48, 48), moonMat);
     scene.add(moonMesh);
 
-    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8;
+    let realMoonTex = null;
     let disposed = false;
+    loadRealMoonTexture(THREE, (tex) => {
+      if (disposed) {
+        tex.dispose();
+        return;
+      }
+      realMoonTex = tex;
+      moonMat.map = tex;
+      moonMat.bumpMap = tex;
+      moonMat.bumpScale = 0.018;
+      moonMat.needsUpdate = true;
+    });
+
+    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 8;
     const loadedTextures = [];
+    let borderLinesObj = null;
     setMapLoading(!cachedEarthCanvas);
     loadProgressiveEarthTexture(THREE, maxAniso, (tex, countries, isFinal) => {
       if (disposed) {
         if (tex) tex.dispose();
         return;
       }
-      if (countries) countriesRef.current = countries;
+      if (countries) {
+        countriesRef.current = countries;
+        if (borderLinesObj) {
+          globeGroup.remove(borderLinesObj);
+          borderLinesObj.geometry.dispose();
+          borderLinesObj.material.dispose();
+        }
+        borderLinesObj = buildVectorBorderLines(THREE, countries, 1.5535);
+        globeGroup.add(borderLinesObj);
+      }
       if (tex) {
         loadedTextures.push(tex);
         earthMat.map = tex;
@@ -1481,13 +1528,12 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
       if (isFinal) setMapLoading(false);
     });
 
-    // Drag, Wheel Zoom, Touch Pinch-to-Zoom, and Direct Country Click (Point-in-Polygon)
+    // Pointer Drag, Wheel Zoom, Touch Pinch-to-Zoom & Exact Point-in-Polygon Country Clicks
     let isDragging = false;
     let dragged = false;
     let prevX = 0;
     let prevY = 0;
     let pinchDist = null;
-    let camZ = 4.9;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
@@ -1521,7 +1567,7 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
           let lng = Math.atan2(localPt.z, -localPt.x) * (180 / Math.PI) - 180;
           if (lng < -180) lng += 360;
 
-          // 1. Microstates tight radius first
+          // 1. Tight radius check for microstates (Liechtenstein, Monaco, Vatican, Singapore)
           let matched = null;
           let bestMicro = Infinity;
           for (const d of destinations) {
@@ -1531,13 +1577,13 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
             if (dLng > 180) dLng -= 360;
             if (dLng < -180) dLng += 360;
             const ang = Math.hypot(dLat, dLng * Math.cos((lat * Math.PI) / 180));
-            if (ang < 2.3 && ang < bestMicro) {
+            if (ang < 2.2 && ang < bestMicro) {
               bestMicro = ang;
               matched = d;
             }
           }
 
-          // 2. Exact point-in-polygon detection across loaded country borders
+          // 2. Exact point-in-polygon detection across loaded vector borders
           if (!matched && countriesRef.current) {
             for (const c of countriesRef.current) {
               if (pointInCountry(lng, lat, c)) {
@@ -1553,22 +1599,6 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
             }
           }
 
-          // 3. Fallback proximity check only if borders haven't loaded yet
-          if (!matched && !countriesRef.current) {
-            let bestDist = Infinity;
-            for (const d of destinations) {
-              const dLat = d.lat - lat;
-              let dLng = d.lng - lng;
-              if (dLng > 180) dLng -= 360;
-              if (dLng < -180) dLng += 360;
-              const ang = Math.hypot(dLat, dLng * Math.cos((lat * Math.PI) / 180));
-              if (ang < 9 && ang < bestDist) {
-                bestDist = ang;
-                matched = d;
-              }
-            }
-          }
-
           if (matched) onSelectRef.current(matched);
         }
       }
@@ -1576,7 +1606,9 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     };
     const onWheel = (e) => {
       e.preventDefault();
-      camZ = Math.max(2.35, Math.min(9.5, camZ + e.deltaY * 0.0028));
+      const maxZ = moonTrueRef.current ? 195 : 14;
+      const step = camTargetZRef.current > 25 ? 0.05 : 0.003;
+      camTargetZRef.current = Math.max(2.25, Math.min(maxZ, camTargetZRef.current + e.deltaY * step));
     };
     const onTouchStart = (e) => {
       if (e.touches.length === 2) {
@@ -1595,7 +1627,9 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        camZ = Math.max(2.35, Math.min(9.5, camZ + (pinchDist - nextDist) * 0.012));
+        const maxZ = moonTrueRef.current ? 195 : 14;
+        const factor = camTargetZRef.current > 25 ? 0.25 : 0.014;
+        camTargetZRef.current = Math.max(2.25, Math.min(maxZ, camTargetZRef.current + (pinchDist - nextDist) * factor));
         pinchDist = nextDist;
       }
     };
@@ -1623,28 +1657,38 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
     window.addEventListener('resize', onResize);
 
     let animId = 0;
-    let moonAngle = 0.65;
+    let moonAngle = 0.26;
+    let currentOrbit = moonTrueRef.current ? REAL_MOON_DIST : 4.0;
+    let currentCamX = moonTrueRef.current ? 35 : 0;
+
     const animate = () => {
       animId = requestAnimationFrame(animate);
       if (autoRotRef.current && !isDragging) {
-        targetRotRef.current.y += 0.0014;
+        targetRotRef.current.y += 0.00065;
       }
       globeGroup.rotation.x += (targetRotRef.current.x - globeGroup.rotation.x) * 0.09;
       globeGroup.rotation.y += (targetRotRef.current.y - globeGroup.rotation.y) * 0.09;
-      camera.position.z += (camZ - camera.position.z) * 0.12;
+      camera.position.z += (camTargetZRef.current - camera.position.z) * 0.075;
 
-      moonAngle += 0.0022;
-      const moonOrbit = moonTrueRef.current ? 15.5 : 3.45;
-      const moonScale = moonTrueRef.current ? 1.0 : 0.62;
-      moonMesh.scale.setScalar(moonScale);
-      moonMesh.position.set(
-        Math.cos(moonAngle) * moonOrbit,
-        Math.sin(moonAngle * 0.5) * 0.65,
-        Math.sin(moonAngle) * moonOrbit
-      );
-      moonMesh.rotation.y = -moonAngle;
+      const isTrueScale = moonTrueRef.current;
+      orbitLine.visible = isTrueScale;
+      const targetOrbit = isTrueScale ? REAL_MOON_DIST : 4.0;
+      currentOrbit += (targetOrbit - currentOrbit) * 0.075;
+      moonAngle += isTrueScale ? 0.0005 : 0.0014;
 
-      stars.rotation.y += 0.00012;
+      const moonX = Math.cos(moonAngle) * currentOrbit;
+      const moonY = Math.sin(moonAngle * 0.5) * (isTrueScale ? 2.4 : 0.55);
+      const moonZ = Math.sin(moonAngle) * currentOrbit;
+      moonMesh.position.set(moonX, moonY, moonZ);
+      moonMesh.scale.setScalar(isTrueScale ? 1.0 : 0.72);
+      moonMesh.rotation.y = -moonAngle + Math.PI / 2;
+
+      const targetCamX = isTrueScale ? moonX * 0.44 : 0;
+      currentCamX += (targetCamX - currentCamX) * 0.06;
+      camera.position.x = currentCamX;
+      camera.lookAt(currentCamX, 0, 0);
+
+      stars.rotation.y += 0.00008;
       renderer.render(scene, camera);
     };
     animate();
@@ -1660,10 +1704,17 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
       dom.removeEventListener('touchmove', onTouchMove);
       dom.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('resize', onResize);
+      if (borderLinesObj) {
+        borderLinesObj.geometry.dispose();
+        borderLinesObj.material.dispose();
+      }
+      orbitGeo.dispose();
+      orbitLine.material.dispose();
       baseOceanTex.dispose();
       loadedTextures.forEach((tex) => tex.dispose());
       moonTextures.map.dispose();
       moonTextures.bumpMap.dispose();
+      if (realMoonTex) realMoonTex.dispose();
       renderer.dispose();
     };
   }, [threeReady, destinations]);
@@ -1673,7 +1724,7 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
       {(!threeReady || mapLoading) && (
         <div className="absolute top-4 left-4 px-3 py-1.5 rounded-full bg-[#16191E]/85 border border-[#2A303B] text-[11px] font-mono text-[#5EEAD4]">
-          {threeReady ? 'Upgrading 4K borders…' : 'Initializing 3D Globe…'}
+          {threeReady ? loadingText : 'Initializing 3D Globe…'}
         </div>
       )}
     </div>
@@ -1681,7 +1732,12 @@ function ThreeSpaceGlobe({ destinations, selectedDest, onSelectDest, moonTrueSca
 }
 
 /* ============================================================================
-   7. INTERACTIVE 3D TWILIGHT CITY PARK (Click-to-Walk + Landmarks + Fountain)
+   7. INTERACTIVE 3D TWILIGHT CITY PARK
+   - Google-Maps-style Click/Tap-to-Walk + WASD/Arrows + Touch Drag & Pinch Zoom
+   - Classical 3-Tier Stone Fountain with animated cascading water
+   - Outer-Ring Lanterns ONLY (open central plaza) + Twilight Horizon Hills
+   - Zero trees on any path; distinctive landmarks (University Hall, Glass Studio,
+     Tech Lab + Trophy, Airport + Model Plane, Post Pavilion + Envelope, About Monument)
    ============================================================================ */
 
 const PARK_BUILDINGS = [
@@ -1694,13 +1750,22 @@ const PARK_BUILDINGS = [
 
 const PARK_MONUMENT = { id: 'about', x: 0, z: 23.5, color: 0x5eead4 };
 
+function distPointToSegment2D(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
 function createParkLabelSprite(THREE, text, accentHex) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 112;
   const ctx = canvas.getContext('2d');
   const r = 28;
-  ctx.fillStyle = 'rgba(22, 25, 30, 0.84)';
+  ctx.fillStyle = 'rgba(22, 25, 30, 0.86)';
   ctx.beginPath();
   ctx.moveTo(r + 8, 12);
   ctx.lineTo(504 - r, 12);
@@ -1767,9 +1832,9 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x111722);
-    scene.fog = new THREE.FogExp2(0x111722, 0.0115);
+    scene.fog = new THREE.FogExp2(0x111722, 0.0082);
 
-    const camera = new THREE.PerspectiveCamera(52, width / height, 0.2, 220);
+    const camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 260);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
@@ -1779,553 +1844,527 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
     container.appendChild(renderer.domElement);
 
     // Twilight Lighting
-    scene.add(new THREE.HemisphereLight(0x94a3b8, 0x162420, 0.72));
-    const moonLight = new THREE.DirectionalLight(0xcbe8ff, 0.95);
-    moonLight.position.set(28, 48, 22);
+    scene.add(new THREE.HemisphereLight(0x88b4d8, 0x16241f, 0.72));
+    const moonLight = new THREE.DirectionalLight(0xcce4ff, 0.92);
+    moonLight.position.set(28, 42, 22);
     moonLight.castShadow = true;
     moonLight.shadow.mapSize.width = 1024;
     moonLight.shadow.mapSize.height = 1024;
+    moonLight.shadow.camera.left = -55;
+    moonLight.shadow.camera.right = 55;
+    moonLight.shadow.camera.top = 55;
+    moonLight.shadow.camera.bottom = -55;
     scene.add(moonLight);
 
-    const plazaWarm = new THREE.PointLight(0x5eead4, 0.8, 36);
-    plazaWarm.position.set(0, 6.5, 0);
-    scene.add(plazaWarm);
+    const fountainGlow = new THREE.PointLight(0x5eead4, 1.0, 22);
+    fountainGlow.position.set(0, 3.2, 0);
+    scene.add(fountainGlow);
 
-    // Materials
-    const grassMat = new THREE.MeshStandardMaterial({ color: 0x162621, roughness: 0.96 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x2c333f, roughness: 0.85 });
-    const curbMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
-    const fountainStone = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 });
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x2dd4bf,
-      transparent: true,
-      opacity: 0.62,
-      roughness: 0.14,
-      metalness: 0.25,
-    });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
-    const darkWall = new THREE.MeshStandardMaterial({ color: 0x252c37, roughness: 0.75 });
-    const lightWall = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.42,
-      roughness: 0.1,
-      metalness: 0.25,
-    });
-    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
-
-    // Ground Lawn
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(72, 72), grassMat);
+    // Park Lawn Ground
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(115, 72),
+      new THREE.MeshStandardMaterial({ color: 0x182b24, roughness: 0.95 })
+    );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    // Central Stone Plaza
-    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(10.4, 10.7, 0.16, 48), stoneMat);
-    plaza.position.y = 0.08;
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475262, roughness: 0.84 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1f2530, roughness: 0.45, metalness: 0.65 });
+    const warmBulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+
+    // Central Circular Plaza
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(10.2, 10.6, 0.14, 48), stoneMat);
+    plaza.position.y = 0.07;
     plaza.receiveShadow = true;
     scene.add(plaza);
 
-    // Classical 3-Tier Stone Fountain in Center
-    const fGroup = new THREE.Group();
-    const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.35, 0.72, 36), fountainStone);
-    basinOuter.position.y = 0.42;
-    basinOuter.castShadow = true;
-    basinOuter.receiveShadow = true;
-    fGroup.add(basinOuter);
-    const basinRim = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.18, 12, 36), curbMat);
-    basinRim.rotation.x = Math.PI / 2;
-    basinRim.position.y = 0.78;
-    fGroup.add(basinRim);
-    const basinWater = new THREE.Mesh(new THREE.CircleGeometry(3.92, 32), waterMat);
-    basinWater.rotation.x = -Math.PI / 2;
-    basinWater.position.y = 0.66;
-    fGroup.add(basinWater);
-    const rippleRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.1, 1.24, 32),
-      new THREE.MeshBasicMaterial({ color: 0x99f6e4, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
-    );
-    rippleRing.rotation.x = -Math.PI / 2;
-    rippleRing.position.y = 0.68;
-    fGroup.add(rippleRing);
+    // Outer Circular Ring Road linking all 5 buildings
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(31.8, 36.2, 80), stoneMat);
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.05;
+    outerRing.receiveShadow = true;
+    scene.add(outerRing);
 
-    // Pedestal & Three Scalloped Tiers
-    const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.95, 1.35, 16), fountainStone);
-    ped1.position.y = 1.25;
-    fGroup.add(ped1);
-    const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 0.72, 0.55, 24), fountainStone);
-    bowl1.position.y = 2.05;
-    fGroup.add(bowl1);
-    const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.95, 16), fountainStone);
-    ped2.position.y = 2.68;
-    fGroup.add(ped2);
-    const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 0.48, 0.44, 20), fountainStone);
-    bowl2.position.y = 3.25;
-    fGroup.add(bowl2);
-    const ped3 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.75, 14), fountainStone);
-    ped3.position.y = 3.72;
-    fGroup.add(ped3);
-    const bowl3 = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.3, 0.32, 16), fountainStone);
-    bowl3.position.y = 4.15;
-    fGroup.add(bowl3);
-    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), fountainStone);
-    finial.position.y = 4.46;
-    fGroup.add(finial);
+    // 5 Radial Stone Avenues + Curbs
+    PARK_BUILDINGS.forEach((b) => {
+      const len = Math.hypot(b.x, b.z) - 8;
+      const angle = Math.atan2(b.x, b.z);
+      const road = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.1, len), stoneMat);
+      road.position.set((b.x / 34) * (len / 2 + 4), 0.05, (b.z / 34) * (len / 2 + 4));
+      road.rotation.y = angle;
+      road.receiveShadow = true;
+      scene.add(road);
 
-    // Animated Flowing Water Droplets
-    const waterDrops = [];
-    const dropMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0, transparent: true, opacity: 0.75 });
-    const dropGeo = new THREE.SphereGeometry(0.065, 6, 6);
-    const tiers = [
-      { count: 10, r: 0.72, topY: 4.12, botY: 3.35 },
-      { count: 14, r: 1.34, topY: 3.22, botY: 2.15 },
-      { count: 18, r: 2.06, topY: 2.02, botY: 0.72 },
-    ];
-    tiers.forEach((tier) => {
-      for (let i = 0; i < tier.count; i++) {
-        const drop = new THREE.Mesh(dropGeo, dropMat);
-        drop.userData = {
-          angle: (i / tier.count) * Math.PI * 2,
-          r: tier.r,
-          topY: tier.topY,
-          botY: tier.botY,
-          phase: (i * 0.37) % 1,
-        };
-        fGroup.add(drop);
-        waterDrops.push(drop);
-      }
+      [-2.1, 2.1].forEach((offset) => {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.15, len), curbMat);
+        const perpX = Math.cos(angle) * offset;
+        const perpZ = -Math.sin(angle) * offset;
+        curb.position.set((b.x / 34) * (len / 2 + 4) + perpX, 0.08, (b.z / 34) * (len / 2 + 4) + perpZ);
+        curb.rotation.y = angle;
+        scene.add(curb);
+      });
     });
-    scene.add(fGroup);
 
-    // Helper for Warm Amber Garden Lanterns
-    const addLantern = (lx, lz) => {
-      const lBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.85, 8), curbMat);
-      lBase.position.set(lx, 0.44, lz);
-      scene.add(lBase);
-      const lGlow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.24), lanternMat);
-      lGlow.position.set(lx, 1.0, lz);
-      scene.add(lGlow);
-      const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 4), darkWall);
-      lCap.rotation.y = Math.PI / 4;
-      lCap.position.set(lx, 1.24, lz);
-      scene.add(lCap);
+    // Dedicated narrow stone garden path going south to the About Me Monument
+    const monPathLen = PARK_MONUMENT.z - 10;
+    const monPath = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, monPathLen), stoneMat);
+    monPath.position.set(0, 0.045, 10 + monPathLen / 2);
+    monPath.receiveShadow = true;
+    scene.add(monPath);
+
+    // Classical 3-Tier Stone Fountain in Center
+    const fountainGroup = new THREE.Group();
+    const fStone = new THREE.MeshStandardMaterial({ color: 0x8b95a5, roughness: 0.78 });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x2dd4bf,
+      emissive: 0x0f766e,
+      emissiveIntensity: 0.35,
+      roughness: 0.18,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.86,
+    });
+
+    const outerBasin = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.85, 36), fStone);
+    outerBasin.position.y = 0.45;
+    outerBasin.castShadow = true;
+    outerBasin.receiveShadow = true;
+    fountainGroup.add(outerBasin);
+
+    const basinWater = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 3.85, 0.2, 32), waterMat);
+    basinWater.position.y = 0.8;
+    fountainGroup.add(basinWater);
+
+    const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.95, 1.5, 20), fStone);
+    ped1.position.y = 1.45;
+    fountainGroup.add(ped1);
+
+    const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 1.15, 0.52, 24), fStone);
+    bowl1.position.y = 2.25;
+    bowl1.castShadow = true;
+    fountainGroup.add(bowl1);
+
+    const bowl1Water = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.08, 24), waterMat);
+    bowl1Water.position.y = 2.52;
+    fountainGroup.add(bowl1Water);
+
+    const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 1.15, 18), fStone);
+    ped2.position.y = 3.0;
+    fountainGroup.add(ped2);
+
+    const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.72, 0.42, 20), fStone);
+    bowl2.position.y = 3.62;
+    fountainGroup.add(bowl2);
+
+    const ped3 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.85, 16), fStone);
+    ped3.position.y = 4.18;
+    fountainGroup.add(ped3);
+
+    const bowl3 = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.42, 0.3, 18), fStone);
+    bowl3.position.y = 4.65;
+    fountainGroup.add(bowl3);
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), fStone);
+    finial.position.y = 5.05;
+    fountainGroup.add(finial);
+
+    // Animated cascading water droplets
+    const dropCount = 150;
+    const dropPos = new Float32Array(dropCount * 3);
+    const dropData = [];
+    for (let i = 0; i < dropCount; i++) {
+      const tier = i % 3;
+      const angle = Math.random() * Math.PI * 2;
+      const startR = tier === 0 ? 0.78 : tier === 1 ? 1.45 : 2.25;
+      const startY = tier === 0 ? 4.68 : tier === 1 ? 3.68 : 2.35;
+      const endY = tier === 0 ? 3.7 : tier === 1 ? 2.48 : 0.86;
+      const phase = Math.random();
+      dropData.push({ angle, startR, startY, endY, phase, speed: 0.016 + Math.random() * 0.01 });
+      dropPos[i * 3] = Math.cos(angle) * startR;
+      dropPos[i * 3 + 1] = startY;
+      dropPos[i * 3 + 2] = Math.sin(angle) * startR;
+    }
+    const dropGeo = new THREE.BufferGeometry();
+    dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+    const waterDrops = new THREE.Points(
+      dropGeo,
+      new THREE.PointsMaterial({ color: 0xa7f3d0, size: 0.14, transparent: true, opacity: 0.82 })
+    );
+    fountainGroup.add(waterDrops);
+    scene.add(fountainGroup);
+
+    // Lantern helper (placed ONLY around the Outer Ring Road — central plaza stays clean)
+    const addLantern = (x, z) => {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.6, 8), darkMetal);
+      pole.position.y = 1.8;
+      g.add(pole);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.25, 6), darkMetal);
+      cap.position.y = 3.92;
+      g.add(cap);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), warmBulbMat);
+      bulb.position.y = 3.68;
+      g.add(bulb);
+      g.position.set(x, 0, z);
+      scene.add(g);
     };
 
-    // Outer Circular Ring Road
-    const ringRoad = new THREE.Mesh(new THREE.RingGeometry(31.8, 36.2, 80), stoneMat);
-    ringRoad.rotation.x = -Math.PI / 2;
-    ringRoad.position.y = 0.07;
-    ringRoad.receiveShadow = true;
-    scene.add(ringRoad);
-
-    // 5 Connected Radial Stone Avenues + Bollards + Low Flanking Bushes
-    const bushMat = new THREE.MeshStandardMaterial({ color: 0x1b4338, roughness: 0.9 });
-    const bushMat2 = new THREE.MeshStandardMaterial({ color: 0x225344, roughness: 0.88 });
-    PARK_BUILDINGS.forEach((b) => {
-      const dist = Math.hypot(b.x, b.z);
-      const len = dist - 10;
-      const angle = Math.atan2(b.x, b.z);
-
-      const ave = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, len), stoneMat);
-      ave.position.set((b.x / dist) * (10 + len / 2), 0.05, (b.z / dist) * (10 + len / 2));
-      ave.rotation.y = angle;
-      ave.receiveShadow = true;
-      scene.add(ave);
-
-      for (let d = 13; d < dist - 8; d += 7) {
-        [-2.05, 2.05].forEach((side) => {
-          const px = Math.sin(angle) * d + Math.cos(angle) * side;
-          const pz = Math.cos(angle) * d - Math.sin(angle) * side;
-          const bPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9, 8), curbMat);
-          bPole.position.set(px, 0.45, pz);
-          scene.add(bPole);
-          const bCap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), glowMat);
-          bCap.position.set(px, 0.95, pz);
-          scene.add(bCap);
-        });
-        [-3.05, 3.05].forEach((bSide, sIdx) => {
-          const bx = Math.sin(angle) * (d + 2.4) + Math.cos(angle) * bSide;
-          const bz = Math.cos(angle) * (d + 2.4) - Math.sin(angle) * bSide;
-          const bush = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.68 + (sIdx % 2) * 0.15, 1),
-            sIdx === 0 ? bushMat : bushMat2
-          );
-          bush.scale.set(1.25, 0.72, 1.15);
-          bush.position.set(bx, 0.42, bz);
-          scene.add(bush);
-        });
-      }
-    });
-
-    // Dedicated Narrow Garden Path & Bushes leading South to the About Me Statue
-    const statuePath = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 12.2), stoneMat);
-    statuePath.position.set(0, 0.05, 16.4);
-    statuePath.receiveShadow = true;
-    scene.add(statuePath);
-    [13.4, 17.6, 20.4].forEach((sz, idx) => {
-      [-1.75, 1.75].forEach((sx) => {
-        const bush = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.55 + (idx % 2) * 0.1, 1),
-          idx % 2 === 0 ? bushMat : bushMat2
-        );
-        bush.scale.set(1.2, 0.72, 1.1);
-        bush.position.set(sx, 0.36, sz);
-        scene.add(bush);
-      });
-    });
-
-    // Place Plaza-Rim Lanterns (avoiding all path openings) & Outer Ring-Road Lanterns
-    const pathAngles = [...PARK_BUILDINGS.map((b) => Math.atan2(b.z, b.x)), Math.PI / 2];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.14;
-      const blocksPath = pathAngles.some((pa) => {
-        let diff = Math.abs(a - pa) % (Math.PI * 2);
-        if (diff > Math.PI) diff = Math.PI * 2 - diff;
-        return diff < 0.24;
-      });
-      if (!blocksPath) addLantern(Math.cos(a) * 10.7, Math.sin(a) * 10.7);
-    }
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
-      const r = i % 2 === 0 ? 31.1 : 36.9;
+      const r = i % 2 === 0 ? 31.0 : 37.0;
       const lx = Math.cos(a) * r;
       const lz = Math.sin(a) * r;
       const nearB = PARK_BUILDINGS.some((b) => Math.hypot(lx - b.x, lz - b.z) < 9.5);
       if (!nearB) addLantern(lx, lz);
     }
 
-    // Distinctive Architectural Landmarks + Repositioned JS Monument
+    // Layered Twilight Hills circling the horizon for depth
+    const hillMats = [
+      new THREE.MeshStandardMaterial({ color: 0x132220, roughness: 0.96 }),
+      new THREE.MeshStandardMaterial({ color: 0x162927, roughness: 0.95 }),
+      new THREE.MeshStandardMaterial({ color: 0x1a2e30, roughness: 0.94 }),
+    ];
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2 + (i % 3) * 0.08;
+      const layer = i % 3;
+      const dist = 68 + layer * 14 + (i % 4) * 3;
+      const hRad = 18 + (i % 5) * 4.5 + layer * 5;
+      const hHeight = 11 + (i % 4) * 4.2 + layer * 4.5;
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(hRad, hHeight, 9), hillMats[layer]);
+      hill.scale.set(1.35, 1, 0.92);
+      hill.rotation.y = a;
+      hill.position.set(Math.cos(a) * dist, hHeight * 0.42 - 0.8, Math.sin(a) * dist);
+      scene.add(hill);
+    }
+
+    // Helper: strict collision test so ZERO trees ever spawn on paths or plazas
+    const isClearForTree = (x, z) => {
+      const r = Math.hypot(x, z);
+      if (r < 12.6 || r > 58) return false;
+      if (Math.abs(r - 34) < 4.8) return false;
+      if (Math.abs(x) < 3.4 && z > 0 && z < 27.2) return false;
+      for (const b of PARK_BUILDINGS) {
+        if (Math.hypot(x - b.x, z - b.z) < 9.2) return false;
+        if (distPointToSegment2D(x, z, 0, 0, b.x, b.z) < 4.5) return false;
+      }
+      if (Math.hypot(x - PARK_MONUMENT.x, z - PARK_MONUMENT.z) < 5.0) return false;
+      return true;
+    };
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.9 });
+    const leafMats = [
+      new THREE.MeshStandardMaterial({ color: 0x1f4b3c, roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0x245947, roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0x1a3f34, roughness: 0.9 }),
+    ];
+
+    let treeSeed = 1337;
+    const trand = () => {
+      treeSeed = (treeSeed * 16807) % 2147483647;
+      return (treeSeed - 1) / 2147483646;
+    };
+
+    let placedTrees = 0;
+    for (let attempt = 0; attempt < 520 && placedTrees < 72; attempt++) {
+      const angle = trand() * Math.PI * 2;
+      const rad = 13.5 + trand() * 43;
+      const tx = Math.cos(angle) * rad;
+      const tz = Math.sin(angle) * rad;
+      if (!isClearForTree(tx, tz)) continue;
+      placedTrees++;
+
+      const tree = new THREE.Group();
+      const s = 0.8 + trand() * 0.65;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * s, 0.34 * s, 2.2 * s, 7), trunkMat);
+      trunk.position.y = 1.1 * s;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const lm = leafMats[placedTrees % leafMats.length];
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.65 * s, 3.4 * s, 8), lm);
+      c1.position.y = 3.1 * s;
+      c1.castShadow = true;
+      tree.add(c1);
+
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.22 * s, 2.7 * s, 8), lm);
+      c2.position.y = 4.6 * s;
+      c2.castShadow = true;
+      tree.add(c2);
+
+      tree.position.set(tx, 0, tz);
+      scene.add(tree);
+    }
+
+    // Decorative Low Bushes along plaza rim & monument garden path
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x265c49, roughness: 0.92 });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const bx = Math.cos(a) * 11.4;
+      const bz = Math.sin(a) * 11.4;
+      const nearPath =
+        PARK_BUILDINGS.some((b) => distPointToSegment2D(bx, bz, 0, 0, b.x, b.z) < 3.0) ||
+        (Math.abs(bx) < 2.3 && bz > 0);
+      if (nearPath) continue;
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.72, 1), bushMat);
+      bush.scale.set(1.2, 0.72, 1.2);
+      bush.position.set(bx, 0.42, bz);
+      scene.add(bush);
+    }
+    [-1.85, 1.85].forEach((sideX) => {
+      [14, 18.5, 22.5].forEach((bz) => {
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 1), bushMat);
+        bush.scale.set(1.15, 0.7, 1.15);
+        bush.position.set(sideX, 0.34, bz);
+        scene.add(bush);
+      });
+    });
+
+    // Distinctive Landmark Buildings + Floating Signpost Labels
     const clickableBuildings = [];
     const labelTextures = [];
+    const shortLabels = TRANSLATIONS[lang].park.shortNames;
     let trophyGroup = null;
     let planePivot = null;
     let envelopeGroup = null;
     let monumentCrystal = null;
 
-    // About Me Statue Monument (Deep in South Lawn)
-    {
-      const mGroup = new THREE.Group();
-      mGroup.position.set(PARK_MONUMENT.x, 0, PARK_MONUMENT.z);
-      const mPad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.22, 24), stoneMat);
-      mPad.position.y = 0.11;
-      mPad.receiveShadow = true;
-      mGroup.add(mPad);
-      const mStep = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 0.35, 8), curbMat);
-      mStep.position.y = 0.35;
-      mGroup.add(mStep);
-      const mPed = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 2.0, 8), lightWall);
-      mPed.position.y = 1.48;
-      mPed.castShadow = true;
-      mGroup.add(mPed);
-      monumentCrystal = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.85, 0),
-        new THREE.MeshStandardMaterial({
-          color: 0x5eead4,
-          emissive: 0x2dd4bf,
-          emissiveIntensity: 0.55,
-          roughness: 0.2,
-          metalness: 0.5,
-        })
-      );
-      monumentCrystal.position.y = 3.55;
-      mGroup.add(monumentCrystal);
-      const mRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.05, 8, 28), glowMat);
-      mRing.rotation.x = Math.PI / 2;
-      mRing.position.y = 3.55;
-      mGroup.add(mRing);
-      const mHit = new THREE.Mesh(new THREE.BoxGeometry(4.6, 5.6, 4.6), new THREE.MeshBasicMaterial({ visible: false }));
-      mHit.position.y = 2.6;
-      mHit.userData = { buildingId: 'about' };
-      mGroup.add(mHit);
-      clickableBuildings.push(mHit);
+    const markClickable = (obj, id) => {
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.userData = { buildingId: id };
+          clickableBuildings.push(child);
+        }
+      });
+    };
 
-      const { sprite: mLabel, tex: mTex } = createParkLabelSprite(
-        THREE,
-        TRANSLATIONS[lang].park.shortNames.about,
-        PARK_MONUMENT.color
-      );
-      mLabel.position.set(0, 5.5, 0);
-      mGroup.add(mLabel);
-      labelTextures.push(mTex);
-      scene.add(mGroup);
-    }
+    const addLabelAbove = (x, y, z, id, color) => {
+      const { sprite, tex } = createParkLabelSprite(THREE, shortLabels[id], color);
+      sprite.position.set(x, y, z);
+      scene.add(sprite);
+      labelTextures.push(tex);
+    };
 
-    // 5 Main Buildings Around the Outer Ring
     PARK_BUILDINGS.forEach((b) => {
       const g = new THREE.Group();
       g.position.set(b.x, 0, b.z);
-      g.rotation.y = Math.atan2(-b.x, -b.z);
+      g.lookAt(0, 0, 0);
 
-      const accentMat = new THREE.MeshBasicMaterial({ color: b.color });
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.6, 0.24, 32), stoneMat);
-      pad.position.y = 0.12;
-      pad.receiveShadow = true;
-      g.add(pad);
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: b.color,
+        emissive: b.color,
+        emissiveIntensity: 0.35,
+        roughness: 0.3,
+      });
 
       if (b.id === 'employers') {
         // Neoclassical University Hall
-        const body = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.4, 6.8), lightWall);
-        body.position.y = 2.9;
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
+        const base = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.7, 7.6), stoneMat);
+        base.position.y = 0.35;
+        g.add(base);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(9.4, 5.2, 6.2), wallMat);
+        body.position.y = 3.3;
         body.castShadow = true;
         g.add(body);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(7.0, 2.2, 4), darkWall);
-        roof.rotation.y = Math.PI / 4;
-        roof.position.y = 6.7;
-        g.add(roof);
-        [-3.4, -1.2, 1.2, 3.4].forEach((cx) => {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 4.8, 12), curbMat);
-          col.position.set(cx, 2.6, 3.65);
+        for (let cx = -3.4; cx <= 3.4; cx += 1.7) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 5.0, 12), wallMat);
+          col.position.set(cx, 3.2, 3.35);
           g.add(col);
-        });
-        const lintel = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.55, 1.2), curbMat);
-        lintel.position.set(0, 5.15, 3.65);
-        g.add(lintel);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.14, 0.16), accentMat);
-        strip.position.set(0, 5.48, 4.22);
-        g.add(strip);
+        }
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.2, 4), darkMetal);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 7.0;
+        g.add(roof);
+        const glowWin = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.5, 0.15), accentMat);
+        glowWin.position.set(0, 3.4, 3.12);
+        g.add(glowWin);
+        addLabelAbove(b.x, 9.6, b.z, b.id, b.color);
       } else if (b.id === 'photography') {
-        // Glass Photo Studio + Camera Aperture Ring
-        const base = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.8, 7.0), darkWall);
-        base.position.y = 2.6;
-        base.castShadow = true;
-        g.add(base);
-        const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.4, 0.3), glassMat);
-        frontGlass.position.set(0, 2.6, 3.55);
-        g.add(frontGlass);
-        const sky = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.35, 4.4), glassMat);
-        sky.position.y = 5.15;
-        g.add(sky);
-        const lensOuter = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 14, 32), curbMat);
-        lensOuter.position.set(0, 6.7, 1.4);
-        g.add(lensOuter);
-        const lensGlow = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.08, 10, 28), accentMat);
-        lensGlow.position.set(0, 6.7, 1.4);
-        g.add(lensGlow);
+        // Modern Glass Photo Studio + Stylized Camera Aperture Ring
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.38,
+          roughness: 0.12,
+          metalness: 0.4,
+        });
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 4.8, 6.5), darkMetal);
+        frame.position.y = 2.4;
+        frame.castShadow = true;
+        g.add(frame);
+        const glassFront = new THREE.Mesh(new THREE.BoxGeometry(7.8, 3.7, 6.7), glassMat);
+        glassFront.position.y = 2.45;
+        g.add(glassFront);
+        const aperture = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.16, 12, 32), accentMat);
+        aperture.position.set(0, 6.2, 1.2);
+        g.add(aperture);
+        addLabelAbove(b.x, 8.8, b.z, b.id, b.color);
       } else if (b.id === 'projects') {
         // Maker Tech Lab + Rotating Golden 3D Trophy
-        const main = new THREE.Mesh(new THREE.BoxGeometry(8.8, 5.0, 7.4), darkWall);
-        main.position.y = 2.7;
-        main.castShadow = true;
-        g.add(main);
-        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(9.0, 1.6, 5.6), glassMat);
-        glassBand.position.y = 3.0;
-        g.add(glassBand);
-        const hPad = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.45, 28), accentMat);
-        hPad.rotation.x = -Math.PI / 2;
-        hPad.position.y = 5.28;
-        g.add(hPad);
+        const labMat = new THREE.MeshStandardMaterial({ color: 0x262f3d, roughness: 0.65 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.6, 6.4), labMat);
+        body.position.y = 2.3;
+        body.castShadow = true;
+        g.add(body);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.24, 6.6), accentMat);
+        strip.position.y = 4.55;
+        g.add(strip);
 
-        trophyGroup = new THREE.Group();
-        trophyGroup.position.y = 6.9;
         const goldMat = new THREE.MeshStandardMaterial({
           color: 0xfbbf24,
-          emissive: 0x92400e,
-          emissiveIntensity: 0.25,
-          metalness: 0.78,
+          emissive: 0xd97706,
+          emissiveIntensity: 0.32,
           roughness: 0.22,
+          metalness: 0.85,
         });
-        const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.34, 16), darkWall);
-        tBase.position.y = -0.95;
+        trophyGroup = new THREE.Group();
+        trophyGroup.position.set(0, 6.2, 0);
+        const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.35, 16), darkMetal);
         trophyGroup.add(tBase);
-        const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 0.75, 14), goldMat);
-        tStem.position.y = -0.45;
+        const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.85, 12), goldMat);
+        tStem.position.y = 0.58;
         trophyGroup.add(tStem);
-        const tCup = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.46, 1.4, 20), goldMat);
-        tCup.position.y = 0.55;
+        const tCup = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.32, 1.25, 18), goldMat);
+        tCup.position.y = 1.5;
         trophyGroup.add(tCup);
-        const tRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.08, 10, 26), goldMat);
-        tRim.rotation.x = Math.PI / 2;
-        tRim.position.y = 1.24;
-        trophyGroup.add(tRim);
-        [-1.08, 1.08].forEach((side) => {
-          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.075, 8, 18), goldMat);
-          handle.position.set(side, 0.65, 0);
+        [-0.85, 0.85].forEach((hx) => {
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16), goldMat);
+          handle.position.set(hx, 1.55, 0);
           trophyGroup.add(handle);
         });
-        const tStar = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.32, 0),
-          new THREE.MeshBasicMaterial({ color: 0x5eead4 })
-        );
-        tStar.position.y = 1.82;
-        trophyGroup.add(tStar);
         g.add(trophyGroup);
+        addLabelAbove(b.x, 9.8, b.z, b.id, b.color);
       } else if (b.id === 'travels') {
-        // Airport Terminal + Control Tower + Orbiting Model Airplane
-        const term = new THREE.Mesh(new THREE.BoxGeometry(9.4, 3.6, 5.8), lightWall);
-        term.position.set(-0.6, 2.0, 0);
-        term.castShadow = true;
-        g.add(term);
-        const termGlass = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.0, 0.25), glassMat);
-        termGlass.position.set(-0.6, 2.1, 2.95);
-        g.add(termGlass);
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 7.2, 12), darkWall);
-        tower.position.set(3.5, 3.8, -1.2);
-        g.add(tower);
-        const cab = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, 1.25, 12), glassMat);
-        cab.position.set(3.5, 7.6, -1.2);
-        g.add(cab);
-        const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 0.22, 12), accentMat);
-        cabRoof.position.set(3.5, 8.32, -1.2);
-        g.add(cabRoof);
+        // Modern Airport Terminal + Control Tower + Orbiting Silver Model Plane
+        const termMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+        const terminal = new THREE.Mesh(new THREE.BoxGeometry(9.6, 3.6, 5.8), termMat);
+        terminal.position.y = 1.8;
+        terminal.castShadow = true;
+        g.add(terminal);
+        const roofWing = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.3, 6.8), accentMat);
+        roofWing.position.y = 3.75;
+        g.add(roofWing);
 
-        // Sleek Silver Model Plane orbiting above terminal
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 6.2, 12), termMat);
+        tower.position.set(3.4, 3.1, -1.6);
+        g.add(tower);
+        const cab = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 0.95, 1.15, 12), accentMat);
+        cab.position.set(3.4, 6.5, -1.6);
+        g.add(cab);
+
         planePivot = new THREE.Group();
-        planePivot.position.set(0, 7.8, 0);
-        const planeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 });
+        planePivot.position.set(0, 7.6, 0);
+        const planeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.72, roughness: 0.24 });
         const plane = new THREE.Group();
-        plane.position.set(4.4, 0, 0);
-        plane.rotation.z = -0.22;
-        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 2.4, 10), planeMat);
-        fuse.rotation.x = Math.PI / 2;
-        plane.add(fuse);
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.55), planeMat);
-        plane.add(wing);
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.32), planeMat);
-        tail.position.z = -1.0;
+        const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 2.2, 12), planeMat);
+        fuselage.rotation.x = Math.PI / 2;
+        plane.add(fuselage);
+        const wings = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 0.5), planeMat);
+        plane.add(wings);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.35), accentMat);
+        tail.position.set(0, 0.25, -0.88);
         plane.add(tail);
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.35), accentMat);
-        fin.position.set(0, 0.28, -1.0);
-        plane.add(fin);
+        plane.position.set(3.6, 0, 0);
+        plane.rotation.z = 0.22;
         planePivot.add(plane);
         g.add(planePivot);
+        addLabelAbove(b.x, 10.2, b.z, b.id, b.color);
       } else if (b.id === 'contact') {
-        // Post / Signal Pavilion + Floating 3D Aquamarine Envelope
-        const pav = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.8, 4.4, 8), darkWall);
-        pav.position.y = 2.4;
-        pav.castShadow = true;
-        g.add(pav);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.14, 10, 24), accentMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 4.6;
-        g.add(ring);
+        // Post / Signal Pavilion + Bobbing 3D Aquamarine Envelope
+        const pavMat = new THREE.MeshStandardMaterial({ color: 0x2c3345, roughness: 0.7 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(7.8, 4.4, 6.0), pavMat);
+        body.position.y = 2.2;
+        body.castShadow = true;
+        g.add(body);
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 5.8, 1.5, 4), darkMetal);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = 5.15;
+        g.add(roof);
 
         envelopeGroup = new THREE.Group();
-        envelopeGroup.position.y = 6.8;
-        const envMat = new THREE.MeshStandardMaterial({
-          color: 0x5eead4,
-          emissive: 0x14b8a6,
-          emissiveIntensity: 0.35,
-          roughness: 0.25,
-          metalness: 0.3,
-        });
-        const envBody = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.9, 0.26), envMat);
+        envelopeGroup.position.set(0, 6.8, 0);
+        const envBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.24), accentMat);
         envelopeGroup.add(envBody);
-        const flapL = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.32), darkWall);
-        flapL.position.set(-0.68, 0.36, 0.04);
-        flapL.rotation.z = -0.52;
-        envelopeGroup.add(flapL);
-        const flapR = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.32), darkWall);
-        flapR.position.set(0.68, 0.36, 0.04);
-        flapR.rotation.z = 0.52;
-        envelopeGroup.add(flapR);
+        const flap = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.72, 3), darkMetal);
+        flap.rotation.z = Math.PI;
+        flap.position.set(0, 0.25, 0.14);
+        envelopeGroup.add(flap);
         g.add(envelopeGroup);
+        addLabelAbove(b.x, 9.4, b.z, b.id, b.color);
       }
 
-      const hitbox = new THREE.Mesh(
-        new THREE.BoxGeometry(12, 10, 12),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      hitbox.position.y = 5.0;
-      hitbox.userData = { buildingId: b.id };
-      g.add(hitbox);
-      clickableBuildings.push(hitbox);
-
-      // Floating Landmark Signpost
-      const { sprite: bLabel, tex: bTex } = createParkLabelSprite(
-        THREE,
-        TRANSLATIONS[lang].park.shortNames[b.id],
-        b.color
-      );
-      bLabel.position.set(0, 10.6, 0);
-      g.add(bLabel);
-      labelTextures.push(bTex);
-
+      markClickable(g, b.id);
       scene.add(g);
     });
 
-    // Exact Point-to-Segment Distance so NO trees ever spawn on any path
-    const distToSegment = (px, pz, ax, az, bx, bz) => {
-      const vx = bx - ax;
-      const vz = bz - az;
-      const len2 = vx * vx + vz * vz || 1;
-      const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / len2));
-      return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
-    };
+    // About Me Monument set back in the South Grass Lawn
+    const monGroup = new THREE.Group();
+    monGroup.position.set(PARK_MONUMENT.x, 0, PARK_MONUMENT.z);
+    const plinth1 = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.2, 0.5, 8), stoneMat);
+    plinth1.position.y = 0.25;
+    monGroup.add(plinth1);
+    const plinth2 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.0, 1.4), darkMetal);
+    plinth2.position.y = 1.5;
+    plinth2.castShadow = true;
+    monGroup.add(plinth2);
+    monumentCrystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.88, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0x5eead4,
+        emissive: 0x2dd4bf,
+        emissiveIntensity: 0.45,
+        roughness: 0.18,
+        metalness: 0.4,
+      })
+    );
+    monumentCrystal.position.y = 3.55;
+    monGroup.add(monumentCrystal);
+    markClickable(monGroup, PARK_MONUMENT.id);
+    scene.add(monGroup);
+    addLabelAbove(PARK_MONUMENT.x, 5.8, PARK_MONUMENT.z, PARK_MONUMENT.id, PARK_MONUMENT.color);
 
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x163832, roughness: 0.85 });
-    const leafMatAlt = new THREE.MeshStandardMaterial({ color: 0x1c453c, roughness: 0.86 });
-    for (let i = 0; i < 110; i++) {
-      const a = (i / 110) * Math.PI * 2 + (i % 5) * 0.07;
-      const r = 14.5 + ((i * 17) % 44);
-      const tx = Math.cos(a) * r;
-      const tz = Math.sin(a) * r;
-      const onRingRoad = r > 28.8 && r < 39.2;
-      const nearMonument = Math.hypot(tx - PARK_MONUMENT.x, tz - PARK_MONUMENT.z) < 6.2;
-      const onStatuePath = distToSegment(tx, tz, 0, 0, PARK_MONUMENT.x, PARK_MONUMENT.z) < 3.6;
-      const nearBuilding = PARK_BUILDINGS.some((b) => Math.hypot(tx - b.x, tz - b.z) < 12.2);
-      const onRadialPath = PARK_BUILDINGS.some((b) => distToSegment(tx, tz, 0, 0, b.x, b.z) < 4.8);
-      if (onRingRoad || nearMonument || onStatuePath || nearBuilding || onRadialPath) continue;
-
-      const tree = new THREE.Group();
-      const s = 0.85 + (i % 4) * 0.16;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.28 * s, 2.2 * s, 7), trunkMat);
-      trunk.position.y = 1.1 * s;
-      tree.add(trunk);
-      const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.65 * s, 3.4 * s, 7), i % 2 === 0 ? leafMat : leafMatAlt);
-      crown1.position.y = 3.2 * s;
-      crown1.castShadow = true;
-      tree.add(crown1);
-      const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.15 * s, 2.5 * s, 7), leafMatAlt);
-      crown2.position.y = 4.7 * s;
-      tree.add(crown2);
-      tree.position.set(tx, 0, tz);
-      scene.add(tree);
-    }
-
-    // Subtle Floating Twilight Fireflies
-    const ffGeo = new THREE.BufferGeometry();
-    const ffPos = new Float32Array(90 * 3);
-    for (let i = 0; i < 90; i++) {
+    // Subtle twilight fireflies
+    const ffCount = 90;
+    const ffPos = new Float32Array(ffCount * 3);
+    for (let i = 0; i < ffCount; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = 6 + Math.random() * 44;
       ffPos[i * 3] = Math.cos(a) * r;
-      ffPos[i * 3 + 1] = 1.2 + Math.random() * 4.5;
+      ffPos[i * 3 + 1] = 0.8 + Math.random() * 4.5;
       ffPos[i * 3 + 2] = Math.sin(a) * r;
     }
+    const ffGeo = new THREE.BufferGeometry();
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
     const fireflies = new THREE.Points(
       ffGeo,
-      new THREE.PointsMaterial({ color: 0x99f6e4, size: 0.22, transparent: true, opacity: 0.72 })
+      new THREE.PointsMaterial({ color: 0x99f6e4, size: 0.16, transparent: true, opacity: 0.65 })
     );
     scene.add(fireflies);
 
-    // Explorer Avatar
+    // Minimal Stylized Visitor Avatar
     const avatar = new THREE.Group();
+    const avatarBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.44, 1.25, 14),
+      new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.35 })
+    );
+    avatarBody.position.y = 0.72;
+    avatarBody.castShadow = true;
+    avatar.add(avatarBody);
+    const avatarHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.3, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 })
+    );
+    avatarHead.position.y = 1.68;
+    avatarHead.castShadow = true;
+    avatar.add(avatarHead);
     avatar.position.set(0, 0, 8);
-    const avBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.35, 0.42, 1.25, 16),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
-    );
-    avBody.position.y = 0.78;
-    avBody.castShadow = true;
-    avatar.add(avBody);
-    const avHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
-    );
-    avHead.position.y = 1.66;
-    avatar.add(avHead);
-    const beacon = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.66, 24), glowMat);
-    beacon.rotation.x = -Math.PI / 2;
-    beacon.position.y = 0.14;
-    avatar.add(beacon);
     scene.add(avatar);
 
-    // Click-to-Walk Destination Ripple Marker
+    // Click-to-Walk Glowing Ground Target Marker
     const targetMarker = new THREE.Mesh(
-      new THREE.RingGeometry(0.45, 0.68, 28),
+      new THREE.RingGeometry(0.45, 0.72, 24),
       new THREE.MeshBasicMaterial({ color: 0x5eead4, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
     );
     targetMarker.rotation.x = -Math.PI / 2;
@@ -2333,33 +2372,29 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
     targetMarker.visible = false;
     scene.add(targetMarker);
 
+    // Input State: Click/Tap-to-Walk + WASD/Arrows + Orbit Drag + Pinch/Wheel Zoom
+    const keys = new Set();
     let walkTarget = null;
-
-    // Input Handling (WASD + Click/Tap-to-Walk + Drag-to-Orbit + Touch Pinch-to-Zoom)
-    const keys = {};
-    const onKeyDown = (e) => {
-      const k = e.key.toLowerCase();
-      keys[k] = true;
-      if (k === 'enter' || k === 'e') {
-        const hit =
-          PARK_BUILDINGS.find((b) => Math.hypot(avatar.position.x - b.x, avatar.position.z - b.z) < 10.5) ||
-          (Math.hypot(avatar.position.x - PARK_MONUMENT.x, avatar.position.z - PARK_MONUMENT.z) < 5.0
-            ? PARK_MONUMENT
-            : null);
-        if (hit) onEnterRef.current(hit.id);
-      }
-    };
-    const onKeyUp = (e) => {
-      keys[e.key.toLowerCase()] = false;
-    };
-
     let dragging = false;
     let moved = false;
     let prevX = 0;
     let prevY = 0;
     let pinchDist = null;
+    let lastNearby = null;
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+
+    const onKeyDown = (e) => {
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        keys.add(k);
+        walkTarget = null;
+        targetMarker.visible = false;
+      } else if (k === 'enter' && lastNearby) {
+        onEnterRef.current(lastNearby);
+      }
+    };
+    const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
 
     const onPointerDown = (e) => {
       if (e.pointerType === 'touch' && pinchDist !== null) return;
@@ -2395,7 +2430,7 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
           if (groundHits.length > 0) {
             const pt = groundHits[0].point;
             const r = Math.hypot(pt.x, pt.z);
-            if (r > 4.9 && r < 52) {
+            if (r > 4.9 && r < 54) {
               walkTarget = { x: pt.x, z: pt.z };
               targetMarker.position.set(pt.x, 0.16, pt.z);
               targetMarker.visible = true;
@@ -2407,7 +2442,7 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
     };
     const onWheel = (e) => {
       e.preventDefault();
-      camStateRef.current.dist = Math.max(8, Math.min(34, camStateRef.current.dist + e.deltaY * 0.015));
+      camStateRef.current.dist = Math.max(7, Math.min(40, camStateRef.current.dist + e.deltaY * 0.015));
     };
     const onTouchStart = (e) => {
       if (e.touches.length === 2) {
@@ -2426,7 +2461,7 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        camStateRef.current.dist = Math.max(8, Math.min(34, camStateRef.current.dist + (pinchDist - nextDist) * 0.04));
+        camStateRef.current.dist = Math.max(7, Math.min(40, camStateRef.current.dist + (pinchDist - nextDist) * 0.06));
         pinchDist = nextDist;
       }
     };
@@ -2456,73 +2491,75 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
 
     let animId = 0;
     let frame = 0;
-    let lastNearby = null;
-    const speed = 0.24;
-
     const animate = () => {
       animId = requestAnimationFrame(animate);
       frame++;
+      const tSec = frame * 0.016;
 
-      const fwd = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
-      const strafe = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-      if (fwd !== 0 || strafe !== 0) {
-        walkTarget = null;
-        targetMarker.visible = false;
+      // Keyboard movement relative to camera yaw
+      let moveForward = 0;
+      let moveRight = 0;
+      if (keys.has('w') || keys.has('arrowup')) moveForward += 1;
+      if (keys.has('s') || keys.has('arrowdown')) moveForward -= 1;
+      if (keys.has('d') || keys.has('arrowright')) moveRight += 1;
+      if (keys.has('a') || keys.has('arrowleft')) moveRight -= 1;
+
+      const speed = 0.24;
+      let vx = 0;
+      let vz = 0;
+      if (moveForward !== 0 || moveRight !== 0) {
         const yaw = camStateRef.current.yaw;
-        const moveX = -Math.sin(yaw) * fwd + Math.cos(yaw) * strafe;
-        const moveZ = -Math.cos(yaw) * fwd - Math.sin(yaw) * strafe;
-        const len = Math.hypot(moveX, moveZ) || 1;
-        const nx = avatar.position.x + (moveX / len) * speed;
-        const nz = avatar.position.z + (moveZ / len) * speed;
-        const r = Math.hypot(nx, nz);
-        if (r > 5.0 && r < 52) {
-          avatar.position.x = nx;
-          avatar.position.z = nz;
-          avatar.rotation.y = Math.atan2(moveX, moveZ);
-        }
+        const fx = -Math.sin(yaw);
+        const fz = -Math.cos(yaw);
+        const rx = Math.cos(yaw);
+        const rz = -Math.sin(yaw);
+        vx = fx * moveForward + rx * moveRight;
+        vz = fz * moveForward + rz * moveRight;
+        const len = Math.hypot(vx, vz) || 1;
+        vx = (vx / len) * speed;
+        vz = (vz / len) * speed;
       } else if (walkTarget) {
         const dx = walkTarget.x - avatar.position.x;
         const dz = walkTarget.z - avatar.position.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < 0.35) {
+        if (dist < 0.45) {
           walkTarget = null;
           targetMarker.visible = false;
         } else {
-          const step = Math.min(0.24, dist);
-          const nx = avatar.position.x + (dx / dist) * step;
-          const nz = avatar.position.z + (dz / dist) * step;
-          const r = Math.hypot(nx, nz);
-          if (r > 4.9 && r < 52) {
-            avatar.position.x = nx;
-            avatar.position.z = nz;
-            avatar.rotation.y = Math.atan2(dx, dz);
-          } else {
-            walkTarget = null;
-            targetMarker.visible = false;
-          }
-          const pulse = 1 + Math.sin(frame * 0.14) * 0.18;
-          targetMarker.scale.setScalar(pulse);
+          vx = (dx / dist) * speed;
+          vz = (dz / dist) * speed;
+          targetMarker.scale.setScalar(0.92 + Math.sin(tSec * 5) * 0.14);
         }
       }
 
-      // Animate fountain water, ripples, landmarks, and fireflies
-      const tSec = frame * 0.016;
-      waterDrops.forEach((d) => {
-        const u = d.userData;
-        const prog = (u.phase + tSec * 0.85) % 1;
-        const out = u.r + prog * 0.36;
-        d.position.set(
-          Math.cos(u.angle) * out,
-          u.topY - prog * prog * (u.topY - u.botY),
-          Math.sin(u.angle) * out
-        );
-      });
-      const rip = 1 + ((tSec * 0.45) % 1) * 0.72;
-      rippleRing.scale.setScalar(rip);
-      rippleRing.material.opacity = 0.35 * (1 - ((tSec * 0.45) % 1));
+      if (vx !== 0 || vz !== 0) {
+        const nx = avatar.position.x + vx;
+        const nz = avatar.position.z + vz;
+        const distCenter = Math.hypot(nx, nz);
+        if (distCenter > 4.7 && distCenter < 54) {
+          avatar.position.x = nx;
+          avatar.position.z = nz;
+          avatar.rotation.y = Math.atan2(vx, vz);
+        }
+      }
+
+      // Animate cascading fountain droplets
+      const posArr = dropGeo.attributes.position.array;
+      for (let i = 0; i < dropCount; i++) {
+        const d = dropData[i];
+        d.phase += d.speed;
+        if (d.phase > 1) d.phase -= 1;
+        const rad = d.startR + d.phase * 0.48;
+        const y = d.startY - d.phase * d.phase * (d.startY - d.endY);
+        posArr[i * 3] = Math.cos(d.angle) * rad;
+        posArr[i * 3 + 1] = y;
+        posArr[i * 3 + 2] = Math.sin(d.angle) * rad;
+      }
+      dropGeo.attributes.position.needsUpdate = true;
+
       if (trophyGroup) {
         trophyGroup.rotation.y += 0.015;
-        trophyGroup.position.y = 6.9 + Math.sin(tSec * 1.6) * 0.22;
+        trophyGroup.position.y = 6.2 + Math.sin(tSec * 2.1) * 0.2;
       }
       if (planePivot) planePivot.rotation.y += 0.014;
       if (envelopeGroup) {
@@ -2536,7 +2573,7 @@ function ThreeCityPark({ lang, onEnterPage, onExit3D }) {
       fireflies.rotation.y += 0.0005;
       fireflies.position.y = Math.sin(tSec * 0.9) * 0.25;
 
-      // Update camera smoothly
+      // Smooth Orbit Camera
       const { yaw, pitch, dist } = camStateRef.current;
       const horiz = Math.cos(pitch) * dist;
       const camX = avatar.position.x + Math.sin(yaw) * horiz;
@@ -2736,7 +2773,6 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
   const t = TRANSLATIONS[lang].employers;
   return (
     <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-12">
-      {/* Header Card */}
       <div className="p-7 sm:p-10 rounded-3xl bg-[#1E2229] border border-[#2A303B] flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="space-y-2.5">
           <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
@@ -2764,12 +2800,10 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
         </div>
       </div>
 
-      {/* Summary */}
       <p className="text-sm sm:text-base text-[#CBD5E1] leading-relaxed max-w-3xl">
         {EMPLOYER_DATA.summary[lang]}
       </p>
 
-      {/* Experience & IT Projects */}
       <section className="space-y-4">
         <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.expTitle}</h3>
         <div className="space-y-4">
@@ -2792,7 +2826,6 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
         </div>
       </section>
 
-      {/* Education */}
       <section className="space-y-4">
         <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.eduTitle}</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2807,7 +2840,6 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
         </div>
       </section>
 
-      {/* Chronological 2027 Hackathons */}
       <section className="space-y-4">
         <div>
           <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.hackTitle}</h3>
@@ -2828,7 +2860,6 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
         </div>
       </section>
 
-      {/* Skills & Languages */}
       <section className="space-y-4">
         <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.skillsTitle}</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -2877,7 +2908,6 @@ function PhotographyPage({ lang, onNavigateContact }) {
         </button>
       </div>
 
-      {/* Category Pills */}
       <div className="flex flex-wrap items-center gap-2">
         {Object.entries(t.filters).map(([key, label]) => (
           <button
@@ -2894,7 +2924,6 @@ function PhotographyPage({ lang, onNavigateContact }) {
         ))}
       </div>
 
-      {/* Gallery Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {visible.map((item) => (
           <button
@@ -2920,7 +2949,6 @@ function PhotographyPage({ lang, onNavigateContact }) {
 
       <p className="text-xs font-mono text-[#64748B]">{t.mediaNote}</p>
 
-      {/* Lightbox Modal */}
       {activeItem && (
         <div
           onClick={() => setActiveItem(null)}
@@ -3039,7 +3067,11 @@ function TravelsPage({ lang }) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setMoonTrueScale((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/50 text-xs text-[#CBD5E1]"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition ${
+              moonTrueScale
+                ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/60 text-[#5EEAD4]'
+                : 'bg-[#1E2229] border-[#2A303B] hover:border-[#5EEAD4]/50 text-[#CBD5E1]'
+            }`}
           >
             <Icons.Moon className="w-3.5 h-3.5 text-[#5EEAD4]" />
             <span>{moonTrueScale ? t.moonScaleReal : t.moonScaleClose}</span>
@@ -3077,6 +3109,7 @@ function TravelsPage({ lang }) {
         onSelectDest={setSelectedDest}
         moonTrueScale={moonTrueScale}
         autoRotate={autoRotate}
+        loadingText={t.loadingMap}
       />
 
       {/* Selected Destination Detail */}
@@ -3457,6 +3490,7 @@ function AIConcierge({ lang, onNavigate, onEnable3D, open, setOpen }) {
   const t = TRANSLATIONS[lang].ai;
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([]);
+  const continentCount = useMemo(() => new Set(TRAVEL_DESTINATIONS.map((d) => d.region)).size, []);
 
   useEffect(() => {
     setMessages([{ role: 'bot', text: TRANSLATIONS[lang].ai.greeting }]);
@@ -3497,8 +3531,8 @@ function AIConcierge({ lang, onNavigate, onEnable3D, open, setOpen }) {
     } else if (q.includes('travel') || q.includes('reise') || q.includes('globe')) {
       text =
         lang === 'en'
-          ? 'Joel has explored 26+ countries & regions across 4 continents — check out the interactive 4K Earth-Moon globe!'
-          : 'Joel hat über 26 Länder & Regionen auf 4 Kontinenten bereist — schau dir den interaktiven 4K-Globus an!';
+          ? `Joel has visited ${TRAVEL_DESTINATIONS.length} countries & regions across ${continentCount} continents — explore the interactive 4K Earth-Moon globe!`
+          : `Joel hat ${TRAVEL_DESTINATIONS.length} Länder & Regionen auf ${continentCount} Kontinenten bereist — entdecke den interaktiven 4K-Globus!`;
       action = { label: TRANSLATIONS[lang].nav.travels, run: () => onNavigate('travels') };
     }
 
@@ -3737,7 +3771,6 @@ function PortfolioApp() {
 
   const t = TRANSLATIONS[lang];
 
-  // Sync URL Hash for Browser Back/Forward & Shareable Direct Links (#employers, #3d, etc.)
   useEffect(() => {
     const onHashChange = () => {
       const next = readInitialRoute();
@@ -3802,7 +3835,6 @@ function PortfolioApp() {
 
   return (
     <div className="min-h-screen bg-[#16191E] text-[#F1F5F9] font-sans selection:bg-[#5EEAD4]/25 selection:text-[#5EEAD4]">
-      {/* Top Navigation Bar */}
       <header className="fixed top-0 left-0 right-0 h-16 z-40 bg-[#16191E]/88 backdrop-blur-md border-b border-[#2A303B]/75 px-4 sm:px-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
@@ -3946,7 +3978,6 @@ function PortfolioApp() {
         )}
       </main>
 
-      {/* Bottom-Left Return to 3D Park Pill (when entered via a 3D landmark) */}
       {!is3DMode && cameFrom3D && (
         <button
           onClick={() => {
@@ -3983,7 +4014,6 @@ function PortfolioApp() {
         onOpenAI={() => setAiOpen(true)}
       />
 
-      {/* Impressum & Privacy Modal */}
       {showImpressum && (
         <div
           onClick={() => setShowImpressum(false)}
@@ -4008,7 +4038,6 @@ function PortfolioApp() {
         </div>
       )}
 
-      {/* Privacy-Safe Bilingual Printable CV Modal */}
       {showCV && (
         <div
           onClick={() => setShowCV(false)}

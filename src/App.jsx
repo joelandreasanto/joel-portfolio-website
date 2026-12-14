@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import FamilyTree from './FamilyTree';
 
 /* ============================================================================
    1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
@@ -4204,6 +4205,20 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+  const [isFamilyRoute, setIsFamilyRoute] = useState(
+     () => window.location.hash.replace('#', '').toLowerCase() === 'family'
+   );
+
+   useEffect(() => {
+     const onHashChange = () => {
+       setIsFamilyRoute(window.location.hash.replace('#', '').toLowerCase() === 'family');
+     };
+     window.addEventListener('hashchange', onHashChange);
+     return () => window.removeEventListener('hashchange', onHashChange);
+   }, []);
+   if (isFamilyRoute) {
+     return <FamilyTree/>;
+   }
   return (
     <ErrorBoundary>
       <PortfolioApp />

@@ -1,0 +1,163 @@
+/* ============================================================================
+   TOURIST TRAP — DECK B: TRAVEL DIARY (22 cards, warm gold postcard, Section 6)
+   Scams, disasters, windfalls & stories.
+   `to`: 'pool' = Airport Lounge jackpot pool, 'bank' = leaves the game.
+   Fines, fees and scams feed the pool; repairs go to the bank.
+   ============================================================================ */
+
+export const TRAVEL_DIARY_DECK = [
+  {
+    id: 'td-camera-jackpot',
+    no: 1,
+    title: 'Travel Insurance Camera Jackpot',
+    text: 'Your stolen camera is reimbursed in full. Collect $350.',
+    effect: { type: 'collect', amount: 350 },
+  },
+  {
+    id: 'td-shoe-shine',
+    no: 2,
+    title: 'Istanbul Shoe-Shine Scam',
+    text: 'A friendly guy drops his brush. You hand it back, he shines your sneakers as a "gift", then demands $30.',
+    effect: { type: 'pay', amount: 30, to: 'pool', scam: true },
+  },
+  {
+    id: 'td-cousins-tailor',
+    no: 3,
+    title: 'Tuk-Tuk "Cousin\'s Tailor" Detour',
+    text: 'Buy an overpriced itchy suit to escape. Pay $100.',
+    effect: { type: 'pay', amount: 100, to: 'pool', scam: true },
+  },
+  {
+    id: 'td-monk-bracelet',
+    no: 4,
+    title: 'Fake Monk Bracelet',
+    text: 'Someone slips a "lucky" bracelet on your wrist and demands a $50 donation.',
+    effect: { type: 'pay', amount: 50, to: 'pool', scam: true },
+  },
+  {
+    id: 'td-decimal-mistake',
+    no: 5,
+    title: 'Currency Decimal Mistake',
+    text: 'You accidentally tipped $120 instead of $12. Pay $100 into the Lounge Pool.',
+    effect: { type: 'pay', amount: 100, to: 'pool' },
+  },
+  {
+    id: 'td-resort-fee',
+    no: 6,
+    title: 'Hidden Resort Fee',
+    text: 'Pay $35 per Attraction you own.',
+    effect: { type: 'payPerAttraction', amount: 35, to: 'pool', scam: true },
+  },
+  {
+    id: 'td-ticket-inspector',
+    no: 7,
+    title: 'Train Ticket Inspector',
+    text: 'Caught without a validated regional ticket. Pay $80 and take 1 Red Flag.',
+    effect: { type: 'pay', amount: 80, to: 'pool', redFlag: 'Ticket dodging on a regional train' },
+  },
+  {
+    id: 'td-dumpling-vlog',
+    no: 8,
+    title: 'Viral Dumpling Vlog',
+    text: 'Your midnight vlog of a hidden $2 dumpling alley hit 2M views. The tourism board pays you a $100 licensing fee.',
+    effect: { type: 'collect', amount: 100 },
+  },
+  {
+    id: 'td-eu261',
+    no: 9,
+    title: 'EU261 Flight Delay Payout',
+    text: 'The compensation actually went through. Collect $250.',
+    effect: { type: 'collect', amount: 250 },
+  },
+  {
+    id: 'td-drone-shot',
+    no: 10,
+    title: 'Viral Sunset Drone Shot',
+    text: 'Collect $50 from every other player.',
+    effect: { type: 'collectFromEach', amount: 50 },
+  },
+  {
+    id: 'td-lounge-heist',
+    no: 11,
+    title: 'Airport Lounge Buffet Heist',
+    text: 'You snuck into the First-Class lounge for 6 hours. Collect $75 in saved meal money.',
+    effect: { type: 'collect', amount: 75 },
+  },
+  {
+    id: 'td-vat-refund',
+    no: 12,
+    title: 'Duty-Free VAT Refund',
+    text: 'Approved at the gate. Collect $150.',
+    effect: { type: 'collect', amount: 150 },
+  },
+  {
+    id: 'td-flash-flood',
+    no: 13,
+    title: 'Flash Flood Damage',
+    text: 'A coastal storm hits your sites. Pay $40 per VIP upgrade level you own.',
+    effect: { type: 'payPerUpgradeLevel', amount: 40, to: 'bank', disaster: true },
+  },
+  {
+    id: 'td-roof-leak',
+    no: 14,
+    title: 'Monsoon Roof Leak',
+    text: 'Pay $25 per Attraction you own for emergency repairs.',
+    effect: { type: 'payPerAttraction', amount: 25, to: 'bank', disaster: true },
+  },
+  {
+    id: 'td-street-food',
+    no: 15,
+    title: 'Street Food Roulette',
+    text: 'Tourist clinic visit. Pay $75.',
+    effect: { type: 'pay', amount: 75, to: 'pool' },
+  },
+  {
+    id: 'td-pickpocket',
+    no: 16,
+    title: 'Pickpocket on the Metro',
+    text: 'Lose $90 (it goes to the Lounge Pool).',
+    effect: { type: 'pay', amount: 90, to: 'pool', scam: true },
+  },
+  {
+    id: 'td-airport-water',
+    no: 17,
+    title: 'Overpriced Airport Water',
+    text: 'Pay $20 into the Lounge Pool.',
+    effect: { type: 'pay', amount: 20, to: 'pool', scam: true },
+  },
+  {
+    id: 'td-lost-luggage',
+    no: 18,
+    title: 'Lost Luggage Reimbursement',
+    text: 'The airline pays $125 for your delayed bags.',
+    effect: { type: 'collect', amount: 125 },
+  },
+  {
+    id: 'td-haggling',
+    no: 19,
+    title: 'Souvenir Haggling Masterclass',
+    text: 'Collect $80 in saved cash.',
+    effect: { type: 'collect', amount: 80 },
+  },
+  {
+    id: 'td-tour-guide-fine',
+    no: 20,
+    title: 'Unlicensed Tour Guide Fine',
+    text: 'Pay $60 and take 1 Red Flag.',
+    effect: { type: 'pay', amount: 60, to: 'pool', redFlag: 'Unlicensed tour guiding' },
+  },
+  {
+    id: 'td-dinner-split',
+    no: 21,
+    title: 'Group Dinner Split Drama',
+    text: 'Everyone owes you $35 for covering the restaurant bill.',
+    effect: { type: 'collectFromEach', amount: 35 },
+  },
+  {
+    id: 'td-blog-sponsorship',
+    no: 22,
+    title: 'Travel Blog Sponsorship',
+    text: 'Collect $200.',
+    effect: { type: 'collect', amount: 200 },
+  },
+];

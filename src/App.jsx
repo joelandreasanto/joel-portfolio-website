@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import FamilyTree from './FamilyTree';
+
+// Tourist Trap board game (#tourist-trap): lives entirely in src/tourist-trap/, loaded on demand.
+const TouristTrap = lazy(() => import('./tourist-trap/TouristTrap.jsx'));
 
 /* ============================================================================
    1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
@@ -168,6 +171,16 @@ const Icons = {
       <circle cx="12" cy="10" r="2.5" />
     </IconBase>
   ),
+  Dice: (p) => (
+    <IconBase {...p}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none" />
+    </IconBase>
+  ),
 };
 
 /* ============================================================================
@@ -184,6 +197,7 @@ const TRANSLATIONS = {
       travels: 'Travels',
       about: 'About Me',
       contact: 'Contact',
+      game: 'Tourist Trap',
       mode3d: '3D Park',
       mode2d: '2D Mode',
       returnPark: 'Return to 3D Park',
@@ -358,6 +372,7 @@ const TRANSLATIONS = {
       travels: 'Reisen',
       about: 'Über mich',
       contact: 'Kontakt',
+      game: 'Tourist Trap',
       mode3d: '3D Park',
       mode2d: '2D Modus',
       returnPark: 'Zurück zum 3D Park',
@@ -3448,6 +3463,20 @@ function Sidebar({ open, pinned, onClose, onTogglePin, lang, setLang, page, is3D
                 </button>
               );
             })}
+            {/* Tourist Trap board game: its own hash route, handled by the top-level App */}
+            <a
+              href="#tourist-trap"
+              onClick={() => {
+                if (!pinned) onClose();
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm transition text-[#CBD5E1] hover:bg-[#1E2229] hover:text-[#F1F5F9]"
+            >
+              <Icons.Dice className="w-4 h-4" />
+              <span>{t.game}</span>
+              <span className="ml-auto rounded-full border border-[#5EEAD4]/40 px-1.5 py-px font-mono text-[9px] uppercase tracking-wider text-[#5EEAD4]">
+                Beta
+              </span>
+            </a>
           </nav>
         </div>
 
@@ -4233,12 +4262,15 @@ export default function App() {
     const h = window.location.hash.replace('#', '').toLowerCase();
     return h === 'private' || h === 'family';
   };
+  const isGameHash = () => window.location.hash.replace('#', '').toLowerCase() === 'tourist-trap';
 
   const [isPrivateRoute, setIsPrivateRoute] = useState(isPrivateHash);
+  const [isGameRoute, setIsGameRoute] = useState(isGameHash);
 
   useEffect(() => {
     const onHashChange = () => {
       setIsPrivateRoute(isPrivateHash());
+      setIsGameRoute(isGameHash());
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -4246,6 +4278,16 @@ export default function App() {
 
   if (isPrivateRoute) {
     return <FamilyTree />;
+  }
+
+  if (isGameRoute) {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#0B0D11]" />}>
+          <TouristTrap />
+        </Suspense>
+      </ErrorBoundary>
+    );
   }
 
   return (

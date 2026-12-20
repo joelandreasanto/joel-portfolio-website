@@ -122,7 +122,7 @@ export default function SoundControl({ prefs, onSetPref }) {
           <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 text-xs text-[#CBD5E1]">
             <span>
               Biome soundscapes
-              <span className="block text-[11px] text-[#64748B]">Waves, wind, birds or chatter where your traveler stands</span>
+              <span className="block text-[11px] text-[#64748B]">Waves, birds, bells, traffic or the terminal where your traveler stands</span>
             </span>
             <input type="checkbox" checked={ambience} onChange={(e) => onSetPref('ambience', e.target.checked)} className="h-4 w-4 shrink-0 accent-[#5EEAD4]" />
           </label>

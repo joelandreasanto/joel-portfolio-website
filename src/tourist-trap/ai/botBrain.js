@@ -181,6 +181,13 @@ function decide(g, p, d) {
     }
     case 'charter':
       return { type: 'DECIDE', by, decisionId: d.id, choice: cash >= d.fee + reserve + 150 ? 'pay' : 'stay' };
+    // Patch 4A story steps: draw, read and carry out the card; roll the meter, then pay.
+    case 'drawCard':
+      return { type: 'DECIDE', by, decisionId: d.id, choice: 'draw' };
+    case 'card':
+      return { type: 'DECIDE', by, decisionId: d.id, choice: 'continue' };
+    case 'fare':
+      return { type: 'DECIDE', by, decisionId: d.id, choice: d.rolled ? 'pay' : 'roll' };
     default:
       return null;
   }
@@ -259,6 +266,7 @@ export function chooseBotAction(g) {
   const p = currentPlayer(g);
   if (!p.isBot || p.bankrupt) return null;
   if (g.turn.phase === 'preRoll') return preRollAction(g, p);
+  if (g.turn.phase === 'moving') return { type: 'STEP', by: p.id, all: true };
   if (g.turn.phase === 'postRoll') return botProposal(g, p, reserveOf) || managementAction(g, p);
   return null;
 }
@@ -286,6 +294,7 @@ export function chooseAutopilotAction(g, playerId) {
   }
   if (currentPlayer(g).id !== playerId) return null;
   if (g.turn.phase === 'preRoll') return { type: 'ROLL', by: p.id };
+  if (g.turn.phase === 'moving') return { type: 'STEP', by: p.id, all: true };
   if (g.turn.phase === 'postRoll') return { type: 'END_TURN', by: p.id };
   return null;
 }

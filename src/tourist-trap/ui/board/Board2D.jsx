@@ -8,6 +8,9 @@
    shared with the 3D world so both views always show the same spot.
    With the Ownership Map on, every owned tile is tinted and outlined in its
    owner's color (the legend is drawn by GameTable, shared with 3D).
+   Patch 4A: a roll walked by hand lights its path (numbered steps) and
+   pulses the destination; clicking one of those tiles walks there. The
+   deck to draw from pulses in the centre and takes the click.
    ============================================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -139,8 +142,11 @@ function usePanZoom(baseBox) {
  * @param {number|null} props.selectedTile
  * @param {(index:number)=>void} props.onSelectTile
  * @param {boolean} [props.ownershipMap] tint owned tiles in their owner's color
+ * @param {number[]} [props.path] tiles still ahead of a hand-walked roll (last = destination)
+ * @param {'boardingPass'|'travelDiary'|null} [props.drawDeck] the deck waiting to be drawn from
+ * @param {(deck:string)=>void} [props.onDeckClick]
  */
-export default function Board2D({ game, display, selectedTile, onSelectTile, ownershipMap = false }) {
+export default function Board2D({ game, display, selectedTile, onSelectTile, ownershipMap = false, path = [], drawDeck = null, onDeckClick }) {
   const { board } = game;
   const geometry = useMemo(() => computeBoardGeometry(board.sides, board.tilesPerSide), [board.sides, board.tilesPerSide]);
 
@@ -218,7 +224,7 @@ export default function Board2D({ game, display, selectedTile, onSelectTile, own
         aria-label="Tourist Trap board"
       >
         <polygon points={outerPoints} fill="#0F1217" stroke="#232833" strokeWidth="2" />
-        <BoardCenter game={game} innerApothem={innerApothem} innerPolygon={innerPolygon} />
+        <BoardCenter game={game} innerApothem={innerApothem} innerPolygon={innerPolygon} drawDeck={drawDeck} onDeckClick={onDeckClick} />
 
         {board.tiles.map((tile) => {
           const own = game.ownership[tile.index] || null;
@@ -233,6 +239,8 @@ export default function Board2D({ game, display, selectedTile, onSelectTile, own
               setColor={tile.setId ? setColorById[tile.setId] : null}
               isHighlighted={!current.bankrupt && current.position === tile.index}
               isSelected={selectedTile === tile.index}
+              pathStep={path.indexOf(tile.index) + 1}
+              isDestination={path.length > 0 && path[path.length - 1] === tile.index}
               loungePool={game.loungePool}
               gateBonus={gateBonus}
               onSelect={handleSelect}

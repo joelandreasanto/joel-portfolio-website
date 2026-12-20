@@ -7,6 +7,8 @@
    never offers the gondola. Only landing on a station does (tileEffects.js),
    or a Teleférico Pass played from a corner before rolling (reducer.js).
    Shortcuts (gondola, Fast-Travel, teleports) never pay the allowance.
+   Patch 4A: a dice move can be walked by hand, tile by tile (STEP actions,
+   the 'moving' phase); Auto-Move and bots still walk it in one go.
    ============================================================================ */
 
 import { DEPARTURE_EXACT_MULTIPLIER } from '../config/rules.js';
@@ -46,38 +48,70 @@ export function oppositeStation(g, index) {
   return index === north ? south : north;
 }
 
-/** Starts a dice-driven move of `steps` tiles. */
+/**
+ * Starts a dice-driven move of `steps` tiles. Patch 4A: unless the roll asked
+ * for Auto-Move (g.turn.autoMove), the traveler now walks the path by hand:
+ * the turn waits in the 'moving' phase until STEP actions cover every tile.
+ */
 export function startDiceMotion(g, playerId, { steps, diceTotal, face }) {
+  const player = getPlayer(g, playerId);
   g.turn.motion = {
     playerId,
     remaining: steps,
+    total: steps,
+    from: player.position,
     source: 'dice',
     diceTotal,
     face: face || null,
     path: [],
   };
+  if (g.turn.autoMove === false && steps > 0) {
+    g.turn.phase = 'moving';
+    return;
+  }
   continueMotion(g);
 }
 
+/** Tiles still ahead of a hand-walked move, in order (the last one is the destination). */
+export function motionPath(g) {
+  const m = g.turn.motion;
+  if (!m) return [];
+  const player = getPlayer(g, m.playerId);
+  const n = g.board.size;
+  return Array.from({ length: m.remaining }, (_, i) => (player.position + i + 1) % n);
+}
+
 /**
- * Walks the motion to its last step and lands. Stations passed on the way are
- * just walked through: the gondola is offered only to a traveler who lands on
- * one (see resolveTile).
+ * Walks `count` steps of the open motion (all of them by default). Passing
+ * Departure Gate pays the allowance on the way; the last step lands.
+ * Stations passed on the way are just walked through: the gondola is offered
+ * only to a traveler who lands on one (see resolveTile).
  */
-export function continueMotion(g) {
+export function stepMotion(g, count = Infinity) {
   const m = g.turn.motion;
   if (!m) return;
   const player = getPlayer(g, m.playerId);
   const n = g.board.size;
-  while (m.remaining > 0) {
+  const walked = [];
+  let left = Math.max(1, Math.min(m.remaining, count));
+  while (left > 0 && m.remaining > 0) {
     player.position = (player.position + 1) % n;
     m.remaining -= 1;
+    left -= 1;
     m.path.push(player.position);
+    walked.push(player.position);
     if (player.position === 0) passDepartureGate(g, player.id, { exact: m.remaining === 0 });
   }
-  recordMove(g, player.id, m.path, 'walk');
+  recordMove(g, player.id, walked, 'walk');
+  if (m.remaining > 0) return;
   g.turn.motion = null;
+  if (g.turn.phase === 'moving') g.turn.phase = 'resolving';
   land(g, player.id, { arrivedBy: m.source, diceTotal: m.diceTotal, face: m.face });
+}
+
+/** Walks the whole motion to its last step and lands (Auto-Move, bots, the autopilot). */
+export function continueMotion(g) {
+  stepMotion(g, Infinity);
 }
 
 /** Glides across the aerial gondola to the opposite station (no Start allowance, no tile effect there). */

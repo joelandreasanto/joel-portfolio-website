@@ -4,6 +4,12 @@
    Die, Teleférico, Border Control, Souvenir Duty, Clinic, Fast-Travel, Swap
    Itineraries, Emergency Charter, Foreign Jail and the live auction, plus a
    notice when trade offers are waiting for the viewer.
+
+   Patch 4A: every choice names its trigger at the top and shows ownership
+   and the immediate cost on each button (ChoiceButton); the hand-walked
+   move (Step / Walk to the destination / Auto-Move); the active card draw,
+   the face-up card with its Continue button and the taxi / exchange fare
+   (Roll for Fare, then Pay); End Turn waits for the traveler.
    ============================================================================ */
 
 import { FULL_SET_MULTIPLIER, UTILITY_MULTIPLIERS, VIP_TIERS } from '../../config/economy.js';
@@ -18,12 +24,16 @@ import {
   RED_FLAG_SURCHARGE,
 } from '../../config/rules.js';
 import { auctionReserve } from '../../engine/auction.js';
+import { CARD_BY_ID } from '../../engine/cardEffects.js';
+import { motionPath } from '../../engine/movement.js';
+import { cardActionLabel, fareCopy, tilePreview, tileTitle } from '../../engine/previews.js';
 import { playerColorHex } from '../../config/theme.js';
-import { bailAmount, cashOfPlayer, keepCount, redFlagCount, tileAt } from '../../engine/selectors.js';
+import { bailAmount, cashOfPlayer, departureBonus, keepCount, redFlagCount, tileAt } from '../../engine/selectors.js';
 import { incomingOffers } from '../../engine/trading.js';
 import AuctionPanel from '../auction/AuctionPanel.jsx';
 import { GlyphIcon } from '../board/LandmarkGlyph.jsx';
 import Button from '../common/Button.jsx';
+import ChoiceButton from '../common/ChoiceButton.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -119,54 +129,49 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
     case 'flightDie': {
       const target = tileAt(game, d.target);
       const here = tileAt(game, d.from);
+      const flight = d.face === 'flight';
+      const go = tilePreview(game, player.id, d.target);
+      const stay = tilePreview(game, player.id, d.from, { diceTotal: d.diceTotal });
+      const passes = d.target < d.from;
       return (
-        <Prompt
-          kicker={d.face === 'flight' ? '✈️ Brass Flight Die' : '🚕 Express Taxi'}
-          title={`${d.face === 'flight' ? 'Fly' : 'Hop'} ahead to ${target.name}?`}
-          actions={
-            <>
-              <Button variant="primary" onClick={() => decide('go')}>
-                {d.face === 'flight' ? 'Fly there' : 'Hop there'}
-              </Button>
-              <Button variant="ghost" onClick={() => decide('stay')}>
-                Stay at {here.short}
-              </Button>
-            </>
-          }
-        >
-          {d.target < d.from ? 'You will pass Departure Gate on the way. ' : ''}
-          Only the tile you finish on takes effect.
+        <Prompt kicker={flight ? '✈️ Brass Flight Die · Flight face' : '🚕 Brass Flight Die · Express Taxi face'} title={`${flight ? 'Fly' : 'Hop'} ahead or stay?`}>
+          <div className="mt-2 space-y-2">
+            <ChoiceButton
+              primary
+              label={`${flight ? 'Fly' : 'Hop'} to ${tileTitle(target)}`}
+              detail={`${go.summary}${passes ? ` · passes Departure Gate (+${money(departureBonus(game))})` : ''}`}
+              tone={go.tone}
+              onClick={() => decide('go')}
+            />
+            <ChoiceButton label={`Stay on ${tileTitle(here)}`} detail={stay.summary} tone={stay.tone} onClick={() => decide('stay')} />
+          </div>
+          <span className="mt-2 block text-xs text-[#94A3B8]">Only the tile you finish on takes effect.</span>
         </Prompt>
       );
     }
 
-    case 'teleferico':
+    case 'teleferico': {
+      const dest = tileAt(game, d.to);
+      const station = tileAt(game, d.station);
+      const hasPass = keepCount(player, 'teleferico') > 0;
+      const rideDetail = `${tileTitle(dest)} · opposite station, no fee there · no Start allowance`;
       return (
-        <Prompt
-          kicker="🚡 La Paz Teleférico"
-          title={`Ride the gondola across to ${tileAt(game, d.to).name}?`}
-          actions={
-            <>
-              {keepCount(player, 'teleferico') > 0 && (
-                <Button variant="primary" onClick={() => decide('ride-pass')}>
-                  Use Teleférico Pass
-                </Button>
-              )}
-              <Button variant={keepCount(player, 'teleferico') > 0 ? 'secondary' : 'primary'} disabled={cash < d.fare} onClick={() => decide('ride-pay')}>
-                Ride for {money(d.fare)}
-              </Button>
-              <Button variant="ghost" onClick={() => decide('stay')}>
-                Stay here
-              </Button>
-            </>
-          }
-        >
-          You landed on the station, so you may ride across to the opposite station.
-          <span className="mt-1.5 block rounded-lg border border-[#FBBF24]/35 bg-[#FBBF24]/[0.07] px-2 py-1 text-xs font-medium text-[#FDE68A]">
-            No $200 Start allowance: shortcuts bypass customs, even across Departure Gate.
-          </span>
+        <Prompt kicker="🚡 La Paz Teleférico · you landed on a station" title="Ride the gondola or stay?">
+          <div className="mt-2 space-y-2">
+            {hasPass && <ChoiceButton primary label={`Ride to ${tileTitle(dest)} with your Pass`} detail={`${rideDetail} · free with the Pass`} tone="good" onClick={() => decide('ride-pass')} />}
+            <ChoiceButton
+              primary={!hasPass}
+              disabled={cash < d.fare}
+              label={`Ride to ${tileTitle(dest)} · ${money(d.fare)} fare`}
+              detail={cash < d.fare ? `You need ${money(d.fare)} in cash` : rideDetail}
+              tone="fee"
+              onClick={() => decide('ride-pay')}
+            />
+            <ChoiceButton label={`Stay on ${tileTitle(station)}`} detail={tilePreview(game, player.id, d.station).summary} tone="free" onClick={() => decide('stay')} />
+          </div>
         </Prompt>
       );
+    }
 
     case 'border': {
       const flags = redFlagCount(player);
@@ -230,44 +235,53 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
         />
       );
 
-    case 'fastTravel':
+    case 'fastTravel': {
+      const from = tileAt(game, d.from);
       return (
-        <Prompt
-          kicker="✈️ Airport Fast-Travel"
-          title={`Fly to another of your hubs for ${money(d.fee)}?`}
-          actions={
-            <>
-              {d.options.map((i) => (
-                <Button key={i} variant="secondary" disabled={cash < d.fee} onClick={() => decide('fly', i)}>
-                  Fly to {tileAt(game, i).code}
-                </Button>
-              ))}
-              <Button variant="ghost" onClick={() => decide('stay')}>
-                Stay
-              </Button>
-            </>
-          }
-        >
-          <span className="text-xs text-[#94A3B8]">
+        <Prompt kicker={`✈️ Airport Hub · you landed on your own hub ${from.code}`} title={`Fast-Travel to another of your hubs for ${money(d.fee)}?`}>
+          <div className="mt-2 space-y-2">
+            {d.options.map((i) => (
+              <ChoiceButton
+                key={i}
+                disabled={cash < d.fee}
+                label={`Fly to ${tileTitle(tileAt(game, i))}`}
+                detail={`Owned by you · ${money(d.fee)} boarding fee · no Start allowance`}
+                tone="fee"
+                onClick={() => decide('fly', i)}
+              />
+            ))}
+            <ChoiceButton label={`Stay at ${tileTitle(from)}`} detail="Owned by you · no fee" tone="own" onClick={() => decide('stay')} />
+          </div>
+          <span className="mt-2 block text-xs text-[#94A3B8]">
             Own {FAST_TRAVEL_MIN_HUBS}+ hubs to fly between your own airports for {money(FAST_TRAVEL_FEE)} · once per turn · No Start bonus
           </span>
         </Prompt>
       );
+    }
 
     case 'swap':
       return (
-        <Prompt
-          kicker="🔀 Swap Itineraries"
-          title="Who do you swap board positions with?"
-          actions={d.options.map((id) => {
-            const other = game.players.find((p) => p.id === id);
-            return (
-              <Button key={id} variant="secondary" onClick={() => decide('swap', id)}>
-                <span style={{ color: playerColorHex(other.color) }}>●</span> {other.name} · {tileAt(game, other.position).short}
-              </Button>
-            );
-          })}
-        />
+        <Prompt kicker="🔀 Swap Itineraries card" title="Who do you swap board positions with?">
+          <div className="mt-2 space-y-2">
+            {d.options.map((id) => {
+              const other = game.players.find((p) => p.id === id);
+              const there = tilePreview(game, player.id, other.position);
+              return (
+                <ChoiceButton
+                  key={id}
+                  label={
+                    <>
+                      <span style={{ color: playerColorHex(other.color) }}>●</span> Swap with {other.name}
+                    </>
+                  }
+                  detail={`You move to ${tileTitle(tileAt(game, other.position))} · ${there.summary} (no fee on a swap)`}
+                  tone={there.tone}
+                  onClick={() => decide('swap', id)}
+                />
+              );
+            })}
+          </div>
+        </Prompt>
       );
 
     case 'charter':
@@ -289,9 +303,102 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
         />
       );
 
+    case 'drawCard': {
+      const pass = d.deck === 'boardingPass';
+      return (
+        <Prompt
+          kicker={pass ? '🎫 Boarding Pass tile' : '📔 Travel Diary tile'}
+          title={`Draw a ${pass ? 'Boarding Pass' : 'Travel Diary'} card`}
+          actions={
+            <Button variant="primary" onClick={() => decide('draw')}>
+              {pass ? '🎫' : '📔'} Draw the card
+            </Button>
+          }
+        >
+          Click the glowing deck on the board, or draw here.
+        </Prompt>
+      );
+    }
+
+    case 'card': {
+      const card = CARD_BY_ID[d.cardId];
+      if (!card) return null;
+      return (
+        <Prompt
+          kicker={d.deck === 'boardingPass' ? '🎫 Boarding Pass' : '📔 Travel Diary'}
+          title={card.title}
+          actions={
+            <Button variant="primary" onClick={() => decide('continue')}>
+              {cardActionLabel(game, player.id, card)}
+            </Button>
+          }
+        >
+          {card.text}
+        </Prompt>
+      );
+    }
+
+    case 'fare':
+      return <FarePrompt game={game} d={d} decide={decide} />;
+
     default:
       return null;
   }
+}
+
+function FarePrompt({ game, d, decide }) {
+  const copy = fareCopy(game, d);
+  return (
+    <Prompt
+      kicker={copy.kicker}
+      title={d.rolled ? `Fare: ${money(d.rolled.fee)}` : copy.title}
+      tone="warn"
+      actions={
+        d.rolled ? (
+          <Button variant="primary" onClick={() => decide('pay')}>
+            Pay {money(d.rolled.fee)}
+          </Button>
+        ) : (
+          <Button variant="primary" onClick={() => decide('roll')}>
+            🎲 Roll for Fare
+          </Button>
+        )
+      }
+    >
+      {d.rolled ? `Rolled ${d.rolled.dice.join(' + ')} → ${copy.formula.replace(/^\S+/, String(d.rolled.pips))} = ${money(d.rolled.fee)}.` : copy.story}
+    </Prompt>
+  );
+}
+
+/** Patch 4A: the hand-walked dice move. */
+function StepControls({ game, player, dispatch, autoMove, onSetAutoMove }) {
+  const path = motionPath(game);
+  if (!path.length) return null;
+  const dest = path[path.length - 1];
+  const preview = tilePreview(game, player.id, dest, { diceTotal: game.turn.motion?.diceTotal });
+  const by = player.id;
+  return (
+    <Prompt kicker={`🚶 Walk your roll · ${path.length} tile${path.length === 1 ? '' : 's'} to go`} title={`Destination: ${tileTitle(tileAt(game, dest))}`}>
+      <span className="block text-xs text-[#CBD5E1]">{preview.summary}</span>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="primary" onClick={() => dispatch({ type: 'STEP', by })} title="Space or → also steps">
+          Step ▶ <span className="hidden font-mono text-[10px] opacity-70 sm:inline">Space</span>
+        </Button>
+        {path.length > 1 && (
+          <Button variant="secondary" onClick={() => dispatch({ type: 'STEP', by, all: true })} title="Enter also walks all the way">
+            Walk to {tileAt(game, dest).short} <span className="hidden font-mono text-[10px] opacity-70 sm:inline">Enter</span>
+          </Button>
+        )}
+      </div>
+      <p className="mt-2 text-[11px] text-[#94A3B8]">Or click the next tile (or the glowing destination) on the board.</p>
+      {onSetAutoMove && (
+        <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-[#CBD5E1]">
+          <input type="checkbox" checked={autoMove} onChange={(e) => onSetAutoMove(e.target.checked)} className="h-4 w-4 accent-[#5EEAD4]" />
+          Auto-Move (walk every roll automatically)
+        </label>
+      )}
+    </Prompt>
+  );
 }
 
 function RollControls({ game, player, dispatch }) {
@@ -368,7 +475,7 @@ function waitingText(seatStatus, player, text) {
  * @param {(player: object) => boolean} [props.isMine] seats this device plays (default: every human)
  * @param {object} [props.seatStatus] online rooms: presence per seat
  */
-export default function TurnPanel({ game, dispatch, onOpenDrawer, onInspect, handoffTo, viewerId, onOpenTrades, isMine = (p) => !p.isBot, seatStatus = null }) {
+export default function TurnPanel({ game, dispatch, onOpenDrawer, onInspect, handoffTo, viewerId, onOpenTrades, isMine = (p) => !p.isBot, seatStatus = null, autoMove = false, onSetAutoMove = null }) {
   const front = game.pending[0];
   const current = game.players[game.turn.current];
   const waitingOffers = viewerId ? incomingOffers(game, viewerId).length : 0;
@@ -386,14 +493,29 @@ export default function TurnPanel({ game, dispatch, onOpenDrawer, onInspect, han
   } else if (!isMine(current)) {
     body = <Waiting player={current} text={waitingText(seatStatus, current, game.turn.phase === 'postRoll' ? 'is managing their portfolio…' : 'is on the move…')} />;
   } else if (game.turn.phase === 'preRoll') {
-    body = <RollControls game={game} player={current} dispatch={dispatch} />;
-  } else if (game.turn.phase === 'postRoll') {
     body = (
       <div className="space-y-2">
+        <RollControls game={game} player={current} dispatch={dispatch} />
+        {onSetAutoMove && (
+          <label className="flex cursor-pointer items-center justify-center gap-2 text-xs text-[#94A3B8]">
+            <input type="checkbox" checked={autoMove} onChange={(e) => onSetAutoMove(e.target.checked)} className="h-3.5 w-3.5 accent-[#5EEAD4]" />
+            Auto-Move
+          </label>
+        )}
+      </div>
+    );
+  } else if (game.turn.phase === 'moving') {
+    body = <StepControls game={game} player={current} dispatch={dispatch} autoMove={autoMove} onSetAutoMove={onSetAutoMove} />;
+  } else if (game.turn.phase === 'postRoll') {
+    const here = tileAt(game, current.position);
+    body = (
+      <div className="space-y-2">
+        <p className="text-center text-xs text-[#94A3B8]">
+          Standing on <span className="font-semibold text-[#E2E8F0]">{tileTitle(here)}</span>. Take your time: inspect the board, upgrade VIP tiers, mortgage or propose a trade.
+        </p>
         <Button variant="primary" size="lg" className="w-full" onClick={() => dispatch({ type: 'END_TURN', by: current.id })}>
-          End turn
+          End turn ⏭
         </Button>
-        <p className="text-center text-xs text-[#64748B]">Upgrade full sets, mortgage or exchange bills any time before you hand over.</p>
       </div>
     );
   } else {

@@ -35,11 +35,18 @@
    sun to moon; soft PCF shadows (4096 px on desktops) in a tight frustum
    that follows the camera's focus; textures at the renderer's full
    anisotropy; the Ownership Map overlay; and .glb models from the manifest.
+
+   Patch 4A: the Owner Tile Glow shows in every camera mode (softer at street
+   level), the path of a hand-walked roll glows (board/boardMesh.js), the
+   deck to draw from glows on its pedestal and takes the click
+   (onDeckClick), and street-view hologram labels float above nearby tiles
+   (board/holoLabels.js). Landmarks, terrain and the camera are untouched.
    ============================================================================ */
 
 import * as THREE from 'three';
 import { createBiomeRing } from './biomes/biomeRing.js';
 import { createBoard } from './board/boardMesh.js';
+import { createHoloLabels } from './board/holoLabels.js';
 import { createCameraRig } from './camera.js';
 import { createCenterpiece } from './centerpiece/centerpiece.js';
 import { createEmotes } from './emotes.js';
@@ -89,7 +96,7 @@ export function webglAvailable() {
 /**
  * @param {HTMLElement} container
  * @param {object} game initial engine state
- * @param {{onTileClick?:(index:number)=>void, onError?:(error:Error)=>void, onSky?:(sky:{stage:string, moonPhaseName:string, moonIllumination:number})=>void}} callbacks
+ * @param {{onTileClick?:(index:number)=>void, onDeckClick?:(deck:string)=>void, onError?:(error:Error)=>void, onSky?:(sky:{stage:string, moonPhaseName:string, moonIllumination:number})=>void}} callbacks
  * @param {{manifest?:{landmarks:object, foliage:object}}} [options] .glb models to load (world/models/modelLoader.js)
  */
 export function createWorld(container, game, callbacks = {}, { manifest = null } = {}) {
@@ -148,7 +155,8 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
   const centerpiece = createCenterpiece(layout);
   const teleferico = createTeleferico(game.board, layout);
   const night = createNightLights(game.board, layout, landmarks);
-  scene.add(ring.group, board.group, centerpiece.group, teleferico.group, landmarks.group, night.group);
+  const holo = createHoloLabels(layout);
+  scene.add(ring.group, board.group, centerpiece.group, teleferico.group, landmarks.group, night.group, holo.group);
   const tokens = createTokens(scene, layout, teleferico);
   const emotes = createEmotes(scene);
   const rig = createCameraRig(camera, canvas, layout);
@@ -170,6 +178,8 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     shadows: true,
     ownershipMap: false,
     mapFade: 0,
+    path: [],
+    drawDeck: null,
     active: false,
     disposed: false,
     clock: { value: game.world.clockMs, at: performance.now() },
@@ -195,6 +205,11 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     const rect = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
+    const deck = state.drawDeck ? centerpiece.pickDeck(raycaster) : null;
+    if (deck) {
+      callbacks.onDeckClick?.(deck);
+      return;
+    }
     const index = board.pick(raycaster.ray);
     if (index === null) return;
     if (state.viewerId && roam.walkTo(state.viewerId, index, raycaster.ray)) return;
@@ -288,10 +303,13 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
       selectedIndex: state.selected,
       gateBonus: state.gateBonus,
       time: elapsed,
-      ownershipMap: state.mapFade * (1 - rig.blend),
+      // Patch 4A: the Owner Tile Glow stays on at street level, a little softer.
+      ownershipMap: state.mapFade * (1 - 0.35 * rig.blend),
+      path: state.path,
     });
     state.mapFade = damp(state.mapFade, state.ownershipMap ? 1 : 0, 8, dt);
-    centerpiece.update(dt, cycle.lights);
+    centerpiece.update(dt, cycle.lights, elapsed);
+    holo.update(dt, g, state.viewerId, camera, rig.blend);
     teleferico.update(elapsed, tokens);
     landmarks.update(elapsed, cycle);
     ring.update(elapsed, camera);
@@ -366,7 +384,7 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     scene,
     camera,
     /** Feeds the latest engine state and the animated display positions. */
-    update(nextGame, { display, viewerId, followId, selected, gateBonus }) {
+    update(nextGame, { display, viewerId, followId, selected, gateBonus, path = [], drawDeck = null }) {
       if (nextGame.world.clockMs !== state.clock.value) state.clock = { value: nextGame.world.clockMs, at: performance.now() };
       state.game = nextGame;
       state.display = display;
@@ -374,6 +392,9 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
       state.followId = followId;
       state.selected = selected;
       state.gateBonus = gateBonus;
+      state.path = path;
+      state.drawDeck = drawDeck;
+      centerpiece.setDrawDeck(drawDeck);
       tokens.sync(nextGame, display);
       centerpiece.sync(nextGame);
       // Quick-chat emotes float up from the sender's token.
@@ -384,10 +405,11 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
       }
     },
     /**
-     * @param {{camera?:'overview'|'third'|'first'|'street', shadows?:boolean, ownershipMap?:boolean}} view
+     * @param {{camera?:'overview'|'third'|'first'|'street', shadows?:boolean, ownershipMap?:boolean, holoLabels?:boolean}} view
      */
-    setView({ camera: mode, shadows, ownershipMap }) {
+    setView({ camera: mode, shadows, ownershipMap, holoLabels }) {
       if (mode) rig.setMode(mode);
+      if (typeof holoLabels === 'boolean') holo.setEnabled(holoLabels);
       if (typeof ownershipMap === 'boolean') state.ownershipMap = ownershipMap;
       if (typeof shadows === 'boolean' && shadows !== state.shadows) {
         state.shadows = shadows;
@@ -440,6 +462,7 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
       tokens.dispose();
       sky.dispose();
       board.dispose();
+      holo.dispose();
       centerpiece.dispose();
       teleferico.dispose();
       landmarks.dispose();

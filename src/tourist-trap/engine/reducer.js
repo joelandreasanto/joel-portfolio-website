@@ -4,8 +4,12 @@
    mutated (each action works on a copy-on-write draft). Invalid actions
    return the previous state with `lastError` set.
 
-   Turn flow:  preRoll ─ROLL→ resolving ─(queue empty)→ postRoll ─END_TURN→ next
+   Turn flow:  preRoll ─ROLL→ [moving ─STEP…→] resolving ─(queue empty)→ postRoll ─END_TURN→ next
    Doubles / Red-Eye Sprint send resolving back to preRoll.
+   Patch 4A: a roll without Auto-Move waits in 'moving' while the traveler
+   walks the path tile by tile (STEP); the turn never ends by itself, only
+   with END_TURN; card tiles ask for an active draw, the drawn card waits
+   for Continue, and the taxi / exchange fare is rolled before it is billed.
    Anytime actions (any traveler, any turn): EXCHANGE, UPGRADE_SET,
    SELL_UPGRADE, MORTGAGE, UNMORTGAGE, LEGAL_FIXER, IMMUNITY_SCRUB, the Trade
    & Offer Table (PROPOSE / RESPOND / WITHDRAW_TRADE), PLACE_BID during a live
@@ -29,6 +33,7 @@ import {
 } from './banking.js';
 import { oppositeIndex } from './boardGenerator.js';
 import { auctionDue, closeAuction, placeBid, startAuction } from './auction.js';
+import { CARD_BY_ID, drawCard, resolveCard } from './cardEffects.js';
 import { botQuip, postChat } from './chat.js';
 import { canDeclareBankruptcy, checkGameOver, declareBankruptcy, endTrip } from './debt.js';
 import { frontDecision, pushDecision, requestPayment } from './decisions.js';
@@ -40,13 +45,14 @@ import {
   recordMove,
   rideTeleferico,
   startDiceMotion,
+  stepMotion,
   teleport,
 } from './movement.js';
 import { immunityScrub, legalFixer, spendKeepCard } from './passport.js';
 import { grantTile, mortgageTile, sellUpgrade, unmortgageTile, upgradeSet } from './properties.js';
 import { roll2d6, rollD6, rollFlightDie } from './rng.js';
-import { keepCount, ownerOf, redFlagCount, tileAt } from './selectors.js';
-import { resolveTile } from './tileEffects.js';
+import { forwardDistance, keepCount, ownerOf, redFlagCount, tileAt } from './selectors.js';
+import { resolveFare, resolveTile } from './tileEffects.js';
 import { proposeTrade, pruneTrades, pruneVouchers, respondTrade, withdrawTrade } from './trading.js';
 import { roundStart, tickClock } from './worldEvents.js';
 
@@ -62,6 +68,7 @@ export function freshTurn(current, round) {
     telefericoUsed: false,
     fastTravelUsed: false,
     motion: null,
+    autoMove: true,
     lastFeeRoll: null,
     lastUtilityRoll: null,
     lastBorderRoll: null,
@@ -246,7 +253,8 @@ function takeFront(g, decisionId, by) {
 
 /* ── Rolling ────────────────────────────────────────────────────────────── */
 
-function doRoll(g, p) {
+function doRoll(g, p, autoMove) {
+  g.turn.autoMove = autoMove;
   const r = roll2d6(g);
   const face = g.settings.flightDie ? rollFlightDie(g) : null;
   const steps = r.total + (face ? face.steps : 0);
@@ -426,6 +434,22 @@ function resolveDecision(g, d, action) {
       return;
     }
 
+    case 'drawCard': {
+      if (choice !== 'draw') throw new RuleError('Draw the card');
+      drawCard(g, p.id, d.deck);
+      return;
+    }
+
+    case 'card': {
+      if (choice !== 'continue') throw new RuleError('Read the card, then continue');
+      resolveCard(g, p.id, d.cardId);
+      return;
+    }
+
+    case 'fare':
+      resolveFare(g, d, choice);
+      return;
+
     case 'charter': {
       if (choice === 'pay') {
         if (cashOf(p) < d.fee) throw new RuleError('Not enough cash for the charter');
@@ -454,7 +478,11 @@ function resolveDecision(g, d, action) {
 
 /** Bookkeeping after every state change: lapsed offers, the game-over check, the turn machine. */
 function afterChange(g) {
-  g.pending = g.pending.filter((d) => !getPlayer(g, d.playerId).bankrupt);
+  g.pending = g.pending.filter((d) => {
+    if (!getPlayer(g, d.playerId).bankrupt) return true;
+    if (d.type === 'card' && !CARD_BY_ID[d.cardId]?.keepable) g.decks[d.deck].discard.push(d.cardId); // never lose a drawn card
+    return false;
+  });
   pruneVouchers(g);
   pruneTrades(g);
   checkGameOver(g);
@@ -477,7 +505,8 @@ function applyAction(g, action) {
   switch (action.type) {
     case 'ROLL': {
       const p = assertTurn(g, action.by, 'preRoll');
-      withFollowUps(g, () => doRoll(g, p));
+      // Bots, the autopilot and older clients send no flag: they walk in one go.
+      withFollowUps(g, () => doRoll(g, p, action.autoMove !== false));
       break;
     }
 
@@ -513,6 +542,19 @@ function applyAction(g, action) {
       break;
     }
 
+    case 'STEP': {
+      // Walk the open dice move: one tile, `steps` tiles, or straight `to` a tile on the path.
+      const p = assertTurn(g, action.by, 'moving');
+      const m = g.turn.motion;
+      if (!m) throw new RuleError('Nothing to walk');
+      let steps = Number.isInteger(action.steps) ? action.steps : 1;
+      if (Number.isInteger(action.to)) steps = forwardDistance(g, p.position, action.to);
+      if (action.all) steps = m.remaining;
+      if (steps < 1 || steps > m.remaining) throw new RuleError(`Walk 1 to ${m.remaining} tile${m.remaining === 1 ? '' : 's'} ahead`);
+      withFollowUps(g, () => stepMotion(g, steps));
+      break;
+    }
+
     case 'END_TURN': {
       assertTurn(g, action.by, 'postRoll');
       endTurn(g);
@@ -536,7 +578,15 @@ function applyAction(g, action) {
       payWithBills(g, d.playerId, action.bills, d.amount, to, { category: d.category, reason: d.reason, tileIndex: d.tileIndex });
       g.pending.shift();
       recordPaymentStats(g, d);
-      if (d.to.kind === 'player') {
+      if (d.to.kind === 'player' && d.category === 'rent' && Number.isInteger(d.tileIndex)) {
+        // Patch 4A: "Nomad Nia paid $80 to jojoooo at Petra" (the action callout reads this line).
+        const site = tileAt(g, d.tileIndex);
+        log(g, `💸 ${getPlayer(g, d.playerId).name} paid ${fmt(d.amount)} to ${getPlayer(g, d.to.id).name} at ${site.kind === 'airport' ? site.code : site.short}.`, {
+          playerId: d.playerId,
+          tone: 'bad',
+          kind: 'payment',
+        });
+      } else if (d.to.kind === 'player') {
         log(g, `💸 ${getPlayer(g, d.playerId).name} pays ${getPlayer(g, d.to.id).name} ${fmt(d.amount)}: ${d.reason}.`, {
           playerId: d.playerId,
           tone: 'bad',

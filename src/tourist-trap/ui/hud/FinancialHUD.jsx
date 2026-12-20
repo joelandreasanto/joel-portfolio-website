@@ -11,6 +11,7 @@ import { cashOfPlayer, keepCount, portfolioValue, vouchersHeldBy } from '../../e
 import Button from '../common/Button.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
 import BillTray from '../wallet/BillTray.jsx';
+import CashDeltas from './CashDeltas.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
@@ -50,7 +51,10 @@ export default function FinancialHUD({ game, playerId, humans, onSwitchViewer, o
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl border border-[#2A303B] bg-[#0F1217] p-2">
           <MicroLabel tone="dim">Cash</MicroLabel>
-          <p className="font-mono text-base font-semibold text-[#5EEAD4]">{money(cash)}</p>
+          <p className="relative inline-block font-mono text-base font-semibold text-[#5EEAD4]">
+            {money(cash)}
+            <CashDeltas key={p.id} value={cash} className="left-0 bottom-full mb-0.5" />
+          </p>
         </div>
         <div className="rounded-xl border border-[#2A303B] bg-[#0F1217] p-2">
           <MicroLabel tone="dim">Portfolio</MicroLabel>

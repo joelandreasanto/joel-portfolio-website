@@ -6,6 +6,8 @@
    the viewer's cash, with badges for unread chat and waiting offers.
    ============================================================================ */
 
+import CashDeltas from './CashDeltas.jsx';
+
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 function RailButton({ onClick, label, title, tone = 'ghost', disabled = false, children, badge = 0 }) {
@@ -37,10 +39,11 @@ function RailButton({ onClick, label, title, tone = 'ghost', disabled = false, c
  * @param {() => void} props.onExpand
  * @param {{ label: string, title: string, icon: string, tone: string, onClick: () => void }|null} props.primary
  * @param {number|null} props.cash the viewer's cash (null when nobody plays from this device)
+ * @param {string|null} [props.cashOwner] whose cash it is (a new owner restarts the delta chips)
  * @param {number} [props.chatUnread]
  * @param {number} [props.offersWaiting]
  */
-export default function SidebarRail({ onExpand, primary, cash, chatUnread = 0, offersWaiting = 0 }) {
+export default function SidebarRail({ onExpand, primary, cash, cashOwner = null, chatUnread = 0, offersWaiting = 0 }) {
   return (
     <nav className="flex h-full flex-col items-center gap-2 py-1" aria-label="Collapsed table panel">
       <RailButton onClick={onExpand} label="Expand" title="Expand the side panel" badge={chatUnread + offersWaiting}>
@@ -64,7 +67,10 @@ export default function SidebarRail({ onExpand, primary, cash, chatUnread = 0, o
       {cash !== null && (
         <div className="flex w-[52px] flex-col items-center gap-0.5 rounded-xl border border-[#2A303B] bg-[#0F1217] px-0.5 py-2 text-center" title="Your cash">
           <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#64748B]">Cash</span>
-          <span className="whitespace-nowrap font-mono text-[10px] font-semibold leading-tight tracking-tight text-[#5EEAD4]">{money(cash)}</span>
+          <span className="relative whitespace-nowrap font-mono text-[10px] font-semibold leading-tight tracking-tight text-[#5EEAD4]">
+            {money(cash)}
+            <CashDeltas key={cashOwner ?? 'none'} value={cash} size="sm" className="left-1/2 bottom-full mb-1 -translate-x-1/2" />
+          </span>
         </div>
       )}
     </nav>

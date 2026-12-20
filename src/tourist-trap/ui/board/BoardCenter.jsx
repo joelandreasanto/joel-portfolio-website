@@ -3,6 +3,7 @@
    Atlas-grid table center with the wordmark, Lounge jackpot pool, dice tray,
    the two deck pedestals and the live seasonal headline. In Phase 4 this
    becomes the sunken conversation pit with the brass meridian globe.
+   Patch 4A: the deck a traveler must draw from glows and takes the click.
    ============================================================================ */
 
 import { CYCLE_LENGTH_MS, DAY_LENGTH_MS } from '../../config/rules.js';
@@ -11,13 +12,33 @@ import { activeEvent, worldPhase } from '../../engine/selectors.js';
 import { DiceGroup } from '../hud/DiceTray.jsx';
 import { GlyphPaths } from './LandmarkGlyph.jsx';
 
-function DeckPile({ x, y, w, label, count, kind }) {
+function DeckPile({ x, y, w, label, count, kind, glow = false, onClick }) {
   const isPass = kind === 'boardingPass';
   const h = w * 0.62;
   const color = isPass ? PALETTE.boardingPass : PALETTE.travelDiary;
   const layers = Math.min(4, Math.max(1, Math.ceil(count / 6)));
   return (
-    <g transform={`translate(${x} ${y})`}>
+    <g
+      transform={`translate(${x} ${y})`}
+      onClick={glow ? () => onClick?.(kind) : undefined}
+      style={{ cursor: glow ? 'pointer' : undefined }}
+      role={glow ? 'button' : undefined}
+      aria-label={glow ? `Draw a ${isPass ? 'Boarding Pass' : 'Travel Diary'} card` : undefined}
+    >
+      {glow && (
+        <rect
+          className="tt-deck-glow"
+          x={-w / 2 - w * 0.12}
+          y={-h / 2 - w * 0.12}
+          width={w * 1.24 + 6}
+          height={h + w * 0.24 + 6}
+          rx={w * 0.12}
+          fill={color}
+          fillOpacity={0.18}
+          stroke={color}
+          strokeWidth={2.2}
+        />
+      )}
       {Array.from({ length: layers }, (_, i) => (
         <rect
           key={i}
@@ -75,7 +96,7 @@ function SkyDial({ x, y, r, game }) {
   );
 }
 
-export default function BoardCenter({ game, innerApothem, innerPolygon }) {
+export default function BoardCenter({ game, innerApothem, innerPolygon, drawDeck = null, onDeckClick }) {
   const A = innerApothem;
   const ev = activeEvent(game);
   const points = innerPolygon.map((p) => p.join(',')).join(' ');
@@ -119,8 +140,8 @@ export default function BoardCenter({ game, innerApothem, innerPolygon }) {
 
       <DiceGroup roll={game.lastRoll} flightDie={game.settings.flightDie} size={A * 0.14} y={-A * 0.06} />
 
-      <DeckPile x={-A * 0.36} y={A * 0.28} w={deckW} label="BOARDING PASS" count={bp} kind="boardingPass" />
-      <DeckPile x={A * 0.36} y={A * 0.28} w={deckW} label="TRAVEL DIARY" count={td} kind="travelDiary" />
+      <DeckPile x={-A * 0.36} y={A * 0.28} w={deckW} label="BOARDING PASS" count={bp} kind="boardingPass" glow={drawDeck === 'boardingPass'} onClick={onDeckClick} />
+      <DeckPile x={A * 0.36} y={A * 0.28} w={deckW} label="TRAVEL DIARY" count={td} kind="travelDiary" glow={drawDeck === 'travelDiary'} onClick={onDeckClick} />
       <SkyDial x={0} y={A * 0.24} r={A * 0.06} game={game} />
 
       {ev && (

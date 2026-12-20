@@ -13,6 +13,7 @@
      • cypress and olive clusters in the pit's corners, on the garden floor
        strictly inside the pit wall (Patch 3),
      • the Boarding Pass and Travel Diary decks on turned stone pedestals
+       (Patch 4A: the deck to draw from glows and takes the click)
        (each stack is as tall as the cards left to draw).
    ============================================================================ */
 
@@ -572,6 +573,36 @@ export function createCenterpiece(layout) {
     warm.push(light);
   }
 
+  // Patch 4A: the deck a traveler must draw from glows on its pedestal (a halo ring and a soft
+  // column of light) and takes the click; pedestals and stacks are the pick targets.
+  const glows = {};
+  const pickTargets = [];
+  for (const [deck, sign] of [['boardingPass', -1], ['travelDiary', 1]]) {
+    const color = deck === 'boardingPass' ? 0x5eead4 : 0xe8b75a;
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.05, 0.06, 10, 40),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.set(sign * pedR, FLOOR_Y + 1.32, 0);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.95, 2.6, 28, 1, true),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
+    );
+    beam.position.set(sign * pedR, FLOOR_Y + 2.4, 0);
+    halo.visible = false;
+    beam.visible = false;
+    group.add(halo, beam);
+    glows[deck] = { halo, beam };
+    // An invisible box around pedestal and stack: an easy target to click from above or the side.
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.4, 2), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.set(sign * pedR, FLOOR_Y + 1.2, 0);
+    hit.userData.deck = deck;
+    group.add(hit);
+    pickTargets.push(hit);
+  }
+  let glowDeck = null;
+
   function setStack(deck, count) {
     const h = Math.max(0.02, count * CARD_THICKNESS);
     const stack = decks[deck];
@@ -585,9 +616,28 @@ export function createCenterpiece(layout) {
       setStack('boardingPass', game.decks.boardingPass.draw.length);
       setStack('travelDiary', game.decks.travelDiary.draw.length);
     },
-    update(dt, lights = 0) {
+    update(dt, lights = 0, time = 0) {
       globeGroup.userData.sphere.rotation.y += dt * ((Math.PI * 2) / 90);
       for (const l of warm) l.intensity = lights * 14;
+      for (const [deck, g] of Object.entries(glows)) {
+        const on = deck === glowDeck;
+        g.halo.visible = on;
+        g.beam.visible = on;
+        if (!on) continue;
+        const beat = 0.5 + 0.5 * Math.sin(time * 4.5);
+        g.halo.material.opacity = 0.55 + 0.45 * beat;
+        g.halo.scale.setScalar(1 + 0.08 * beat);
+        g.beam.material.opacity = 0.08 + 0.12 * beat;
+      }
+    },
+    /** Patch 4A: which deck glows for a draw (or null). */
+    setDrawDeck(deck) {
+      glowDeck = deck || null;
+    },
+    /** The deck under a raycaster, or null. */
+    pickDeck(raycaster) {
+      const hit = raycaster.intersectObjects(pickTargets, false)[0];
+      return hit ? hit.object.userData.deck : null;
     },
     dispose() {
       floorMat.map.dispose();
@@ -596,6 +646,11 @@ export function createCenterpiece(layout) {
       flowers.material.dispose();
       globeGroup.userData.mapTex.dispose();
       deckFaces.forEach((t) => t.dispose());
+      Object.values(glows).forEach((g) => {
+        g.halo.material.dispose();
+        g.beam.material.dispose();
+      });
+      pickTargets.forEach((m) => m.material.dispose());
       baked.materials.forEach((m) => m.dispose());
       // Rim trees share the cached species geometry (biomes/trees.js disposes it).
       rimTrees.dispose();

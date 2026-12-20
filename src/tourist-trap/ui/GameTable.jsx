@@ -11,21 +11,33 @@
    In an online room (`online` prop) this browser controls only its own
    seat: everyone else, human or bot, is shown as waiting, with presence.
    The table's sound (Foley and biome soundscapes) runs from here too.
+
+   Patch 4A: the turn's feel and transparency. A roll is walked by hand
+   (Space / → / Enter or a click on the path; Auto-Move walks it for you),
+   the board dock carries Roll / Step / End Turn, the dice tumble over the
+   board, every action gets a 2-second callout, the story overlay shows the
+   deck to draw from, the face-up card and the taxi / exchange fare before
+   any bill, the Current Tile card follows the active traveler, and the
+   gear opens Live Settings mid-game.
    ============================================================================ */
 
 import { Suspense, lazy, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useGameAudio } from '../audio/useGameAudio.js';
 import { LEGAL_FIXER_FEE } from '../config/rules.js';
 import { canDeclareBankruptcy } from '../engine/debt.js';
+import { motionPath } from '../engine/movement.js';
 import { cashOfPlayer, departureBonus } from '../engine/selectors.js';
 import { incomingOffers } from '../engine/trading.js';
 import { useAnimatedPositions } from '../hooks/useAnimatedPositions.js';
+import { useStepKeys } from '../hooks/useStepKeys.js';
 import { useTurnAlert } from '../hooks/useTurnAlert.js';
 import Board2D from './board/Board2D.jsx';
 import BoardToolbar from './board/BoardToolbar.jsx';
 import OwnershipLegend from './board/OwnershipLegend.jsx';
-import CardReveal from './cards/CardReveal.jsx';
 import ChatPanel from './chat/ChatPanel.jsx';
+import ActionCallout from './hud/ActionCallout.jsx';
+import CurrentTileCard from './hud/CurrentTileCard.jsx';
+import DiceRollOverlay from './hud/DiceRollOverlay.jsx';
 import FinancialHUD from './hud/FinancialHUD.jsx';
 import GameOverPanel from './hud/GameOverPanel.jsx';
 import IncomeToasts from './hud/IncomeToasts.jsx';
@@ -33,12 +45,15 @@ import PlayerRoster from './hud/PlayerRoster.jsx';
 import SeasonalBanner from './hud/SeasonalBanner.jsx';
 import SidebarRail from './hud/SidebarRail.jsx';
 import TopBar from './hud/TopBar.jsx';
+import TurnDock from './hud/TurnDock.jsx';
 import TurnPanel from './hud/TurnPanel.jsx';
 import LedgerPanel from './ledger/LedgerPanel.jsx';
 import PassportModal from './passport/PassportModal.jsx';
 import PortfolioPanel from './property/PortfolioPanel.jsx';
 import TileInspector from './property/TileInspector.jsx';
 import TripReceipt from './receipt/TripReceipt.jsx';
+import LiveSettings from './settings/LiveSettings.jsx';
+import StoryOverlay from './story/StoryOverlay.jsx';
 import TradeInbox from './trade/TradeInbox.jsx';
 import TradeTable from './trade/TradeTable.jsx';
 import ExchangeDesk from './wallet/ExchangeDesk.jsx';
@@ -91,7 +106,8 @@ function actingHuman(game, isMine) {
     return owner && isMine(owner) ? owner : null;
   }
   const cur = game.players[game.turn.current];
-  return isMine(cur) && !cur.bankrupt && (game.turn.phase === 'preRoll' || game.turn.phase === 'postRoll') ? cur : null;
+  const phase = game.turn.phase;
+  return isMine(cur) && !cur.bankrupt && (phase === 'preRoll' || phase === 'moving' || phase === 'postRoll') ? cur : null;
 }
 
 /** Phones and small screens open on the 2D board; desktops on the 3D table. */
@@ -131,7 +147,7 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
   const [passportFor, setPassportFor] = useState(null);
   const [viewerPick, setViewerPick] = useState(null);
   const [tab, setTab] = useState('portfolio');
-  const [cardSeen, setCardSeen] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [lastHumanActor, setLastHumanActor] = useState(null);
   const [overDismissed, setOverDismissed] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -155,17 +171,51 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
   const canAct = Boolean(viewer) && game.status === 'playing';
 
   // Human actions go through here so pass-and-play can tell when the device changes hands.
+  // Patch 4A: a roll carries this device's Auto-Move choice (off: the traveler walks it by hand).
+  const autoMove = Boolean(prefs.autoMove);
   const act = useCallback(
     (action) => {
       if (action.by) setLastHumanActor(action.by);
-      dispatch(action);
+      dispatch(action.type === 'ROLL' && action.autoMove === undefined ? { ...action, autoMove } : action);
     },
-    [dispatch],
+    [dispatch, autoMove],
   );
   const handoffTo = multiHuman && acting && lastHumanActor && lastHumanActor !== acting.id ? acting.name : null;
 
   /* ------------------------------------------------------------ board */
   const display = useAnimatedPositions(game);
+  // Patch 4A: the hand-walked roll. Its path and destination glow on both boards; a click walks there.
+  const moving = game.turn.phase === 'moving' && game.status === 'playing';
+  const walker = moving ? game.players[game.turn.current] : null;
+  const myWalk = Boolean(walker) && isMine(walker) && !game.pending.length;
+  const pathAhead = useMemo(() => (moving ? motionPath(game) : []), [moving, game]);
+  const walk = useCallback((step) => walker && act({ type: 'STEP', by: walker.id, ...step }), [walker, act]);
+  useStepKeys(myWalk && !settingsOpen, () => walk({}), () => walk({ all: true }));
+  // Auto-Move switched on halfway through a walk finishes it.
+  const setAutoMove = (on) => {
+    onSetPref('autoMove', on);
+    if (on && myWalk) walk({ all: true });
+  };
+  const setLivePref = (key, value) => (key === 'autoMove' ? setAutoMove(value) : onSetPref(key, value));
+  const onBoardTile = useCallback(
+    (index) => {
+      if (myWalk && pathAhead.includes(index)) walk({ to: index });
+      else setSelectedTile(index);
+    },
+    [myWalk, pathAhead, walk],
+  );
+  // The deck to draw from pulses on both boards; a click on it draws.
+  const drawDecision = game.pending[0]?.type === 'drawCard' ? game.pending[0] : null;
+  const drawOwner = drawDecision ? game.players.find((p) => p.id === drawDecision.playerId) : null;
+  const drawDeck = drawDecision?.deck ?? null;
+  const onDeckClick = useCallback(
+    (deck) => {
+      if (drawDecision && drawOwner && isMine(drawOwner) && deck === drawDecision.deck) {
+        act({ type: 'DECIDE', by: drawOwner.id, decisionId: drawDecision.id, choice: 'draw' });
+      }
+    },
+    [drawDecision, drawOwner, isMine, act],
+  );
   const boardView = worldOff ? '2d' : (prefs.boardView ?? defaultBoardView());
   // Once built, the 3D table stays mounted (paused) so switching back is instant.
   if (boardView === '3d' && !worldLoaded) setWorldLoaded(true);
@@ -242,11 +292,6 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
     });
   };
 
-  /* ---------------------------------------------------------- card */
-  const lastCard = game.lastCard && game.lastCard.seq > cardSeen ? game.lastCard : null;
-  const lastCardSeq = game.lastCard?.seq ?? 0;
-  const dismissCard = useCallback(() => setCardSeen(lastCardSeq), [lastCardSeq]);
-  const cardPlayer = lastCard ? game.players.find((p) => p.id === lastCard.playerId) : null;
   const localSeats = game.players.filter(isMine).length;
 
   /* -------------------------------------------- collapsed sidebar rail */
@@ -263,21 +308,36 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
       if (current.inJail) return { label: 'Jail', icon: '⛓', tone: 'warn', title: 'In Foreign Jail: open the panel to roll, pay bail or use immunity', onClick: expandSidebar };
       return { label: 'Roll', icon: '🎲', tone: 'primary', title: 'Roll the dice', onClick: () => act({ type: 'ROLL', by: current.id }) };
     }
+    if (game.turn.phase === 'moving') return { label: 'Step', icon: '▶', tone: 'primary', title: 'Walk one tile (Space)', onClick: () => act({ type: 'STEP', by: current.id }) };
     if (game.turn.phase === 'postRoll') return { label: 'End', icon: '⏭', tone: 'primary', title: 'End your turn', onClick: () => act({ type: 'END_TURN', by: current.id }) };
     return null;
   })();
+  const dockPlayer = acting && acting.id === current.id && !game.pending.length ? acting : null;
+  const activeId = current && !current.bankrupt ? current.id : null;
+  const activeIndex = activeId ? (display[activeId]?.index ?? current.position) : null;
+  const botSpeed = online ? online.botSpeed : prefs.botSpeed;
+  const setBotSpeed = online ? (online.isOwner ? online.onSetBotSpeed : null) : (speed) => onSetPref('botSpeed', speed);
 
   const passportPlayer = passportFor ? game.players.find((p) => p.id === passportFor) : null;
   const over = game.status === 'over';
 
   return (
     <div className="tt-root flex min-h-screen flex-col bg-[#0B0D11] text-[#F1F5F9] lg:h-screen lg:overflow-hidden">
-      <TopBar game={game} prefs={prefs} onSetPref={onSetPref} onExit={onExit} onEndTrip={() => dispatch({ type: 'END_TRIP' })} online={online} />
+      <TopBar game={game} prefs={prefs} onSetPref={onSetPref} onExit={onExit} onEndTrip={() => dispatch({ type: 'END_TRIP' })} onOpenSettings={() => setSettingsOpen(true)} online={online} />
 
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         <main className="relative aspect-square max-h-[78vh] w-full shrink-0 overflow-hidden lg:aspect-auto lg:max-h-none lg:min-h-0 lg:flex-1">
           <div className={boardView === '2d' ? 'h-full w-full' : 'hidden'}>
-            <Board2D game={game} display={display} selectedTile={selectedTile} onSelectTile={setSelectedTile} ownershipMap={ownershipMap} />
+            <Board2D
+              game={game}
+              display={display}
+              selectedTile={selectedTile}
+              onSelectTile={onBoardTile}
+              ownershipMap={ownershipMap}
+              path={pathAhead}
+              drawDeck={drawDeck}
+              onDeckClick={onDeckClick}
+            />
           </div>
           {worldLoaded && !worldOff && (
             <div className={boardView === '3d' ? 'absolute inset-0' : 'hidden'}>
@@ -289,8 +349,12 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
                     viewerId={viewerId}
                     followId={followId}
                     selectedTile={selectedTile}
-                    onSelectTile={setSelectedTile}
+                    onSelectTile={onBoardTile}
                     gateBonus={gateBonus}
+                    path={pathAhead}
+                    drawDeck={drawDeck}
+                    onDeckClick={onDeckClick}
+                    holoLabels={prefs.holoLabels !== false}
                     active={boardView === '3d'}
                     cameraMode={cameraMode}
                     shadows={shadows}
@@ -314,11 +378,23 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
                 onChangeView={(id) => onSetPref('boardView', id)}
               />
             </div>
-            {ownershipMap && <OwnershipLegend game={game} />}
+            {ownershipMap && <OwnershipLegend game={game} viewerId={viewerId} />}
           </div>
           <SeasonalBanner game={game} />
+          <ActionCallout game={game} />
+          {game.status === 'playing' && (
+            <CurrentTileCard
+              game={game}
+              playerId={activeId}
+              index={activeIndex}
+              onInspect={setSelectedTile}
+              className={boardView === '3d' ? 'left-2 top-[7.25rem]' : 'left-2 top-9'}
+            />
+          )}
           <IncomeToasts game={game} isMine={isMine} namedOwner={localSeats > 1} />
-          <CardReveal lastCard={lastCard} player={cardPlayer} isYou={Boolean(cardPlayer) && isMine(cardPlayer)} onDismiss={dismissCard} />
+          <DiceRollOverlay roll={game.lastRoll} flightDie={game.settings.flightDie} players={game.players} />
+          <TurnDock game={game} player={dockPlayer} dispatch={act} />
+          <StoryOverlay game={game} isMine={isMine} dispatch={act} />
         </main>
 
         <aside
@@ -332,6 +408,7 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
                 onExpand={expandSidebar}
                 primary={railPrimary}
                 cash={viewer ? cashOfPlayer(viewer) : null}
+                cashOwner={viewer?.id ?? null}
                 chatUnread={chatUnread}
                 offersWaiting={offersWaiting}
               />
@@ -366,6 +443,8 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
                   onOpenTrades={() => showTab('trades')}
                   isMine={isMine}
                   seatStatus={online?.seatStatus}
+                  autoMove={autoMove}
+                  onSetAutoMove={setAutoMove}
                 />
               )}
             </Panel>
@@ -563,6 +642,16 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
           onSubmit={act}
         />
       )}
+
+      <LiveSettings
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        prefs={prefs}
+        onSetPref={setLivePref}
+        botSpeed={botSpeed === 'fast' ? 'fast' : 'relaxed'}
+        onSetBotSpeed={setBotSpeed}
+        shadows={shadows}
+      />
 
       <TripReceipt
         open={over && (receiptOpen || !overDismissed)}

@@ -3,8 +3,10 @@
    The little creatures and people of the soundscapes, synthesized at the
    moment they sound: birds, gulls, frogs, cicadas, pigeons, far-off chatter,
    café cups, a rolling suitcase in the terminal, and (Patch 3) a far church
-   bell and the terminal's soft announcement chime. Each takes the audio
-   graph, an output node and a start time on the audio clock.
+   bell and the terminal's soft announcement chime. Patch 4A adds the street
+   (cars passing, horns, a tuk-tuk putter), the temple (a gong, wind
+   chimes) and the sea (a breaking wave). Each takes the audio graph, an
+   output node and a start time on the audio clock.
    ============================================================================ */
 
 import { chain, filter, noise, panner, startNoise } from './audioEngine.js';
@@ -94,7 +96,7 @@ export function gull(a, out, t, { level = 1 } = {}) {
   const f = rand(1200, 1450);
   for (let i = 0; i < n; i += 1) {
     const at = t + i * rand(0.32, 0.42);
-    blip(a, lp, at, { freq: f, to: f * 1.45, glide: 0.06, attack: 0.02, hold: 0.05, decay: 0.22, peak: 0.035 * level, vibrato: 40, vibratoRate: 22, type: 'triangle' });
+    blip(a, lp, at, { freq: f, to: f * 1.45, glide: 0.06, attack: 0.02, hold: 0.05, decay: 0.22, peak: 0.05 * level, vibrato: 40, vibratoRate: 22, type: 'triangle' });
   }
   return n * 0.4;
 }
@@ -225,6 +227,155 @@ export function suitcase(a, out, t, { level = 1 } = {}) {
   lfo.start(t);
   lfo.stop(t + length + 0.05);
   return length;
+}
+
+/* ------------------------------------------------------ street (4A) */
+
+/** A car passing: engine rumble and tyre hiss panning across, rising and fading (a touch of Doppler). */
+export function carPass(a, out, t, { level = 1 } = {}) {
+  const length = rand(2.4, 3.8);
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  const p = panner(a, 0);
+  if (p.pan) {
+    p.pan.setValueAtTime(-0.9 * dir, t);
+    p.pan.linearRampToValueAtTime(0.9 * dir, t + length);
+  }
+  const env = a.ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.32 * level, t + length * 0.5);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  chain(env, p, out);
+  // tyres on asphalt
+  const hiss = noise(a, 'pink');
+  const bp = filter(a, 'bandpass', 900, 0.8);
+  bp.frequency.setValueAtTime(1300, t);
+  bp.frequency.linearRampToValueAtTime(700, t + length);
+  chain(hiss, bp, env);
+  startNoise(hiss, t, length + 0.05);
+  // engine
+  const o = a.ctx.createOscillator();
+  o.type = 'sawtooth';
+  const f = rand(70, 105);
+  o.frequency.setValueAtTime(f * 1.08, t);
+  o.frequency.linearRampToValueAtTime(f * 0.9, t + length);
+  const lp = filter(a, 'lowpass', 320, 0.8);
+  const eg = a.ctx.createGain();
+  eg.gain.value = 0.35;
+  chain(o, lp, eg, env);
+  o.start(t);
+  o.stop(t + length + 0.05);
+  return length * 0.6;
+}
+
+/** A car horn somewhere down the street: one or two short honks of two detuned square tones. */
+export function horn(a, out, t, { level = 1 } = {}) {
+  const p = placed(a, out, 0.8);
+  const lp = filter(a, 'lowpass', 2400, 0.8);
+  lp.connect(p);
+  const base = pick([[350, 440], [400, 500], [310, 392]]);
+  const honks = Math.random() < 0.55 ? 2 : 1;
+  for (let i = 0; i < honks; i += 1) {
+    const len = i === 0 && honks === 2 ? 0.14 : rand(0.25, 0.45);
+    const at = t + i * 0.22;
+    for (const f of base) blip(a, lp, at, { type: 'square', freq: f, attack: 0.008, hold: len, decay: 0.05, peak: 0.022 * level });
+  }
+  return honks * 0.5;
+}
+
+/** A tuk-tuk putting past: the quick two-stroke beat of a small engine and a little squeaky horn. */
+export function tukTuk(a, out, t, { level = 1 } = {}) {
+  const length = rand(2.2, 3.2);
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  const p = panner(a, 0);
+  if (p.pan) {
+    p.pan.setValueAtTime(-0.8 * dir, t);
+    p.pan.linearRampToValueAtTime(0.8 * dir, t + length);
+  }
+  const env = a.ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.3 * level, t + length * 0.45);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  chain(env, p, out);
+  const src = noise(a, 'brown');
+  const bp = filter(a, 'bandpass', 260, 1.4);
+  const am = a.ctx.createGain();
+  am.gain.value = 0;
+  const lfo = a.ctx.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.setValueAtTime(rand(22, 28), t);
+  lfo.frequency.linearRampToValueAtTime(rand(17, 21), t + length);
+  const depth = a.ctx.createGain();
+  depth.gain.value = 1;
+  chain(lfo, depth, am.gain);
+  chain(src, bp, am, env);
+  startNoise(src, t, length + 0.05);
+  lfo.start(t);
+  lfo.stop(t + length + 0.05);
+  if (Math.random() < 0.6) {
+    const beep = t + length * rand(0.3, 0.5);
+    for (let i = 0; i < 2; i += 1) blip(a, env, beep + i * 0.16, { type: 'square', freq: 620, to: 560, glide: 0.1, attack: 0.005, hold: 0.07, decay: 0.03, peak: 0.05 });
+  }
+  return length * 0.7;
+}
+
+/* ------------------------------------------------------ temple (4A) */
+
+/** A temple gong: a low, slowly blooming metal tone with shimmering partials. */
+export function gong(a, out, t, { level = 1 } = {}) {
+  const p = placed(a, out, 0.5);
+  const lp = filter(a, 'lowpass', 1800, 0.6);
+  lp.connect(p);
+  const f = rand(82, 110);
+  const partials = [[1, 1, 6.5], [1.48, 0.55, 5], [2.03, 0.42, 4.2], [2.76, 0.3, 3.2], [3.6, 0.18, 2.4], [4.9, 0.08, 1.6]];
+  for (const [k, amp, decay] of partials) {
+    blip(a, lp, t, { freq: f * k * rand(0.995, 1.005), attack: 0.03 + k * 0.01, decay, peak: 0.03 * amp * level, vibrato: f * k * 0.003, vibratoRate: rand(3, 5) });
+  }
+  // the mallet
+  const src = noise(a, 'brown');
+  const bp = filter(a, 'lowpass', 400, 0.7);
+  const g = a.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.25 * level, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  chain(src, bp, g, lp);
+  startNoise(src, t, 0.15);
+  return 7;
+}
+
+/** Wind chimes / a temple bell rope: a few bright, pure strikes in a pentatonic scale. */
+export function templeChime(a, out, t, { level = 1 } = {}) {
+  const p = placed(a, out, 0.7);
+  const scale = [1, 1.125, 1.25, 1.5, 1.667, 2];
+  const root = rand(880, 1040);
+  const n = 3 + Math.floor(Math.random() * 4);
+  let at = t;
+  for (let i = 0; i < n; i += 1) {
+    const f = root * pick(scale);
+    blip(a, p, at, { freq: f, attack: 0.002, decay: rand(1.4, 2.2), peak: 0.016 * level });
+    blip(a, p, at, { freq: f * 2.76, attack: 0.001, decay: 0.4, peak: 0.004 * level });
+    at += rand(0.12, 0.45);
+  }
+  return at - t + 1.5;
+}
+
+/* --------------------------------------------------------- sea (4A) */
+
+/** One wave rising, breaking and washing back over the sand. */
+export function wave(a, out, t, { level = 1 } = {}) {
+  const length = rand(4.5, 6.5);
+  const src = noise(a, 'pink');
+  const lp = filter(a, 'lowpass', 500, 0.6);
+  lp.frequency.setValueAtTime(400, t);
+  lp.frequency.linearRampToValueAtTime(2600, t + length * 0.35);
+  lp.frequency.exponentialRampToValueAtTime(700, t + length);
+  const env = a.ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.3 * level, t + length * 0.35);
+  env.gain.exponentialRampToValueAtTime(0.06 * level, t + length * 0.6);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  chain(src, lp, env, placed(a, out, 0.6));
+  startNoise(src, t, length + 0.05);
+  return length * 0.55;
 }
 
 /* ------------------------------------------------------------ chatter */

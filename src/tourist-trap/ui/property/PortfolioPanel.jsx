@@ -6,6 +6,7 @@
    Patch 3: every owned card carries Mortgage (+$X) / Unmortgage (-$Y), or
    "Sell VIP tiers first" with Sell VIP (+$Z) when the set's tiers block the
    mortgage (MortgageActions.jsx, shared with the Tile Inspector).
+   Patch 4A: set-progress pips (who holds each site of the set, "2/3 owned").
    ============================================================================ */
 
 import { MAX_VIP_LEVEL, VIP_TIERS } from '../../config/economy.js';
@@ -13,6 +14,7 @@ import { cashOfPlayer, ownedIndices, ownsFullSet, sellUpgradeCheck, setLevel, up
 import { GlyphIcon } from '../board/LandmarkGlyph.jsx';
 import Button from '../common/Button.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
+import SetPips from '../common/SetPips.jsx';
 import MortgageActions from './MortgageActions.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -59,6 +61,9 @@ export default function PortfolioPanel({ game, playerId, canAct, onUpgrade, onSe
               <span className="h-3 w-3 rounded-sm" style={{ background: set.color.hex }} />
               <span className="flex-1 text-sm font-medium text-[#F1F5F9]">{set.name}</span>
               <MicroLabel tone={full ? 'accent' : 'dim'}>{full ? VIP_TIERS[level].short : `${mine.length}/${set.size} owned`}</MicroLabel>
+            </div>
+            <div className="mt-1">
+              <SetPips game={game} set={set} playerId={playerId} />
             </div>
             {full && (
               <div className="mt-1.5 flex items-center gap-1">

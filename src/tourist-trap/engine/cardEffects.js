@@ -1,11 +1,14 @@
 /* ============================================================================
    TOURIST TRAP — CARD DECKS (Section 6)
    44 cards: 22 Boarding Pass (teal stub) + 22 Travel Diary (gold postcard).
-   Keepable cards (Teleférico Pass ×4, Diplomatic Immunity ×2) stay with the
+   Keepable cards (Teleférico Pass ×2, Diplomatic Immunity ×2) stay with the
    player until used, then return to the discard pile.
+   Patch 4A: drawing is a two-step story. Landing offers the draw
+   ('drawCard'); the drawn card is shown face up ('card') and only takes
+   effect once the traveler presses Continue.
    ============================================================================ */
 
-import { BOARDING_PASS_DECK } from '../data/boardingPassDeck.js';
+import { BOARDING_PASS_DECK, RETIRED_BOARDING_PASS } from '../data/boardingPassDeck.js';
 import { TRAVEL_DIARY_DECK } from '../data/travelDiaryDeck.js';
 import { credit, getPlayer } from './banking.js';
 import { pushDecision, requestPayment } from './decisions.js';
@@ -33,7 +36,10 @@ export const DECKS = {
 };
 
 export const CARD_BY_ID = Object.fromEntries(
-  [...BOARDING_PASS_DECK.map((c) => [c.id, { ...c, deck: 'boardingPass' }]), ...TRAVEL_DIARY_DECK.map((c) => [c.id, { ...c, deck: 'travelDiary' }])],
+  [
+    ...[...BOARDING_PASS_DECK, ...RETIRED_BOARDING_PASS].map((c) => [c.id, { ...c, deck: 'boardingPass' }]),
+    ...TRAVEL_DIARY_DECK.map((c) => [c.id, { ...c, deck: 'travelDiary' }]),
+  ],
 );
 
 export function buildDecks(g) {
@@ -43,6 +49,19 @@ export function buildDecks(g) {
   };
 }
 
+/**
+ * Patch 4A: landing on a card tile only asks the traveler to draw
+ * (a 'drawCard' decision); they click the glowing deck to take the card.
+ */
+export function offerCardDraw(g, playerId, deck) {
+  pushDecision(g, { type: 'drawCard', playerId, deck });
+}
+
+/**
+ * Takes the top card and shows it face up. Its effect waits for the
+ * traveler to read it and press Continue (the 'card' decision, see
+ * resolveCard), so no payment ever opens over an unread card.
+ */
 export function drawCard(g, playerId, deck) {
   const pile = g.decks[deck];
   if (!pile.draw.length) {
@@ -59,8 +78,27 @@ export function drawCard(g, playerId, deck) {
   g.lastCard = { seq: nextSeq(g), deck, cardId, playerId };
   bumpStat(g, playerId, 'cardsDrawn');
   log(g, `${deck === 'boardingPass' ? '🎫' : '📔'} ${player.name} draws “${card.title}”.`, { playerId, tone: 'event', kind: 'card' });
+  pushDecision(g, { type: 'card', playerId, deck, cardId });
+}
+
+/** The traveler has read the card: carry it out (keepable cards go to their hand). */
+export function resolveCard(g, playerId, cardId) {
+  const card = CARD_BY_ID[cardId];
+  if (!card) return;
   applyCard(g, playerId, card);
-  if (!card.keepable) pile.discard.push(cardId);
+  if (!card.keepable) g.decks[card.deck].discard.push(cardId);
+}
+
+/**
+ * Where a "fly to <landmark>" card sends you: that landmark when it is on this
+ * board, else the priciest attraction of `fallbackRegion`, else the next attraction.
+ */
+export function landmarkTarget(g, from, effect) {
+  const exact = g.board.tiles.find((t) => t.kind === 'attraction' && t.landmarkId === effect.landmark);
+  if (exact) return exact.index;
+  const regional = g.board.tiles.filter((t) => t.kind === 'attraction' && t.region === effect.fallbackRegion).sort((a, b) => b.price - a.price)[0];
+  if (regional) return regional.index;
+  return nextIndexWhere(g, from, (t) => t.kind === 'attraction');
 }
 
 const arrive = (g, playerId, extra = {}) => resolveTile(g, playerId, { arrivedBy: 'card', ...extra });
@@ -194,6 +232,27 @@ export function applyCard(g, playerId, card) {
     }
 
     case 'extraRoll':
+      if (g.players[g.turn.current].id === playerId && !player.inJail) g.turn.bonusRolls += 1;
+      return;
+
+    case 'flyToLandmark': {
+      const target = landmarkTarget(g, player.position, e);
+      if (target === null) return;
+      advanceTo(g, playerId, target, { kind: 'flight' });
+      bumpStat(g, playerId, 'airportFlights');
+      arrive(g, playerId);
+      return;
+    }
+
+    case 'collectPerOwned': {
+      const amount = e.base + e.per * countOwned(g, playerId, e.kind);
+      credit(g, playerId, amount, { category: 'card', reason: card.title });
+      log(g, `${player.name} collects ${fmt(amount)}.`, { playerId, tone: 'good' });
+      return;
+    }
+
+    case 'payThenExtraRoll':
+      requestPayment(g, { playerId, amount: e.amount, to, category: 'card', reason: card.title });
       if (g.players[g.turn.current].id === playerId && !player.inJail) g.turn.bonusRolls += 1;
       return;
 

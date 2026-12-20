@@ -8,6 +8,7 @@
 
 import { playerColorHex } from '../../config/theme.js';
 import { cashOfPlayer, keepCount, netWorth } from '../../engine/selectors.js';
+import CashDeltas from './CashDeltas.jsx';
 import TokenBadge from '../board/TokenPiece.jsx';
 import PresenceTag from '../online/PresenceTag.jsx';
 
@@ -48,7 +49,10 @@ export default function PlayerRoster({ game, viewerId, onOpenPassport, onOfferTr
                     <span className="text-[#F87171]">Bankrupt · round {p.bankruptRound}</span>
                   ) : (
                     <>
-                      <span className="font-mono text-[#F1F5F9]">{money(cashOfPlayer(p))}</span>
+                      <span className="relative font-mono text-[#F1F5F9]">
+                        {money(cashOfPlayer(p))}
+                        <CashDeltas value={cashOfPlayer(p)} size="sm" className="left-full top-1/2 ml-1 -translate-y-1/2" />
+                      </span>
                       <span>NW {money(netWorth(game, p.id))}</span>
                       {p.inJail && <span className="text-[#F87171]">⛓ Jail</span>}
                       {p.skipTurns > 0 && <span className="text-[#FBBF24]">⛔ Grounded {p.skipTurns}</span>}

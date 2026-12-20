@@ -11,6 +11,9 @@
    Patch 2: the world waits for public/models/manifest.json (a tiny file)
    before it is built, so landmarks listed there start as stand-ins that a
    .glb replaces; the Ownership Map toggle tints the 3D tiles too.
+
+   Patch 4A: the walk path, the glowing deck pedestal (click to draw) and
+   the street-view hologram labels are passed through to the world.
    ============================================================================ */
 
 import { useEffect, useRef, useState } from 'react';
@@ -63,11 +66,36 @@ const coarsePointer = () => typeof window !== 'undefined' && Boolean(window.matc
  * @param {(on:boolean)=>void} props.onSetShadows
  * @param {((emoji:string)=>void)|null} props.onEmote null when this screen cannot emote
  * @param {(reason:string)=>void} props.onUnavailable WebGL is missing or failed
+ * @param {number[]} [props.path] tiles still ahead of a hand-walked roll
+ * @param {string|null} [props.drawDeck] the deck waiting to be drawn from (glows, takes the click)
+ * @param {(deck:string)=>void} [props.onDeckClick]
+ * @param {boolean} [props.holoLabels] street-view hologram labels
  */
-export default function Board3D({ game, display, viewerId, followId, selectedTile, onSelectTile, gateBonus, active, cameraMode, shadows, onSetCamera, onSetShadows, onEmote, onUnavailable, ownershipMap = false }) {
+export default function Board3D({
+  game,
+  display,
+  viewerId,
+  followId,
+  selectedTile,
+  onSelectTile,
+  gateBonus,
+  active,
+  cameraMode,
+  shadows,
+  onSetCamera,
+  onSetShadows,
+  onEmote,
+  onUnavailable,
+  ownershipMap = false,
+  path = [],
+  drawDeck = null,
+  onDeckClick,
+  holoLabels = true,
+}) {
   const hostRef = useRef(null);
   const worldRef = useRef(null);
   const selectRef = useRef(onSelectTile);
+  const deckRef = useRef(onDeckClick);
   const unavailableRef = useRef(onUnavailable);
   const firstGame = useRef(game);
   const [contextLost, setContextLost] = useState(false);
@@ -80,11 +108,12 @@ export default function Board3D({ game, display, viewerId, followId, selectedTil
 
   useEffect(() => {
     selectRef.current = onSelectTile;
+    deckRef.current = onDeckClick;
     unavailableRef.current = onUnavailable;
-  }, [onSelectTile, onUnavailable]);
+  }, [onSelectTile, onDeckClick, onUnavailable]);
 
   useEffect(() => {
-    latest.current = { game, display, viewerId, followId, selectedTile, gateBonus, cameraMode, shadows, ownershipMap, run: active && visible && !contextLost };
+    latest.current = { game, display, viewerId, followId, selectedTile, gateBonus, cameraMode, shadows, ownershipMap, path, drawDeck, holoLabels, run: active && visible && !contextLost };
   });
 
   // The model manifest first (one small request; a missing file means "no models").
@@ -110,6 +139,7 @@ export default function Board3D({ game, display, viewerId, followId, selectedTil
         firstGame.current,
         {
           onTileClick: (index) => selectRef.current?.(index),
+          onDeckClick: (deck) => deckRef.current?.(deck),
           onError: () => unavailableRef.current?.('The 3D table hit a graphics error on this device.'),
           onSky: setSkyInfo,
         },
@@ -124,8 +154,8 @@ export default function Board3D({ game, display, viewerId, followId, selectedTil
     // Catch up with everything that changed while the manifest loaded.
     const now = latest.current;
     if (now) {
-      built.update(now.game, { display: now.display, viewerId: now.viewerId, followId: now.followId, selected: now.selectedTile, gateBonus: now.gateBonus });
-      built.setView({ camera: modeOf(now.cameraMode), shadows: now.shadows, ownershipMap: now.ownershipMap });
+      built.update(now.game, { display: now.display, viewerId: now.viewerId, followId: now.followId, selected: now.selectedTile, gateBonus: now.gateBonus, path: now.path, drawDeck: now.drawDeck });
+      built.setView({ camera: modeOf(now.cameraMode), shadows: now.shadows, ownershipMap: now.ownershipMap, holoLabels: now.holoLabels });
       built.setActive(now.run);
     }
     // Dev builds expose the table for the console and the screenshot test.
@@ -159,12 +189,12 @@ export default function Board3D({ game, display, viewerId, followId, selectedTil
   }, [active, visible, contextLost]);
 
   useEffect(() => {
-    worldRef.current?.update(game, { display, viewerId, followId, selected: selectedTile, gateBonus });
-  }, [game, display, viewerId, followId, selectedTile, gateBonus]);
+    worldRef.current?.update(game, { display, viewerId, followId, selected: selectedTile, gateBonus, path, drawDeck });
+  }, [game, display, viewerId, followId, selectedTile, gateBonus, path, drawDeck]);
 
   useEffect(() => {
-    worldRef.current?.setView({ camera: modeOf(cameraMode), shadows, ownershipMap });
-  }, [cameraMode, shadows, ownershipMap]);
+    worldRef.current?.setView({ camera: modeOf(cameraMode), shadows, ownershipMap, holoLabels });
+  }, [cameraMode, shadows, ownershipMap, holoLabels]);
 
   const mode = CAMERA_MODES.find((m) => m.id === modeOf(cameraMode)) ?? CAMERA_MODES[0];
   const canRoam = Boolean(viewerId) && game.status === 'playing';

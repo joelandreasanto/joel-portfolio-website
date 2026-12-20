@@ -2,7 +2,8 @@
    TOURIST TRAP — HEADLESS BOT-VS-BOT SIMULATOR (dev only, never bundled)
    Plays full matches with AI bots on every board configuration and checks
    engine invariants after every action. Every other game runs with Live
-   Auctions on; bots trade among themselves in all of them.
+   Auctions on; bots trade among themselves in all of them. Patch 4A: every
+   other game also walks its dice moves by hand (STEP by STEP).
 
    Usage (from the repo root):
      node src/tourist-trap/dev/simulate.js            # 60 games per config
@@ -74,7 +75,8 @@ function checkInvariants(g, label) {
   }
   const keepHeld = g.players.reduce((n, p) => n + p.keepCards.length, 0);
   const cards = g.decks.boardingPass.draw.length + g.decks.boardingPass.discard.length + g.decks.travelDiary.draw.length + g.decks.travelDiary.discard.length;
-  if (cards + keepHeld !== 44) errors.push(`card count ${cards + keepHeld} != 44`);
+  const inHand = g.pending.filter((d) => d.type === 'card').length; // Patch 4A: drawn, waiting for Continue
+  if (cards + keepHeld + inHand !== 44) errors.push(`card count ${cards + keepHeld + inHand} != 44`);
   if (errors.length) throw new Error(`${label}: ${errors.join('; ')}`);
 }
 
@@ -114,7 +116,12 @@ for (const cfg of configs) {
     checkInvariants(g, label);
     let actions = 0;
     while (g.status === 'playing' && actions < MAX_ACTIONS && g.turn.round <= ROUND_CAP) {
-      const action = chooseBotAction(g);
+      let action = chooseBotAction(g);
+      // Patch 4A: every other game walks its dice moves by hand, one STEP (or a jump to a tile) at a time.
+      if (n % 2 === 0 && action?.type === 'ROLL') action = { ...action, autoMove: false };
+      if (n % 2 === 0 && action?.type === 'STEP' && g.turn.motion) {
+        action = actions % 3 === 0 ? { type: 'STEP', by: action.by, to: (g.players[g.turn.current].position + g.turn.motion.remaining) % g.board.size } : { type: 'STEP', by: action.by };
+      }
       if (!action && g.auction) {
         // Nobody else wants to bid: let the clock run out and the hammer fall.
         let next = g;

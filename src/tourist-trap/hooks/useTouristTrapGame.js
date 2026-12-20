@@ -51,6 +51,11 @@ export function useTouristTrapGame() {
     soundVolume: 0.7,
     soundMuted: false,
     ambience: true,
+    // Patch 4A Live Settings
+    autoMove: false, // off: walk each roll tile by tile
+    holoLabels: true, // street-view hologram labels in the 3D ground views
+    sfxVolume: 1,
+    ambienceVolume: 0.8,
     ...(readJSON(PREFS_KEY) || {}),
   }));
   const gameRef = useRef(game);

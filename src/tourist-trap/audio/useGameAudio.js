@@ -15,7 +15,7 @@ import { useEffect, useRef } from 'react';
 import { worldPhase } from '../engine/selectors.js';
 import { STEP_KINDS } from '../hooks/useAnimatedPositions.js';
 import { setAmbience, soundscapeOf, stopAmbience } from './ambient.js';
-import { setHidden, setMasterVolume, setMuted, setParked, unlockAudio } from './audioEngine.js';
+import { setBusLevels, setHidden, setMasterVolume, setMuted, setParked, unlockAudio } from './audioEngine.js';
 import { cuesFor, readMarks } from './gameCues.js';
 import { playSound } from './playSound.js';
 
@@ -40,6 +40,8 @@ function buzz(pattern) {
 export function soundPrefs(prefs) {
   return {
     volume: typeof prefs.soundVolume === 'number' ? prefs.soundVolume : DEFAULT_VOLUME,
+    sfxVolume: typeof prefs.sfxVolume === 'number' ? prefs.sfxVolume : 1,
+    ambienceVolume: typeof prefs.ambienceVolume === 'number' ? prefs.ambienceVolume : 0.8,
     muted: Boolean(prefs.soundMuted),
     ambience: prefs.ambience !== false,
   };
@@ -54,9 +56,10 @@ export function soundPrefs(prefs) {
  * @param {object} args.prefs player preferences
  */
 export function useGameAudio({ game, display, followId, isMine, prefs }) {
-  const { volume, muted, ambience } = soundPrefs(prefs);
+  const { volume, muted, ambience, sfxVolume, ambienceVolume } = soundPrefs(prefs);
 
   useEffect(() => setMasterVolume(volume), [volume]);
+  useEffect(() => setBusLevels({ sfx: sfxVolume, ambient: ambienceVolume }), [sfxVolume, ambienceVolume]);
   useEffect(() => setMuted(muted), [muted]);
 
   // Unlock on the first gesture (and resume after iOS interruptions); follow the tab.

@@ -524,3 +524,177 @@
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------ Patch 4A */
+
+/* A drawn card flips face up. */
+@keyframes tt-card-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-100deg) translateY(30px) scale(0.85);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(12deg) translateY(-4px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tt-card-flip {
+  animation: tt-card-flip 620ms cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
+}
+
+@keyframes tt-die-land {
+  0% {
+    transform: rotate(-200deg) scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: rotate(12deg) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.tt-die-land {
+  animation: tt-die-land 420ms cubic-bezier(0.3, 0.8, 0.4, 1.2) both;
+}
+
+/* The big dice tumble over the board after every roll. */
+@keyframes tt-dice-throw {
+  0% {
+    transform: translate(-140px, 60px) rotate(-320deg) scale(0.55);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+  72% {
+    transform: translate(8px, -6px) rotate(14deg) scale(1.08);
+  }
+  86% {
+    transform: translate(-2px, 2px) rotate(-4deg) scale(0.98);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.tt-dice-throw {
+  animation: tt-dice-throw 760ms cubic-bezier(0.25, 0.85, 0.35, 1) both;
+}
+@keyframes tt-dice-exit {
+  to {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.8);
+  }
+}
+.tt-dice-exit {
+  animation: tt-dice-exit 320ms ease-in both;
+}
+@keyframes tt-dice-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-9deg) translateY(-2px);
+  }
+  75% {
+    transform: rotate(9deg) translateY(1px);
+  }
+}
+.tt-dice-shake {
+  animation: tt-dice-shake 120ms linear infinite;
+}
+
+/* Floating cash deltas beside a wallet. */
+@keyframes tt-cash-float {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.08);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) scale(1);
+  }
+}
+.tt-cash-float {
+  animation: tt-cash-float 1800ms ease-out both;
+}
+
+/* The 2-second action callout banner. */
+@keyframes tt-callout {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  10%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.tt-callout {
+  animation: tt-callout var(--tt-callout-ms, 2000ms) ease-out both;
+}
+
+/* Path ahead and the destination of a hand-walked roll; the deck to draw from. */
+@keyframes tt-path-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+.tt-path-pulse {
+  animation: tt-path-pulse 1.1s ease-in-out infinite;
+}
+@keyframes tt-deck-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+.tt-deck-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tt-deck-glow 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-card-flip,
+  .tt-die-land,
+  .tt-dice-throw,
+  .tt-dice-shake,
+  .tt-path-pulse,
+  .tt-deck-glow {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+  }
+  .tt-cash-float,
+  .tt-callout {
+    animation: none;
+  }
+}

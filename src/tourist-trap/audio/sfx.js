@@ -2,7 +2,9 @@
    TOURIST TRAP — SYNTHESIZED FOLEY (Section 8)
    Dice clatter, brass piece clink, banknote rustle, heavy passport stamp
    thunk, airport PA chime (ding-dong-ding), gondola cable hum and the scam /
-   alert stingers, plus a card flick and a soft "your turn" chime. Each one
+   alert stingers, plus a card flick and a soft "your turn" chime. Patch 4A:
+   a crisper dice rattle (shaken, then thrown), a real card flip, a coin
+   chime for money coming in, a car horn and the airport arrival chime. Each one
    is built from oscillators, filtered noise and envelopes at the moment it
    plays, so two dice rolls never sound quite the same.
    ============================================================================ */
@@ -42,19 +44,38 @@ function diceTick(a, out, t, amp, pitch) {
   tone(a, out, t, { type: 'triangle', freq: 1250 * pitch, to: 820 * pitch, glide: 0.03, attack: 0.001, decay: 0.035, peak: 0.55 * amp });
 }
 
-/** Two (or three) dice bouncing to rest on a wooden table. */
+/** Patch 4A: the dice rattling in a cupped hand before the throw. */
+function diceShake(a, t0, dice) {
+  const out = panner(a, rand(-0.2, 0.2));
+  out.connect(a.sfx);
+  const shakes = 3;
+  for (let k = 0; k < shakes; k += 1) {
+    const at = t0 + k * 0.1;
+    for (let d = 0; d < dice * 2; d += 1) {
+      const hit = at + rand(0, 0.06);
+      burst(a, out, hit, { type: 'bandpass', freq: rand(3800, 5200), Q: 2.6, attack: 0.001, decay: 0.012, peak: 0.55 });
+      tone(a, out, hit, { type: 'triangle', freq: rand(1700, 2300), attack: 0.001, decay: 0.018, peak: 0.16 });
+    }
+  }
+  return shakes * 0.1 + 0.04;
+}
+
+/** Two (or three) dice rattled, thrown and bouncing to rest on a wooden table. */
 export function diceClatter(a, { dice = 2 } = {}) {
-  const t0 = a.ctx.currentTime + 0.01;
+  const start = a.ctx.currentTime + 0.01;
+  const t0 = start + diceShake(a, start, dice);
   for (let d = 0; d < dice; d += 1) {
     const out = panner(a, rand(-0.35, 0.35));
     out.connect(a.sfx);
-    const pitch = rand(0.88, 1.12) + d * 0.07;
+    const pitch = rand(0.95, 1.18) + d * 0.07;
     let t = t0 + d * 0.022 + rand(0, 0.02);
     let gap = rand(0.07, 0.1);
-    let amp = 1;
+    let amp = 1.1;
     const hits = 6 + Math.floor(Math.random() * 3);
     for (let i = 0; i < hits; i += 1) {
       diceTick(a, out, t, amp, pitch * rand(0.92, 1.08));
+      // Patch 4A: a crisp click of the corners on each bounce
+      burst(a, out, t, { type: 'highpass', freq: 6500, Q: 0.7, attack: 0.0005, decay: 0.006, peak: 0.5 * amp });
       t += gap;
       gap *= rand(0.72, 0.84);
       amp *= rand(0.62, 0.76);
@@ -306,12 +327,68 @@ export function stinger(a, kind = 'scam') {
 
 /* -------------------------------------------------------- card, cash */
 
-/** A card flicked off the deck and turned over. */
+/** A card slid off the deck, flipped over in the air and snapped down face up (Patch 4A). */
 export function cardFlick(a) {
   const t = a.ctx.currentTime + 0.01;
-  const f = burst(a, a.sfx, t, { freq: 1300, Q: 1.3, attack: 0.004, decay: 0.08, peak: 0.9 });
-  f.frequency.exponentialRampToValueAtTime(4200, t + 0.07);
-  burst(a, a.sfx, t + 0.11, { freq: 2400, Q: 0.9, attack: 0.001, decay: 0.025, peak: 0.75 });
+  // the slide off the pile
+  const slide = burst(a, a.sfx, t, { color: 'pink', freq: 900, Q: 0.9, attack: 0.02, decay: 0.12, peak: 0.5 });
+  slide.frequency.exponentialRampToValueAtTime(2600, t + 0.12);
+  // the flip: a quick swoosh through the air
+  const flip = burst(a, a.sfx, t + 0.13, { freq: 1500, Q: 1.2, attack: 0.03, decay: 0.09, peak: 0.85 });
+  flip.frequency.exponentialRampToValueAtTime(5200, t + 0.24);
+  // the snap on the table and the paper settling
+  burst(a, a.sfx, t + 0.26, { freq: 2600, Q: 0.9, attack: 0.001, decay: 0.022, peak: 1 });
+  tone(a, a.sfx, t + 0.26, { type: 'triangle', freq: 260, to: 160, glide: 0.04, attack: 0.001, decay: 0.05, peak: 0.25 });
+  burst(a, a.sfx, t + 0.3, { color: 'pink', type: 'highpass', freq: 3000, Q: 0.6, attack: 0.004, decay: 0.06, peak: 0.18 });
+}
+
+/** Patch 4A: money coming in: a bright double coin chime over a short rustle. */
+export function coinChime(a, { gain = 1 } = {}) {
+  const t = a.ctx.currentTime + 0.01;
+  const out = a.ctx.createGain();
+  out.gain.value = 0.8 * gain;
+  out.connect(a.sfx);
+  toHall(a, out, 0.2);
+  [[0, 1568], [0.09, 2093]].forEach(([at, f]) => {
+    tone(a, out, t + at, { freq: f, attack: 0.001, decay: 0.55, peak: 0.16 });
+    tone(a, out, t + at, { freq: f * 2.41, attack: 0.001, decay: 0.18, peak: 0.05 });
+    burst(a, out, t + at, { type: 'highpass', freq: 6000, Q: 0.7, attack: 0.0005, decay: 0.008, peak: 0.25 });
+  });
+}
+
+/** Patch 4A: a taxi or tuk-tuk horn as the traveler lands on its tile. */
+export function carHorn(a, { gain = 1 } = {}) {
+  const t = a.ctx.currentTime + 0.02;
+  const out = a.ctx.createGain();
+  out.gain.value = 0.55 * gain;
+  const lp = filter(a, 'lowpass', 2600, 0.8);
+  chain(lp, out, a.sfx);
+  [[0, 0.12], [0.2, 0.32]].forEach(([at, len]) => {
+    for (const f of [392, 494]) {
+      const o = a.ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = f;
+      const g = a.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + at);
+      g.gain.exponentialRampToValueAtTime(0.09, t + at + 0.01);
+      g.gain.setValueAtTime(0.09, t + at + len);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + len + 0.05);
+      chain(o, g, lp);
+      o.start(t + at);
+      o.stop(t + at + len + 0.08);
+    }
+  });
+}
+
+/** Patch 4A: arriving at an airport: the terminal's two-note "bing-bong". */
+export function arrivalChime(a) {
+  const t = a.ctx.currentTime + 0.02;
+  const out = a.ctx.createGain();
+  out.gain.value = 0.7;
+  out.connect(a.sfx);
+  toHall(a, out, 0.6);
+  bell(a, out, t, NOTES.A5, { decay: 1.1, peak: 0.26 });
+  bell(a, out, t + 0.42, NOTES.E5, { decay: 1.6, peak: 0.26 });
 }
 
 /** The Lounge jackpot: a fistful of notes and a bright run of brass. */

@@ -1,19 +1,31 @@
 /* ============================================================================
    TOURIST TRAP — TOP BAR
    Wordmark, round, world clock (6 min day / 4 min night), live seasonal
-   headline, Lounge pool, bot pace and trip controls. In an online room it
-   also shows the room code and connection, the bot pace belongs to the
-   room host, only the host can end the trip, and "Leave" keeps your seat.
+   headline, Lounge pool and trip controls. In an online room it also shows
+   the room code and connection, only the host can end the trip, and
+   "Leave" keeps your seat.
+   Patch 4A: the gear opens the Live Settings (every table option, mid-game,
+   bot pace included) and "?" the quick rules cheat-sheet.
    ============================================================================ */
 
 import { useState } from 'react';
 import { DAY_LENGTH_MS, NIGHT_LENGTH_MS, SEASONAL_EVERY_ROUNDS } from '../../config/rules.js';
-import { activeEvent, worldPhase } from '../../engine/selectors.js';
+import { activeEvent, departureBonus, worldPhase } from '../../engine/selectors.js';
 import { portfolioHref } from '../../net/roomCodes.js';
 import { TTMonogram } from '../brand/Monogram.jsx';
 import Button from '../common/Button.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
+import RulesPopover from '../help/RulesPopover.jsx';
 import SoundControl from './SoundControl.jsx';
+
+function GearIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </svg>
+  );
+}
 
 const mmss = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -32,17 +44,11 @@ function NextHeadline({ rounds }) {
  * @param {object} props
  * @param {object|null} [props.online] online room: { code, connected, isOwner, botSpeed, onSetBotSpeed }
  */
-export default function TopBar({ game, prefs, onSetPref, onExit, onEndTrip, online = null }) {
+export default function TopBar({ game, prefs, onSetPref, onExit, onEndTrip, onOpenSettings, online = null }) {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const phase = worldPhase(game);
   const ev = activeEvent(game);
   const botSpeed = online ? online.botSpeed : prefs.botSpeed;
-  const canSetPace = !online || online.isOwner;
-  const toggleBotSpeed = () => {
-    const next = botSpeed === 'fast' ? 'relaxed' : 'fast';
-    if (online) online.onSetBotSpeed(next);
-    else onSetPref('botSpeed', next);
-  };
   const canEnd = !online || online.isOwner;
   return (
     <header className="relative z-30 flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4 border-b border-[#2A303B] bg-[#0B0D11]/95 px-3 py-2 backdrop-blur sm:px-4">
@@ -97,15 +103,16 @@ export default function TopBar({ game, prefs, onSetPref, onExit, onEndTrip, onli
         <span className="whitespace-nowrap rounded-full border border-[#E8B75A]/40 bg-[#2B2210] px-2.5 py-1 font-mono text-xs text-[#E8B75A]" title="Airport Lounge jackpot pool">
           🛋️ ${game.loungePool.toLocaleString('en-US')}
         </span>
+        <RulesPopover gateBonus={departureBonus(game)} />
         <button
           type="button"
-          onClick={toggleBotSpeed}
-          disabled={!canSetPace}
-          className="whitespace-nowrap rounded-lg border border-[#2A303B] px-2 py-1 text-xs text-[#CBD5E1] hover:border-[#5EEAD4]/60 disabled:cursor-default disabled:opacity-60 disabled:hover:border-[#2A303B]"
-          title={canSetPace ? 'Bot pace' : 'Bot pace (set by the room host)'}
+          onClick={onOpenSettings}
+          className="tt-tap inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#2A303B] px-2 py-1 text-xs text-[#CBD5E1] hover:border-[#5EEAD4]/60 hover:text-white"
+          title={`Live settings: Auto-Move, Owner Tile Glow, hologram labels, bots (${botSpeed === 'fast' ? 'fast' : 'relaxed'}), shadows and audio`}
+          aria-label="Live settings"
         >
-          {botSpeed === 'fast' ? '⏩ Fast' : '▶ Relaxed'}
-          <span className="hidden sm:inline"> bots</span>
+          <GearIcon />
+          <span className="hidden md:inline">Settings</span>
         </button>
         <Button size="sm" variant="ghost" onClick={onExit} title={online ? 'Leave the table: your seat is kept, rejoin with the room link' : 'Back to the lobby (the trip is saved)'}>
           {online ? 'Leave' : 'Lobby'}

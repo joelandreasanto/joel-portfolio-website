@@ -16,6 +16,9 @@
      bankruptcy ................. low bell
      trip over .................. four-note PA chime
      your turn (this device) .... soft two-note chime
+     money coming in (4A) ....... coin chime
+     landing on a taxi (4A) ..... car horn
+     landing at an airport (4A) . terminal arrival chime
 
    Token moves are cued from the animated display positions instead (see
    useGameAudio), so the clinks land exactly with each hop.
@@ -39,6 +42,7 @@ export function readMarks(game) {
     move: lastSeq(game.moves),
     flags: Object.fromEntries(game.players.map((p) => [p.id, p.redFlags.length])),
     current: game.players[game.turn.current]?.id ?? null,
+    positions: Object.fromEntries(game.players.map((p) => [p.id, p.position])),
   };
 }
 
@@ -82,6 +86,18 @@ export function cuesFor(game, prev, isMine) {
     }
   }
   if (payments) afterMove.push(['rustle', { bills: Math.min(6, payments + 1) }]);
+  if (ledger.some((e) => e.to?.kind === 'player' && e.category !== 'jackpot')) afterMove.push(['coins']);
+
+  // Patch 4A: the traveler has come to rest on a new tile (the walk is over).
+  if (!game.turn.motion) {
+    for (const p of game.players) {
+      const before = prev.positions?.[p.id];
+      if (before === undefined || before === p.position) continue;
+      const kind = game.board.tiles[p.position]?.kind;
+      if (kind === 'taxi') afterMove.push(['horn']);
+      else if (kind === 'airport') afterMove.push(['arrival']);
+    }
+  }
 
   for (const p of game.players) {
     if (p.redFlags.length > (prev.flags[p.id] ?? p.redFlags.length)) {

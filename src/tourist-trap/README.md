@@ -358,8 +358,8 @@ and the context is suspended while muted or while the tab is hidden.
   The Lounge jackpot rustles and rings; the end of the trip plays a four-note chime.
 - **Soundscapes.** Soft background audio follows the tile of your traveler (or of the
   current traveler when watching) and crossfades over about 3 seconds once the token has
-  come to rest. Patch 3 groups the sites into five families, with the wind everywhere about
-  75 % quieter than before: *coastal* surf with an occasional gull (Bora Bora, Ha Long Bay,
+  come to rest (Patch 4A changes the families below: see its section). Patch 3 groups
+  the sites into five families, with the wind everywhere about 75 % quieter than before: *coastal* surf with an occasional gull (Bora Bora, Ha Long Bay,
   the Twelve Apostles, the Golden Gate), *rainforest* birds, running water and insects
   (Angkor Wat, Machu Picchu, Iguazú, Angel Falls, Victoria Falls), a quiet warm *desert*
   breeze over a low resonance (Giza, Luxor, Petra, Deadvlei, Uluru, Baalbek), a light
@@ -674,6 +674,46 @@ House-rule readings used by the engine:
 - **Bankruptcy.** Owing another traveler hands them your cash, sites and keepable cards;
   owing the bank or the pool returns your sites to the market.
 - **End trip** (top bar) ranks everyone by net worth.
+
+## Patch 4A: gameplay feel, transparency, audio and tokens
+
+- **Manual movement.** Auto-Move (HUD checkbox and Live Settings) is off by default: after a
+  roll the path ahead is highlighted on both boards with step numbers and the destination
+  pulses gold. Step with Space / → / ↑, walk the rest with Enter, or click the next tile or
+  the destination. The engine's `STEP` action (`steps`, `to` or `all`) walks the open
+  motion; bots and autopilot seats always walk all of it. A roll sent with
+  `autoMove: true` (or by an older client) moves at once as before.
+- **The turn never snaps on.** End Turn ⏭ waits in the bottom dock and the turn panel.
+  The dice tumble large over the board for 1.5 s; bots act about every 0.8 s (Fast Bots:
+  0.3 s, in Live Settings) and pause to read a drawn card. A 2-second callout names every
+  money move ("Nomad Nia paid $80 to jojoooo at Petra") and +$X / −$X chips float beside
+  the wallet, the roster and the collapsed rail.
+- **Active cards.** Landing on a card tile pauses the turn: the deck pulses (2D centre,
+  the 3D pedestal, or the Draw button). The card is shown first, with a Continue / Pay
+  button that names its effect, and only then does any payment open. Tuk-Tuk and Currency
+  Exchange open a fare slip that explains the formula and the regional multiplier, then
+  Roll for Fare, the result, and Pay.
+- **Boarding Pass deck.** Movement cards are orders, not offers. Teleférico Pass ×2 (was
+  ×4) and Immunity ×2; Night Bus and Free Shuttle are gone, replaced by Bucket-List Flight
+  (fly to Machu Picchu), Secondary Screening, Miles Cash-Out and Seat 1A. Retired cards in
+  old saves still resolve.
+- **Transparent choices.** Teleférico, Airport, Fast Travel and Swap prompts show what
+  triggered them, and every button shows the destination's owner and what it costs.
+- **Always visible:** the Current Tile card (top left), set pips ("2/3 owned") in the
+  Portfolio and the ownership legend, a `?` rules popover and the Live Settings gear
+  (Auto-Move, Owner Tile Glow, hologram labels, Fast Bots, shadows, volumes).
+- **Owner Tile Glow** (off by default) now tints owned tiles in every 3D view as well.
+  **Hologram labels** float over nearby tiles in the 3D street views.
+- **Sound.** The constant wind is gone; only the coast keeps a light sea breeze under the
+  waves and gulls. New families: *traffic* on Tuk-Tuk / taxi tiles (cars, horns,
+  tuk-tuks) and *temple* (gong and wind chimes) at Giza, Luxor, Petra, Baalbek, El Jem,
+  Aït Benhaddou, the Golden Temple and Fushimi Inari; Deadvlei, Uluru and the Grand Canyon
+  get a still desert. Every soundscape is louder than in Patch 3 (Live Settings has
+  separate effects and soundscape sliders). New cues: a shaken-then-thrown dice rattle, a
+  card flip, a coin chime when money comes in, a horn on landing at a taxi and the
+  terminal chime on arriving at an airport.
+- **Tokens.** Sporty Motorcycle, SBB Train Wagon and Alfa Romeo Stelvio Quadrifoglio join
+  the brass set; the Classic Vespa is rebuilt in finer detail.
 
 ## Balance note
 

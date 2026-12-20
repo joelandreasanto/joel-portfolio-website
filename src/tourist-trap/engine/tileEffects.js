@@ -15,8 +15,8 @@ import {
   TELEFERICO_FARE,
 } from '../config/rules.js';
 import { REGION_STYLES } from '../config/theme.js';
-import { credit, cashOf, getPlayer } from './banking.js';
-import { drawCard } from './cardEffects.js';
+import { RuleError, credit, cashOf, getPlayer } from './banking.js';
+import { offerCardDraw } from './cardEffects.js';
 import { botQuip } from './chat.js';
 import { pushDecision, requestPayment } from './decisions.js';
 import { log, bumpStat, fmt } from './ledger.js';
@@ -36,6 +36,58 @@ export function souvenirDutyQuote(g, player) {
 
 export function clinicBill(g) {
   return Math.round(CLINIC_BILL * fineFactor(g));
+}
+
+/**
+ * Patch 4A: the Broken-Meter Taxi / Tuk-Tuk and the Currency Exchange tell
+ * their story first. The 'fare' decision explains the formula (dice × rate ×
+ * regional multiplier × headline factor); the traveler presses Roll for
+ * Fare, reads the result and only then opens the bill with Pay.
+ */
+export function fareQuote(g, playerId, tile) {
+  const taxi = tile.kind === 'taxi';
+  return {
+    type: 'fare',
+    playerId,
+    kind: taxi ? 'taxi' : 'exchange',
+    tileIndex: tile.index,
+    zone: tile.zone ?? null,
+    dice: taxi ? 2 : 1,
+    perPip: taxi ? TAXI_FEE_PER_PIP : EXCHANGE_LOSS_PER_PIP,
+    factor: taxi ? (TAXI_REGIONAL_FACTOR[tile.zone] ?? 1) : 1,
+    eventFactor: fineFactor(g),
+    rolled: null,
+  };
+}
+
+/** Roll for Fare, then Pay: the two steps of a 'fare' decision. */
+export function resolveFare(g, d, choice) {
+  const player = getPlayer(g, d.playerId);
+  if (!d.rolled) {
+    if (choice !== 'roll') throw new RuleError('Roll for the fare first');
+    const dice = d.dice === 2 ? roll2d6(g).dice : [rollD6(g)];
+    const pips = dice.reduce((a, b) => a + b, 0);
+    const fee = Math.round(pips * d.perPip * d.factor * d.eventFactor);
+    g.turn.lastFeeRoll = { dice, label: d.kind === 'taxi' ? 'Taxi meter' : 'Exchange rate' };
+    if (d.kind === 'taxi') {
+      log(g, `🚕 The meter is "broken" in ${REGION_STYLES[d.zone]?.short ?? 'town'}: ${dice.join(' + ')} × $${d.perPip} × ${d.factor} = ${fmt(fee)}.`, { playerId: player.id, tone: 'bad' });
+    } else {
+      log(g, `💱 Terrible exchange rate for ${player.name}: ${dice[0]} × $${d.perPip} = ${fmt(fee)} lost.`, { playerId: player.id, tone: 'bad' });
+    }
+    const next = { ...d, rolled: { dice, pips, fee } };
+    delete next.id; // a fresh decision id: the table sees a new step of the story
+    pushDecision(g, next);
+    return;
+  }
+  if (choice !== 'pay') throw new RuleError('Pay the fare to continue');
+  requestPayment(g, {
+    playerId: player.id,
+    amount: d.rolled.fee,
+    to: { kind: 'pool' },
+    category: 'scam',
+    scam: true,
+    reason: d.kind === 'taxi' ? 'Broken-Meter Taxi / Tuk-Tuk' : 'Airport Currency Exchange bad rate',
+  });
 }
 
 /**
@@ -104,45 +156,13 @@ export function resolveTile(g, playerId, ctx = {}) {
       return;
 
     case 'card':
-      drawCard(g, playerId, tile.deck);
+      offerCardDraw(g, playerId, tile.deck);
       return;
 
-    case 'taxi': {
-      const r = roll2d6(g);
-      const factor = TAXI_REGIONAL_FACTOR[tile.zone] ?? 1;
-      const fee = Math.round(r.total * TAXI_FEE_PER_PIP * factor * fineFactor(g));
-      g.turn.lastFeeRoll = { dice: r.dice, label: 'Taxi meter' };
-      log(
-        g,
-        `🚕 The meter is "broken" in ${REGION_STYLES[tile.zone].short}: ${r.dice.join(' + ')} × $${TAXI_FEE_PER_PIP} × ${factor} = ${fmt(fee)}.`,
-        { playerId, tone: 'bad' },
-      );
-      requestPayment(g, {
-        playerId,
-        amount: fee,
-        to: { kind: 'pool' },
-        category: 'scam',
-        scam: true,
-        reason: 'Broken-Meter Taxi / Tuk-Tuk',
-      });
+    case 'taxi':
+    case 'currencyExchange':
+      pushDecision(g, fareQuote(g, playerId, tile));
       return;
-    }
-
-    case 'currencyExchange': {
-      const d = rollD6(g);
-      const loss = Math.round(d * EXCHANGE_LOSS_PER_PIP * fineFactor(g));
-      g.turn.lastFeeRoll = { dice: [d], label: 'Exchange rate' };
-      log(g, `💱 Terrible exchange rate: ${d} × $${EXCHANGE_LOSS_PER_PIP} = ${fmt(loss)} lost.`, { playerId, tone: 'bad' });
-      requestPayment(g, {
-        playerId,
-        amount: loss,
-        to: { kind: 'pool' },
-        category: 'scam',
-        scam: true,
-        reason: 'Airport Currency Exchange bad rate',
-      });
-      return;
-    }
 
     case 'souvenirDuty': {
       const quote = souvenirDutyQuote(g, player);

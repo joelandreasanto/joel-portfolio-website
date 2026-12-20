@@ -1,12 +1,11 @@
 /* ============================================================================
    TOURIST TRAP — CARD REVEAL
    The freshly drawn card: a teal Boarding Pass stub or a warm gold Travel
-   Diary postcard. Non-blocking; tap or wait to dismiss. A high-contrast
-   player header pill on top says at a glance whose card it is (with a YOU
-   badge when it is the traveler on this device).
+   Diary postcard. A high-contrast player header pill on top says at a
+   glance whose card it is (with a YOU badge when it is the traveler on this
+   device). Patch 4A: it flips in and waits for Continue.
    ============================================================================ */
 
-import { useEffect } from 'react';
 import { CARD_BY_ID } from '../../engine/cardEffects.js';
 import { PlayerHeaderPill } from '../common/PlayerIdentity.jsx';
 
@@ -56,32 +55,45 @@ function TravelDiaryCard({ card, player, isYou }) {
 }
 
 /**
+ * Patch 4A: the drawn card stays in the foreground until its traveler reads
+ * it and presses Continue (the button says what happens: "Fly to Machu
+ * Picchu", "Continue · pay $100"). Nothing else, no Payment Drawer either,
+ * opens before that. Other screens see the card with a waiting note.
  * @param {object} props
+ * @param {string} props.cardId
+ * @param {'boardingPass'|'travelDiary'} props.deck
  * @param {object|null} props.player the traveler who drew the card
  * @param {boolean} [props.isYou] the card concerns the traveler on this device
+ * @param {string} [props.actionLabel] the Continue button's text
+ * @param {(() => void)|null} [props.onContinue] null on screens that only watch
  */
-export default function CardReveal({ lastCard, player, isYou = false, onDismiss }) {
-  // Keyed on the draw's sequence number: every engine update clones the state
-  // (a new lastCard object each clock tick), which must not restart the timer.
-  const drawSeq = lastCard?.seq ?? 0;
-  useEffect(() => {
-    if (!drawSeq) return undefined;
-    // Longer stories need a little longer on screen.
-    const t = setTimeout(onDismiss, 7500);
-    return () => clearTimeout(t);
-  }, [drawSeq, onDismiss]);
-
-  if (!lastCard) return null;
-  const card = CARD_BY_ID[lastCard.cardId];
+export default function CardReveal({ cardId, deck, player, isYou = false, actionLabel = 'Continue', onContinue = null }) {
+  const card = CARD_BY_ID[cardId];
   if (!card) return null;
   return (
-    <button
-      type="button"
-      onClick={onDismiss}
-      className="tt-card-in pointer-events-auto absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 text-left focus:outline-none"
-      aria-label={`${player?.name ?? 'A traveler'}${isYou ? ' (you)' : ''} drew ${card.title}. Tap to dismiss.`}
-    >
-      {lastCard.deck === 'boardingPass' ? <BoardingPassCard card={card} player={player} isYou={isYou} /> : <TravelDiaryCard card={card} player={player} isYou={isYou} />}
-    </button>
+    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#05070A]/45 p-3">
+      <div
+        key={cardId}
+        className="tt-card-flip pointer-events-auto flex flex-col items-center gap-3"
+        role="dialog"
+        aria-label={`${player?.name ?? 'A traveler'}${isYou ? ' (you)' : ''} drew ${card.title}`}
+      >
+        {deck === 'boardingPass' ? <BoardingPassCard card={card} player={player} isYou={isYou} /> : <TravelDiaryCard card={card} player={player} isYou={isYou} />}
+        {onContinue ? (
+          <button
+            type="button"
+            onClick={onContinue}
+            autoFocus
+            className="rounded-xl bg-[#5EEAD4] px-5 py-2.5 text-sm font-bold text-[#0B0D11] shadow-[0_0_28px_-6px_rgba(94,234,212,0.7)] hover:bg-[#7FF0DF] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+          >
+            {actionLabel}
+          </button>
+        ) : (
+          <span className="rounded-full bg-[#0B0D11]/85 px-3 py-1 text-xs text-[#CBD5E1]">
+            {player?.name ?? 'The traveler'} is reading the card…
+          </span>
+        )}
+      </div>
+    </div>
   );
 }

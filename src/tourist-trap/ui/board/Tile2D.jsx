@@ -5,6 +5,8 @@
    on the far sides of the board turn their text and glyphs in place, so every
    label reads upright on screen. With the Ownership Map on, owned tiles are
    tinted and outlined in their owner's color and the rest step back.
+   Patch 4A: the path of a hand-walked roll is marked with numbered steps
+   and the destination pulses gold.
    ============================================================================ */
 
 import { memo } from 'react';
@@ -72,7 +74,7 @@ function gateSubtitle(gateBonus) {
   return `$${gateBonus} · Land $${gateBonus * DEPARTURE_EXACT_MULTIPLIER}`;
 }
 
-function Tile2D({ tile, geo, ownership, ownerColor, ownershipMap = false, setColor, isHighlighted, isSelected, loungePool, gateBonus = 200, onSelect }) {
+function Tile2D({ tile, geo, ownership, ownerColor, ownershipMap = false, setColor, isHighlighted, isSelected, loungePool, gateBonus = 200, onSelect, pathStep = 0, isDestination = false }) {
   const { polygon, center, angle, w, h } = geo;
   const points = polygon.map((p) => p.join(',')).join(' ');
   const isAttraction = tile.kind === 'attraction';
@@ -203,6 +205,26 @@ function Tile2D({ tile, geo, ownership, ownerColor, ownershipMap = false, setCol
         ) : (
           <polygon points={points} fill="#0B0D11" opacity={0.45} style={{ pointerEvents: 'none' }} />
         ))}
+      {pathStep > 0 && (
+        <g style={{ pointerEvents: 'none' }}>
+          <polygon
+            points={points}
+            className={isDestination ? 'tt-path-pulse' : undefined}
+            fill={isDestination ? '#FBBF24' : PALETTE.accent}
+            fillOpacity={isDestination ? 0.32 : 0.14}
+            stroke={isDestination ? '#FBBF24' : PALETTE.accent}
+            strokeWidth={isDestination ? 2.6 : 1.4}
+            strokeDasharray={isDestination ? undefined : '4 3'}
+            strokeLinejoin="round"
+          />
+          <g transform={`translate(${center[0]} ${center[1]})`}>
+            <circle r={Math.min(w, h) * (isDestination ? 0.2 : 0.15)} fill={isDestination ? '#FBBF24' : '#0B0D11'} stroke={isDestination ? '#7C5A12' : PALETTE.accent} strokeWidth={1.2} opacity={0.95} />
+            <text textAnchor="middle" dominantBaseline="central" fontSize={Math.min(w, h) * (isDestination ? 0.2 : 0.16)} fontWeight={800} fill={isDestination ? '#1A1206' : PALETTE.accent} fontFamily="ui-monospace, monospace">
+              {isDestination ? '★' : pathStep}
+            </text>
+          </g>
+        </g>
+      )}
     </g>
   );
 }

@@ -8,7 +8,10 @@
 /** One token hop on the board (Board2D animates at this pace). */
 export const HOP_MS = 115;
 
-const BOT_DELAY = { relaxed: 900, fast: 320 };
+/** Patch 4A: one readable beat (~0.8 s) per bot action; Fast Bots in Live Settings. */
+export const BOT_DELAY = { relaxed: 800, fast: 300 };
+/** Time to read a freshly drawn card before the bot carries it out. */
+const CARD_READ = { relaxed: 2200, fast: 600 };
 const QUICK_ACTIONS = new Set(['PAY', 'EXCHANGE', 'PLACE_BID']); // bots tap these a little faster
 const STEP_KINDS = new Set(['walk', 'back', 'bus']);
 
@@ -28,7 +31,7 @@ export function botActionDelay(g, action, botSpeed, seen) {
     seen.move = fresh[fresh.length - 1].seq;
   }
   if (g.lastCard && g.lastCard.seq > seen.card) {
-    wait += botSpeed === 'fast' ? 500 : 1400; // time to read the drawn card
+    wait += CARD_READ[botSpeed] ?? CARD_READ.relaxed; // time to read the drawn card
     seen.card = g.lastCard.seq;
   }
   return wait;

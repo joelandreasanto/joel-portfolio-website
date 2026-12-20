@@ -7,7 +7,7 @@
    ============================================================================ */
 
 import { audio } from './audioEngine.js';
-import { banknoteRustle, brassClink, cardFlick, diceClatter, gondolaHum, jackpot, paChime, stampThunk, stinger, turnChime } from './sfx.js';
+import { arrivalChime, banknoteRustle, brassClink, carHorn, cardFlick, coinChime, diceClatter, gondolaHum, jackpot, paChime, stampThunk, stinger, turnChime } from './sfx.js';
 
 /** name → [play, minimum gap in ms] */
 const SOUNDS = {
@@ -21,6 +21,9 @@ const SOUNDS = {
   stinger: [stinger, 900],
   card: [cardFlick, 250],
   jackpot: [jackpot, 1500],
+  coins: [coinChime, 400],
+  horn: [carHorn, 1500],
+  arrival: [arrivalChime, 2500],
 };
 
 const lastPlayed = new Map();

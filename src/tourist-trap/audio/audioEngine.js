@@ -25,6 +25,8 @@ const state = {
   hall: null,
   noise: {},
   volume: 0.7,
+  sfxLevel: 1,
+  ambientLevel: 0.8,
   muted: false,
   hidden: false,
   parked: false,
@@ -33,6 +35,9 @@ const state = {
 };
 
 const perceived = (v) => Math.max(0, Math.min(1, v)) ** 2; // a slider that feels even
+/** Bus gains at 100% of the Effects and Soundscapes sliders. */
+const SFX_BASE = 0.9;
+const AMBIENT_BASE = 1.35;
 
 /** True when the browser can make sound at all. */
 export const audioSupported = () => typeof window !== 'undefined' && Boolean(window.AudioContext || window.webkitAudioContext);
@@ -105,11 +110,12 @@ export function createAudioGraph(ctx, { volume = state.volume, muted = state.mut
   master.connect(limiter);
 
   const sfx = ctx.createGain();
-  sfx.gain.value = 0.9;
+  sfx.gain.value = SFX_BASE * perceived(state.sfxLevel);
   sfx.connect(master);
 
+  // Patch 4A: the soundscapes sit clearly audible under the Foley (was 0.5).
   const ambient = ctx.createGain();
-  ambient.gain.value = 0.5;
+  ambient.gain.value = AMBIENT_BASE * perceived(state.ambientLevel);
   ambient.connect(master);
 
   const hallIn = ctx.createConvolver();
@@ -192,6 +198,16 @@ export function setMasterVolume(volume) {
   state.volume = volume;
   const { ctx, master } = state;
   if (ctx && shouldRun()) master.gain.setTargetAtTime(perceived(volume), ctx.currentTime, RAMP);
+}
+
+/** Patch 4A: the Effects and Soundscapes sliders (0..1 each, under the master volume). */
+export function setBusLevels({ sfx = state.sfxLevel, ambient = state.ambientLevel } = {}) {
+  state.sfxLevel = sfx;
+  state.ambientLevel = ambient;
+  const { ctx } = state;
+  if (!ctx) return;
+  state.sfx.gain.setTargetAtTime(SFX_BASE * perceived(sfx), ctx.currentTime, RAMP);
+  state.ambient.gain.setTargetAtTime(AMBIENT_BASE * perceived(ambient), ctx.currentTime, RAMP);
 }
 
 export function setMuted(muted) {

@@ -1,9 +1,10 @@
 /* ============================================================================
    TOURIST TRAP — BRUSHED-BRASS TOKENS (Section 7)
-   Eight small brass pieces, each standing on a coloured enamel rim base:
+   Eleven small brass pieces, each standing on a coloured enamel rim base:
    Mini Tuk-Tuk · Vintage Biplane · Classic Film Camera · Stickered Leather
    Trunk · Compass Rose · Hot Air Balloon · Alpine Gondola Cabin · Classic
-   Vespa. Built from primitives at ~0.5 units tall, so the monuments tower.
+   Vespa, and (Patch 4A) Sporty Motorcycle · SBB Train Wagon · Alfa Romeo
+   Stelvio Quadrifoglio, with the Vespa rebuilt in finer detail. Built from primitives at ~0.5 units tall, so the monuments tower.
    Every model faces local +Z (its direction of travel).
    ============================================================================ */
 
@@ -165,22 +166,183 @@ const BUILDERS = {
     g.add(pulley);
   },
 
+  // Patch 4A: the Vespa rebuilt with the rounded side cowls, leg shield, floorboard and chrome headset.
   vespa(g) {
     const B = brass();
-    const body = mesh(new THREE.SphereGeometry(0.12, 16, 10), B, 0, 0.15, -0.06);
-    body.scale.set(0.9, 0.75, 1.35);
+    const body = mesh(new THREE.SphereGeometry(0.12, 18, 12), B, 0, 0.15, -0.08);
+    body.scale.set(0.82, 0.72, 1.3);
     g.add(body);
-    g.add(mesh(new THREE.BoxGeometry(0.1, 0.04, 0.2), paint(0x3a2a20, 0.6), 0, 0.25, -0.07));
-    g.add(mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.24, 14, 1, true, -Math.PI / 2, Math.PI), brassTwoSided(), 0, 0.2, 0.12));
-    g.add(mesh(new THREE.BoxGeometry(0.06, 0.03, 0.14), B, 0, 0.09, 0.07));
-    g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), darkBrass(), 0, 0.3, 0.15));
-    g.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.2, 6), darkBrass(), 0, 0.37, 0.15).rotateZ(Math.PI / 2));
-    g.add(mesh(new THREE.SphereGeometry(0.025, 10, 8), gold(), 0, 0.33, 0.19));
-    const fw = wheel(0.06, 0.04);
-    fw.position.set(0, 0.065, 0.16);
-    const rw = wheel(0.06, 0.05);
-    rw.position.set(0, 0.065, -0.17);
-    g.add(fw, rw);
+    for (const x of [-0.065, 0.065]) {
+      const cowl = mesh(new THREE.SphereGeometry(0.075, 14, 10), B, x, 0.14, -0.1);
+      cowl.scale.set(0.62, 0.82, 1.25);
+      g.add(cowl);
+    }
+    g.add(mesh(new THREE.BoxGeometry(0.17, 0.008, 0.1), darkBrass(), 0, 0.1, -0.1)); // cowl seam
+    g.add(mesh(new THREE.BoxGeometry(0.1, 0.02, 0.17), darkBrass(), 0, 0.075, 0.06)); // floorboard
+    g.add(mesh(new THREE.CylinderGeometry(0.078, 0.062, 0.22, 16, 1, true, -Math.PI / 2, Math.PI), brassTwoSided(), 0, 0.19, 0.14)); // leg shield
+    const guard = mesh(new THREE.SphereGeometry(0.068, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), B, 0, 0.08, 0.17);
+    guard.scale.set(0.62, 0.8, 1);
+    g.add(guard);
+    g.add(mesh(new THREE.BoxGeometry(0.085, 0.035, 0.18), paint(0x3a2a20, 0.6), 0, 0.245, -0.07)); // saddle
+    g.add(mesh(new THREE.BoxGeometry(0.08, 0.008, 0.06), darkBrass(), 0, 0.235, -0.2)); // rear rack
+    g.add(mesh(new THREE.BoxGeometry(0.03, 0.02, 0.01), enamel(0xd62828), 0, 0.17, -0.237)); // tail lamp
+    g.add(mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.14, 8), darkBrass(), 0, 0.29, 0.15)); // steering column
+    const headset = mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.08, 14), B, 0, 0.365, 0.15);
+    headset.rotation.x = Math.PI / 2;
+    g.add(headset);
+    g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.21, 6), darkBrass(), 0, 0.37, 0.14).rotateZ(Math.PI / 2)); // bars
+    for (const x of [-0.1, 0.1]) g.add(mesh(new THREE.SphereGeometry(0.012, 8, 6), gold(), x, 0.37, 0.14)); // grips
+    g.add(mesh(new THREE.SphereGeometry(0.024, 12, 8), gold(), 0, 0.37, 0.19)); // headlamp
+    for (const x of [-0.07, 0.07]) {
+      g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.06, 5), darkBrass(), x, 0.4, 0.135));
+      g.add(mesh(new THREE.SphereGeometry(0.013, 8, 6), gold(), x, 0.435, 0.135)); // mirrors
+    }
+    for (const [z, r] of [[0.17, 0.055], [-0.15, 0.058]]) {
+      const w = wheel(r, 0.04);
+      w.position.set(0, r, z);
+      const hub = wheel(r * 0.45, 0.044, gold());
+      hub.position.set(0, r, z);
+      g.add(w, hub);
+    }
+  },
+
+  // Patch 4A: a sporty motorcycle: full fairing, tank, raised tail, clip-on bars and a gold exhaust.
+  'sport-motorcycle'(g) {
+    const B = brass();
+    for (const z of [0.165, -0.16]) {
+      const w = wheel(0.075, 0.034);
+      w.position.set(0, 0.075, z);
+      const hub = wheel(0.032, 0.038, gold());
+      hub.position.set(0, 0.075, z);
+      g.add(w, hub);
+    }
+    g.add(mesh(new THREE.BoxGeometry(0.075, 0.085, 0.15), darkBrass(), 0, 0.12, 0)); // engine block
+    const tank = mesh(new THREE.SphereGeometry(0.07, 16, 10), B, 0, 0.205, 0.02);
+    tank.scale.set(0.85, 0.7, 1.35);
+    g.add(tank);
+    const fairing = mesh(new THREE.ConeGeometry(0.068, 0.17, 4), B, 0, 0.18, 0.12);
+    fairing.rotation.x = Math.PI / 2;
+    fairing.rotation.y = Math.PI / 4;
+    fairing.scale.set(0.9, 1, 0.75);
+    g.add(fairing);
+    const screen = mesh(new THREE.BoxGeometry(0.07, 0.05, 0.006), new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.6, roughness: 0.08 }), 0, 0.235, 0.1);
+    screen.rotation.x = -0.75;
+    g.add(screen);
+    g.add(mesh(new THREE.SphereGeometry(0.02, 10, 8), gold(), 0, 0.19, 0.205)); // headlight
+    for (const side of [-1, 1]) {
+      g.add(mesh(new THREE.BoxGeometry(0.008, 0.07, 0.12), B, side * 0.042, 0.15, 0.08)); // fairing flanks
+      const fork = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), darkBrass(), side * 0.028, 0.145, 0.15);
+      fork.rotation.x = -0.32;
+      g.add(fork);
+    }
+    g.add(mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.15, 6), darkBrass(), 0, 0.225, 0.11).rotateZ(Math.PI / 2)); // clip-ons
+    g.add(mesh(new THREE.BoxGeometry(0.06, 0.022, 0.11), paint(0x2a1f18, 0.6), 0, 0.23, -0.07)); // seat
+    const tail = mesh(new THREE.ConeGeometry(0.042, 0.13, 4), B, 0, 0.24, -0.16);
+    tail.rotation.x = -Math.PI / 2 + 0.2;
+    tail.rotation.y = Math.PI / 4;
+    tail.scale.set(0.9, 1, 0.6);
+    g.add(tail);
+    g.add(mesh(new THREE.BoxGeometry(0.024, 0.012, 0.006), enamel(0xd62828), 0, 0.235, -0.225)); // tail light
+    const arm = mesh(new THREE.BoxGeometry(0.05, 0.02, 0.17), darkBrass(), 0, 0.09, -0.08);
+    arm.rotation.x = -0.12;
+    g.add(arm);
+    const pipe = mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.15, 10), gold(), 0.05, 0.135, -0.1);
+    pipe.rotation.x = Math.PI / 2 - 0.35;
+    g.add(pipe);
+  },
+
+  // Patch 4A: a Swiss passenger coach on a stretch of track, with a red enamel band.
+  'sbb-wagon'(g) {
+    const B = brass();
+    const D = darkBrass();
+    for (const x of [-0.07, 0.07]) g.add(mesh(new THREE.BoxGeometry(0.012, 0.012, 0.46), D, x, 0.006, 0));
+    for (let i = 0; i < 6; i += 1) g.add(mesh(new THREE.BoxGeometry(0.2, 0.008, 0.026), paint(0x3a2a20, 0.85), 0, 0.002, -0.2 + i * 0.08));
+    for (const bz of [-0.13, 0.13]) {
+      g.add(mesh(new THREE.BoxGeometry(0.15, 0.035, 0.12), D, 0, 0.06, bz));
+      for (const dz of [-0.04, 0.04]) {
+        for (const x of [-0.07, 0.07]) {
+          const w = wheel(0.032, 0.018);
+          w.position.set(x, 0.044, bz + dz);
+          g.add(w);
+        }
+      }
+    }
+    g.add(mesh(new THREE.BoxGeometry(0.2, 0.17, 0.44), B, 0, 0.175, 0)); // coach body (0.09 … 0.26)
+    const r = 0.1 / Math.sin(0.9);
+    const roof = mesh(new THREE.CylinderGeometry(r, r, 0.44, 24, 1, false, Math.PI - 0.9, 1.8), B, 0, 0.26 - r * Math.cos(0.9), 0);
+    roof.rotation.x = Math.PI / 2;
+    g.add(roof);
+    g.add(mesh(new THREE.BoxGeometry(0.204, 0.024, 0.44), enamel(0xd52b1e), 0, 0.12, 0)); // red band
+    const glass = new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.6, roughness: 0.08 });
+    g.add(mesh(new THREE.BoxGeometry(0.203, 0.055, 0.34), glass, 0, 0.2, 0)); // window band
+    for (let i = 0; i <= 5; i += 1) g.add(mesh(new THREE.BoxGeometry(0.207, 0.058, 0.008), B, 0, 0.2, -0.17 + i * 0.068));
+    for (const z of [-0.196, 0.196]) g.add(mesh(new THREE.BoxGeometry(0.206, 0.13, 0.005), D, 0, 0.17, z)); // door seams
+    for (const z of [-0.222, 0.222]) {
+      g.add(mesh(new THREE.BoxGeometry(0.07, 0.12, 0.006), D, 0, 0.17, z)); // end doors
+      for (const x of [-0.065, 0.065]) {
+        const buffer = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.025, 10), gold(), x, 0.1, z + Math.sign(z) * 0.012);
+        buffer.rotation.x = Math.PI / 2;
+        g.add(buffer);
+      }
+    }
+    // a small white cross on the red band (Switzerland)
+    for (const x of [-0.103, 0.103]) {
+      g.add(mesh(new THREE.BoxGeometry(0.002, 0.016, 0.005), enamel(0xffffff), x, 0.12, 0.12));
+      g.add(mesh(new THREE.BoxGeometry(0.002, 0.005, 0.016), enamel(0xffffff), x, 0.12, 0.12));
+    }
+  },
+
+  // Patch 4A: a sporty SUV: muscular body, sloping glasshouse, the triangular grille and four gold tailpipes.
+  'alfa-stelvio'(g) {
+    const B = brass();
+    const D = darkBrass();
+    g.add(mesh(new THREE.BoxGeometry(0.22, 0.1, 0.42), B, 0, 0.115, 0)); // body (0.065 … 0.165)
+    const hood = mesh(new THREE.BoxGeometry(0.21, 0.03, 0.14), B, 0, 0.17, 0.13);
+    hood.rotation.x = 0.13;
+    g.add(hood);
+    const glass = new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.6, roughness: 0.08 });
+    // a four-sided frustum turned square-on, then stretched into a sloping glasshouse
+    const cabin = mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.085, 4, 1).rotateY(Math.PI / 4), glass, 0, 0.205, -0.045);
+    cabin.scale.set(0.95, 1, 1.13);
+    g.add(cabin);
+    const roof = mesh(new THREE.BoxGeometry(0.16, 0.016, 0.17), B, 0, 0.253, -0.05);
+    g.add(roof);
+    for (const x of [-0.07, 0.07]) g.add(mesh(new THREE.BoxGeometry(0.008, 0.008, 0.15), D, x, 0.265, -0.05)); // roof rails
+    g.add(mesh(new THREE.BoxGeometry(0.15, 0.01, 0.03), D, 0, 0.255, -0.15)); // spoiler
+    // the triangular shield grille and the side intakes
+    const shield = new THREE.Shape();
+    shield.moveTo(-0.03, 0.03);
+    shield.lineTo(0.03, 0.03);
+    shield.lineTo(0, -0.035);
+    shield.closePath();
+    g.add(mesh(new THREE.ShapeGeometry(shield), gold(), 0, 0.12, 0.2105));
+    for (const x of [-0.07, 0.07]) {
+      g.add(mesh(new THREE.BoxGeometry(0.06, 0.025, 0.006), D, x, 0.1, 0.21)); // intakes
+      g.add(mesh(new THREE.BoxGeometry(0.05, 0.012, 0.006), gold(), x * 1.15, 0.15, 0.21)); // headlights
+      g.add(mesh(new THREE.BoxGeometry(0.05, 0.012, 0.006), enamel(0xd62828), x * 1.15, 0.15, -0.21)); // tail lights
+    }
+    // four-leaf badge on each front wing
+    for (const x of [-0.1105, 0.1105]) {
+      for (const [dy, dz] of [[0.011, 0], [-0.011, 0], [0, 0.011], [0, -0.011]]) {
+        const leaf = mesh(new THREE.CircleGeometry(0.009, 10), enamel(0x1f8a4c), x, 0.13 + dy, 0.12 + dz);
+        leaf.rotation.y = Math.sign(x) * Math.PI / 2;
+        g.add(leaf);
+      }
+    }
+    for (const x of [-0.075, -0.045, 0.045, 0.075]) {
+      const pipe = mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 10), gold(), x, 0.075, -0.215);
+      pipe.rotation.x = Math.PI / 2;
+      g.add(pipe);
+    }
+    for (const x of [-0.11, 0.11]) {
+      for (const z of [-0.14, 0.14]) {
+        const w = wheel(0.065, 0.05);
+        w.position.set(x, 0.065, z);
+        const rim = wheel(0.04, 0.054, gold());
+        rim.position.set(x, 0.065, z);
+        g.add(w, rim);
+      }
+    }
   },
 };
 

@@ -16,6 +16,10 @@
 
    Patch 3: the tile print swaps with the camera (tileFaces.js): the bold
    overview layout from above, the finer street layout in 3rd / 1st person.
+
+   Patch 4A: the Owner Tile Glow (the Ownership Map switch) tints owned
+   tiles at street level too, a little softer than from above; the path of a
+   roll walked by hand glows teal and its destination pulses gold.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -215,6 +219,15 @@ export function createBoard(board, layout, faceOptions) {
     return new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true }));
   };
   const glowMat = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.18, depthWrite: false });
+
+  // Patch 4A: the path ahead of a hand-walked roll and its destination.
+  const pathGroup = new THREE.Group();
+  pathGroup.name = 'walk-path';
+  group.add(pathGroup);
+  const pathMat = new THREE.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 });
+  const destMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 });
+  const destRingMat = new THREE.MeshBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  let pathKey = '';
   let currentGlow = null;
   let currentLine = null;
   let selectedLine = null;
@@ -379,6 +392,29 @@ export function createBoard(board, layout, faceOptions) {
     }
   }
 
+  function setPath(path) {
+    const key = path.join(',');
+    if (key === pathKey) return;
+    pathKey = key;
+    pathGroup.traverse((o) => o.geometry && o.geometry.dispose());
+    pathGroup.clear();
+    if (!path.length) return;
+    const dest = path[path.length - 1];
+    const steps = path.slice(0, -1).map((i) => fillGeometry(insetPolygon(layout.tiles[i].face, 0.06), TILE_TOP + 0.011));
+    if (steps.length) {
+      const mesh = new THREE.Mesh(mergeGeometries(steps), pathMat);
+      steps.forEach((g) => g.dispose());
+      mesh.renderOrder = 3;
+      pathGroup.add(mesh);
+    }
+    const tile = layout.tiles[dest];
+    const fill = new THREE.Mesh(fillGeometry(tile.face, TILE_TOP + 0.012), destMat);
+    fill.renderOrder = 3;
+    const ring = new THREE.Mesh(ringGeometry(tile.face, Math.min(0.16, tile.width * 0.08), TILE_TOP + 0.014, false), destRingMat);
+    ring.renderOrder = 4;
+    pathGroup.add(fill, ring);
+  }
+
   function setHighlights(currentIndex, selectedIndex) {
     if (currentGlow?.userData.index !== currentIndex) {
       if (currentGlow) {
@@ -424,10 +460,11 @@ export function createBoard(board, layout, faceOptions) {
     group,
     /**
      * @param {object} game
-     * @param {{currentIndex:number|null, selectedIndex:number|null, gateBonus:number, time:number, ownershipMap?:number}} view
-     *   ownershipMap: overlay strength, 1 = Ownership Map on in Overview, fading to 0 at street level
+     * @param {{currentIndex:number|null, selectedIndex:number|null, gateBonus:number, time:number, ownershipMap?:number, path?:number[]}} view
+     *   ownershipMap: overlay strength (Owner Tile Glow), 1 = full in Overview, softer at street level
+     *   path: tiles still ahead of a hand-walked roll, the last one the destination
      */
-    update(game, { currentIndex, selectedIndex, gateBonus, time, ownershipMap = 0 }) {
+    update(game, { currentIndex, selectedIndex, gateBonus, time, ownershipMap = 0, path = [] }) {
       faces.updateCorners(game.loungePool, gateBonus);
       setOwnership(game);
       if (ownershipMap > 0.001) setOwnershipMap(game);
@@ -440,6 +477,13 @@ export function createBoard(board, layout, faceOptions) {
       }
       setHighlights(currentIndex, selectedIndex);
       glowMat.opacity = 0.12 + 0.1 * (0.5 + 0.5 * Math.sin(time * 3));
+      setPath(path);
+      if (path.length) {
+        const beat = 0.5 + 0.5 * Math.sin(time * 5.5);
+        destMat.opacity = 0.22 + 0.3 * beat;
+        destRingMat.opacity = 0.6 + 0.4 * beat;
+        pathMat.opacity = 0.16 + 0.08 * beat;
+      }
     },
     /** Swaps the tile print to the camera's mode: 'overview' (bold) or 'street' (fine). */
     setTextMode(mode) {
@@ -462,6 +506,9 @@ export function createBoard(board, layout, faceOptions) {
       topMat.dispose();
       cornerMats.forEach((m) => m.dispose());
       glowMat.dispose();
+      pathMat.dispose();
+      destMat.dispose();
+      destRingMat.dispose();
       mapMaterials.forEach((m) => m.dispose());
       group.traverse((o) => {
         if (o.geometry) o.geometry.dispose();

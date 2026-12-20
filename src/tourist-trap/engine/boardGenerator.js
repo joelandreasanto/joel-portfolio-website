@@ -1,26 +1,48 @@
 /* ============================================================================
    TOURIST TRAP — PARAMETRIC BOARD GENERATOR (Section 2 + Section 5)
    sides: 4 | 6, tilesPerSide: 8 | 10 | 12 (each side starts with its corner).
+   Patch 3: sides are locked to continents (Africa/MENA → Asia → Oceania →
+   South & Central America → North America → Europe on the hexagon), each
+   side draws its landmarks from its own region's pool, and every side
+   carries the same mix of attractions, its hub and action / fee tiles.
    The resulting tile list is the single source of truth for both the 2D board
    and the Phase 4 Three.js world (engine/geometry.js maps it to coordinates).
    ============================================================================ */
 
-import { ATTRACTION_COUNTS, CONTINENTAL_QUOTAS } from '../config/rules.js';
+import { ACTION_TILE_PLAN, ATTRACTION_COUNTS, REGION_SIDE_ORDER, TAXI_REGIONAL_FACTOR } from '../config/rules.js';
 import { attractionPriceSheet, airportPriceSheet, utilityPriceSheet } from '../config/economy.js';
 import { pickSetColors } from '../config/theme.js';
-import { LANDMARKS, REGIONS } from '../data/landmarks.js';
+import { LANDMARKS } from '../data/landmarks.js';
 import { AIRPORTS, REQUIRED_SQUARE_HUB } from '../data/airports.js';
-import { CORNERS, CORNER_ORDER, BORDER_CONTROL, UTILITIES, FINE_TILES, CARD_TILES } from '../data/specialTiles.js';
-import { shuffle } from './rng.js';
+import { CORNERS, CORNER_ORDER, UTILITIES, FEE_TILES, CARD_TILES, TAXI_TILE } from '../data/specialTiles.js';
+import { pick, shuffle } from './rng.js';
 
 /**
  * Per-side slot templates (positions 1 … tilesPerSide−1 after the corner).
- * A = attraction, H = centered Airport Hub, O = other special / card tile.
+ * A = attraction, H = centered Airport Hub, O = action / fee tile.
+ * Patch 3: every action tile sits between two attractions where it can, so
+ * the 3D world can share the empty back-space behind it with both of them.
+ *   8  → 4 A + 1 H + 2 O    10 → 5 A + 1 H + 3 O    12 → 6 A + 1 H + 4 O
  */
 const SIDE_TEMPLATES = {
   8: ['A', 'O', 'A', 'H', 'A', 'O', 'A'],
-  10: ['A', 'A', 'O', 'A', 'H', 'A', 'O', 'A', 'A'],
-  12: ['A', 'A', 'O', 'A', 'A', 'H', 'A', 'O', 'A', 'O', 'A'],
+  10: ['A', 'O', 'A', 'A', 'H', 'O', 'A', 'O', 'A'],
+  12: ['A', 'O', 'A', 'O', 'A', 'H', 'A', 'O', 'A', 'O', 'A'],
+};
+
+/**
+ * Patch 3: within a side, landmarks run in a geographic order from the
+ * previous continent towards the next one, so the colour set that straddles
+ * a corner joins neighbours (the Middle East meets Asia, the Pacific meets
+ * South America, Mexico meets North America). Price tier breaks ties.
+ */
+const SUBREGION_ORDER = {
+  africa: ['northAfrica', 'southernAfrica', 'eastAfrica', 'middleEast'],
+  asia: ['southSeAsia', 'eastAsia'],
+  oceania: ['australia', 'newZealand', 'pacific'],
+  southAmerica: ['southAmerica', 'centralAmerica'],
+  northAmerica: ['northAmerica'],
+  europe: ['westernEurope', 'centralEurope', 'southernEurope'],
 };
 
 export function validateBoardConfig(sides, tilesPerSide) {
@@ -36,46 +58,91 @@ export function setSizesFor(count) {
   return [2, ...Array((count - 2) / 3).fill(3)];
 }
 
-/** Draws landmarks honoring continental quotas, then orders them by priceTier. */
-function drawLandmarks(g, count) {
-  const quotas = CONTINENTAL_QUOTAS[count];
-  if (!quotas) throw new Error(`No continental quota table for ${count} attractions`);
-  const drawn = [];
-  for (const region of REGIONS) {
-    const pool = shuffle(g, LANDMARKS.filter((l) => l.region === region));
-    drawn.push(...pool.slice(0, quotas[region]));
-  }
-  // Shuffle first so equal-tier landmarks land in a fresh order every match.
-  return shuffle(g, drawn).sort((a, b) => a.priceTier - b.priceTier);
+const attractionsPerSide = (tilesPerSide) => SIDE_TEMPLATES[tilesPerSide].filter((t) => t === 'A').length;
+const actionSlotsPerSide = (tilesPerSide) => SIDE_TEMPLATES[tilesPerSide].filter((t) => t === 'O').length;
+
+/**
+ * Draws one side's landmarks from its own region's pool only (Patch 3:
+ * continent-coherent sides), in geographic order.
+ */
+function drawSideLandmarks(g, region, count) {
+  const pool = LANDMARKS.filter((l) => l.region === region);
+  if (pool.length < count) throw new Error(`Only ${pool.length} ${region} landmarks for ${count} slots`);
+  const order = SUBREGION_ORDER[region] || [];
+  const rank = (l) => {
+    const i = order.indexOf(l.subregion);
+    return i < 0 ? order.length : i;
+  };
+  // Shuffle first so equal ranks land in a fresh order every match.
+  return shuffle(g, pool)
+    .slice(0, count)
+    .sort((a, b) => rank(a) - rank(b) || a.priceTier - b.priceTier);
 }
 
+/**
+ * Hubs in board order. Hexagon: all six, locked to REGION_SIDE_ORDER.
+ * Square: Singapore plus three others drawn at random, still in that order.
+ */
 function pickHubs(g, sides) {
-  if (sides === 6) return shuffle(g, AIRPORTS);
+  const byRegion = (list) => [...list].sort((a, b) => REGION_SIDE_ORDER.indexOf(a.region) - REGION_SIDE_ORDER.indexOf(b.region));
+  if (sides === 6) return byRegion(AIRPORTS);
   const required = AIRPORTS.find((a) => a.id === REQUIRED_SQUARE_HUB);
   const others = shuffle(g, AIRPORTS.filter((a) => a.id !== REQUIRED_SQUARE_HUB)).slice(0, sides - 1);
-  return shuffle(g, [required, ...others]);
+  return byRegion([required, ...others]);
 }
 
-/** Spreads card tiles evenly through the "other" slots, specials fill the rest. */
-function arrangeOthers(g, otherSlotCount, specials) {
-  const cardCount = otherSlotCount - specials.length;
-  if (cardCount < 0) throw new Error('Board too small for its special tiles');
-  const layout = Array(otherSlotCount).fill(null);
-  for (let i = 0; i < cardCount; i += 1) {
-    let pos = Math.min(otherSlotCount - 1, Math.round(((i + 0.5) * otherSlotCount) / cardCount));
-    while (layout[pos]) pos = (pos + 1) % otherSlotCount;
-    layout[pos] = { card: true };
+/**
+ * The two opposite sides the Broken-Meter Taxis work: the pair whose
+ * regional factors differ the most (ratio), so one ride is cheap and the
+ * other dear; ties go to the pair with the dearer top fare.
+ */
+export function taxiSides(zones) {
+  const half = zones.length / 2;
+  let best = null;
+  for (let s = 0; s < half; s += 1) {
+    const a = TAXI_REGIONAL_FACTOR[zones[s]] ?? 1;
+    const b = TAXI_REGIONAL_FACTOR[zones[s + half]] ?? 1;
+    const ratio = Math.max(a, b) / Math.min(a, b);
+    const top = Math.max(a, b);
+    if (!best || ratio > best.ratio + 1e-9 || (Math.abs(ratio - best.ratio) < 1e-9 && top > best.top)) best = { ratio, top, pair: [s, s + half] };
   }
-  const queue = shuffle(g, specials);
+  return best.pair;
+}
+
+/**
+ * Fills every action slot (Patch 3): the two taxis on their opposite sides,
+ * Card tiles spread evenly round the board (alternating decks), then the
+ * utilities and the plan's fines shuffled into the rest.
+ * @param {{side:number}[]} slots action slots in board order
+ */
+function arrangeActions(g, slots, zones, plan) {
+  const layout = Array(slots.length).fill(null);
+  const taxiPair = taxiSides(zones);
+  for (const side of taxiPair.slice(0, plan.taxis)) {
+    const free = slots.map((s, i) => (s.side === side && !layout[i] ? i : -1)).filter((i) => i >= 0);
+    layout[pick(g, free)] = { ...TAXI_TILE };
+  }
+  const specials = shuffle(g, [...UTILITIES, ...plan.fines.map((kind) => FEE_TILES[kind])]);
+  const open = layout.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0);
+  const cardCount = open.length - specials.length;
+  if (cardCount < 0) throw new Error('Board too small for its action tiles');
+  const isCard = new Set();
+  for (let i = 0; i < cardCount; i += 1) {
+    let pos = Math.min(open.length - 1, Math.round(((i + 0.5) * open.length) / cardCount));
+    while (isCard.has(pos)) pos = (pos + 1) % open.length;
+    isCard.add(pos);
+  }
   let deckToggle = 0;
-  return layout.map((slot) => {
-    if (slot && slot.card) {
+  open.forEach((slotIndex, pos) => {
+    if (isCard.has(pos)) {
       const deck = deckToggle % 2 === 0 ? 'boardingPass' : 'travelDiary';
       deckToggle += 1;
-      return { ...CARD_TILES[deck] };
+      layout[slotIndex] = { ...CARD_TILES[deck] };
+    } else {
+      layout[slotIndex] = { ...specials.shift() };
     }
-    return { ...queue.shift() };
   });
+  return layout;
 }
 
 /**
@@ -90,14 +157,17 @@ export function generateBoard(g, { sides, tilesPerSide }) {
   const attractionCount = ATTRACTION_COUNTS[sides][tilesPerSide];
 
   const hubs = pickHubs(g, sides);
-  const landmarks = drawLandmarks(g, attractionCount);
+  const zones = hubs.map((h) => h.region);
+  // Patch 3: every side draws from its own region's pool, so sets stay on their continent.
+  const perSide = attractionsPerSide(tilesPerSide);
+  const landmarks = zones.flatMap((region) => drawSideLandmarks(g, region, perSide));
+  if (landmarks.length !== attractionCount) throw new Error('Attraction count does not match the side templates');
   const setSizes = setSizesFor(attractionCount);
   const setColors = pickSetColors(setSizes.length);
 
-  const specials = [...UTILITIES, ...FINE_TILES];
-  if (sides === 6) specials.push(BORDER_CONTROL);
-  const otherSlotCount = template.filter((t) => t === 'O').length * sides;
-  const others = arrangeOthers(g, otherSlotCount, specials);
+  const actionSlots = [];
+  for (let side = 0; side < sides; side += 1) template.forEach((code) => code === 'O' && actionSlots.push({ side }));
+  const others = arrangeActions(g, actionSlots, zones, ACTION_TILE_PLAN[sides][tilesPerSide]);
 
   const tiles = [];
   const corners = {};
@@ -201,7 +271,8 @@ export function generateBoard(g, { sides, tilesPerSide }) {
     utilityIndices: byKind('utility'),
     attractionIndices: byKind('attraction'),
     cardIndices: byKind('card'),
-    sideZones: hubs.map((h) => h.region),
+    sideZones: zones,
+    taxiIndices: byKind('taxi'),
   };
 }
 
@@ -233,16 +304,20 @@ export function boardLayout(sides, tilesPerSide) {
 }
 
 export function boardSummary(sides, tilesPerSide) {
+  validateBoardConfig(sides, tilesPerSide);
   const size = sides * tilesPerSide;
   const attractions = ATTRACTION_COUNTS[sides][tilesPerSide];
-  const template = SIDE_TEMPLATES[tilesPerSide];
-  const otherSlots = template.filter((t) => t === 'O').length * sides;
-  const specials = UTILITIES.length + FINE_TILES.length + (sides === 6 ? 1 : 0);
+  const plan = ACTION_TILE_PLAN[sides][tilesPerSide];
+  const actionTiles = actionSlotsPerSide(tilesPerSide) * sides;
   return {
     size,
     attractions,
     sets: setSizesFor(attractions).length,
     airports: sides,
-    cardTiles: otherSlots - specials,
+    actionTiles,
+    taxis: plan.taxis,
+    utilities: UTILITIES.length,
+    fines: plan.fines.length,
+    cardTiles: actionTiles - plan.taxis - UTILITIES.length - plan.fines.length,
   };
 }

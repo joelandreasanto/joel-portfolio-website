@@ -191,7 +191,7 @@ export function credit(g, playerId, amount, { from = { kind: 'bank' }, category 
  * Pays `amount` with the bills the payer chose. The bank returns exact change.
  * @returns {number} change returned
  */
-export function payWithBills(g, payerId, rawBills, amount, to, { category = 'fee', reason = '' } = {}) {
+export function payWithBills(g, payerId, rawBills, amount, to, { category = 'fee', reason = '', tileIndex = null } = {}) {
   const value = Math.round(amount);
   const payer = getPlayer(g, payerId);
   const bills = normalizeBills(rawBills);
@@ -202,7 +202,7 @@ export function payWithBills(g, payerId, rawBills, amount, to, { category = 'fee
   if (change > 0) addBills(payer.wallet, greedyBills(change));
   const recipient = party(to);
   deliver(g, recipient, value);
-  recordTransaction(g, { from: { kind: 'player', id: payerId }, to: recipient, amount: value, category, reason });
+  recordTransaction(g, { from: { kind: 'player', id: payerId }, to: recipient, amount: value, category, reason, tileIndex });
   return change;
 }
 

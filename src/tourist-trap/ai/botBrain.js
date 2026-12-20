@@ -5,9 +5,13 @@
    Exact-Match solver, raise funds before going bankrupt, build VIP tiers on
    full sets, and weigh every optional move (✈️/🚕, Teleférico, Fast-Travel,
    pass glides, swaps) by the value of the tile or position it leads to.
+   Off-turn they bid in live auctions (botBidder) and answer trade offers;
+   on their own turn they may propose a set-completing deal (botTrader).
    ============================================================================ */
 
 import { exactMatch } from '../engine/banking.js';
+import { botBidAction } from './botBidder.js';
+import { botProposal, botTradeReply } from './botTrader.js';
 import { oppositeIndex } from '../engine/boardGenerator.js';
 import { canDeclareBankruptcy, liquidationStep } from '../engine/debt.js';
 import {
@@ -233,18 +237,55 @@ function managementAction(g, p) {
   return { type: 'END_TURN', by };
 }
 
-/** The next bot action, or null when it is a human's move. */
+/**
+ * The next bot action, or null when no bot needs to act. Priority: a decision
+ * a bot owns, a bid in the live auction, an answer to an offer addressed to a
+ * bot, then the current bot's own turn (a proposal before managing assets).
+ */
 export function chooseBotAction(g) {
   if (!g || g.status !== 'playing') return null;
+  const reserveOf = (p) => reserveFor(g, p);
   const front = g.pending[0];
-  if (front) {
+  if (front && front.type === 'auction') {
+    const bid = botBidAction(g, reserveOf);
+    if (bid) return bid;
+  } else if (front) {
     const owner = g.players.find((pl) => pl.id === front.playerId);
-    if (!owner || !owner.isBot || owner.bankrupt) return null;
-    return decide(g, owner, front);
+    if (owner && owner.isBot && !owner.bankrupt) return decide(g, owner, front);
   }
+  const reply = botTradeReply(g, reserveOf);
+  if (reply) return reply;
+  if (front) return null;
   const p = currentPlayer(g);
   if (!p.isBot || p.bankrupt) return null;
   if (g.turn.phase === 'preRoll') return preRollAction(g, p);
-  if (g.turn.phase === 'postRoll') return managementAction(g, p);
+  if (g.turn.phase === 'postRoll') return botProposal(g, p, reserveOf) || managementAction(g, p);
+  return null;
+}
+
+/** Choices the autopilot never makes with someone else's money. */
+const AUTOPILOT_CAUTIOUS = { buy: 'decline', fastTravel: 'stay', charter: 'stay', teleferico: 'stay' };
+
+/**
+ * Online rooms: keeps the seat of a traveler who dropped out moving until
+ * they return. It only does what the trip cannot go on without (roll, end
+ * the turn, settle what is due, answer forced decisions) and is cautious
+ * with their money: it passes on purchases, paid rides and charters, and
+ * never trades, bids, upgrades or chats on their behalf.
+ */
+export function chooseAutopilotAction(g, playerId) {
+  if (!g || g.status !== 'playing') return null;
+  const p = g.players.find((pl) => pl.id === playerId);
+  if (!p || p.bankrupt) return null;
+  const front = g.pending[0];
+  if (front) {
+    if (front.type === 'auction' || front.playerId !== playerId) return null;
+    const cautious = AUTOPILOT_CAUTIOUS[front.type];
+    if (cautious) return { type: 'DECIDE', by: p.id, decisionId: front.id, choice: cautious };
+    return decide(g, p, front);
+  }
+  if (currentPlayer(g).id !== playerId) return null;
+  if (g.turn.phase === 'preRoll') return { type: 'ROLL', by: p.id };
+  if (g.turn.phase === 'postRoll') return { type: 'END_TURN', by: p.id };
   return null;
 }

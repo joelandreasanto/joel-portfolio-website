@@ -24,6 +24,9 @@ export function emptyStats() {
     jackpotTotal: 0,
     disasterRepairs: 0,
     turnsGrounded: 0,
+    tradesMade: 0,
+    auctionsWon: 0,
+    vouchersUsed: 0,
   };
 }
 
@@ -42,13 +45,16 @@ export function log(g, text, { playerId = null, tone = 'info', kind = 'event' } 
 }
 
 /**
- * Records a money movement.
+ * Records a money movement (or, with keepZero, a cash-free trade summary).
  * @param {{kind:'player'|'bank'|'pool', id?:string}} from
  * @param {{kind:'player'|'bank'|'pool', id?:string}} to
+ * @param {number|null} [tileIndex] the site a visitor fee was paid at (drives the income toast)
  */
-export function recordTransaction(g, { from, to, amount, category, reason }) {
-  if (!amount) return;
-  g.ledger.push({ seq: nextSeq(g), round: g.turn.round, from, to, amount, category, reason });
+export function recordTransaction(g, { from, to, amount, category, reason, keepZero = false, tileIndex = null }) {
+  if (!amount && !keepZero) return;
+  const entry = { seq: nextSeq(g), round: g.turn.round, from, to, amount, category, reason };
+  if (Number.isInteger(tileIndex)) entry.tileIndex = tileIndex;
+  g.ledger.push(entry);
   if (g.ledger.length > LEDGER_LIMIT) g.ledger.splice(0, g.ledger.length - LEDGER_LIMIT);
 }
 

@@ -1,9 +1,15 @@
 /* ============================================================================
-   TOURIST TRAP — SHUFFLED LANDMARK REGISTRY (45 core landmarks, Section 5)
+   TOURIST TRAP — SHUFFLED LANDMARK REGISTRY (47 core landmarks, Section 5)
    priceTier: 1 = budget (near Departure Gate) → 5 = luxury (near Finish).
    biome: 3D biome patch stitched behind the tile (Phase 4).
    ambience: biome soundscape key (Phase 5).
    glyph: 2D tile icon key (ui/board/LandmarkGlyph.jsx).
+
+   Patch 3: every pool holds at least 6 landmarks (the 72-tile Marathon
+   draws 6 per side, one side per region). Cliffs of Dover made way for the
+   Sagrada Família; Stonehenge and the Sydney Opera House joined. The ids
+   `sagrada_familia` and `stonehenge` are spelled as requested (they are
+   also the .glb file names that scripts/sync-models.mjs matches).
    ============================================================================ */
 
 export const REGIONS = ['africa', 'asia', 'oceania', 'southAmerica', 'northAmerica', 'europe'];
@@ -31,11 +37,12 @@ export const LANDMARKS = [
   { id: 'himeji', no: 17, name: 'Himeji Castle', short: 'Himeji', country: 'Japan', flag: '🇯🇵', region: 'asia', subregion: 'eastAsia', priceTier: 3, biome: 'cherryBlossomPeak', ambience: 'plaza', glyph: 'japaneseCastle', blurb: 'The White Heron castle amid a sea of cherry blossoms.' },
   { id: 'mt-fuji', no: 18, name: 'Mt. Fuji & Chureito Pagoda', short: 'Mt. Fuji', country: 'Japan', flag: '🇯🇵', region: 'asia', subregion: 'eastAsia', priceTier: 4, biome: 'cherryBlossomPeak', ambience: 'alpine', glyph: 'fujiPagoda', blurb: 'The five-storey pagoda framing a perfect snow cone.' },
 
-  // ── Oceania & Pacific (5) ───────────────────────────────────────────────
+  // ── Oceania & Pacific (6) ───────────────────────────────────────────────
   { id: 'rapa-nui', no: 19, name: 'Moai of Rapa Nui', short: 'Rapa Nui', country: 'Easter Island', flag: '🇨🇱', region: 'oceania', subregion: 'pacific', priceTier: 2, biome: 'volcanicGrass', ambience: 'ocean', glyph: 'moai', blurb: 'Stone ancestors standing watch on volcanic grassland.' },
   { id: 'twelve-apostles', no: 20, name: 'Twelve Apostles', short: '12 Apostles', country: 'Australia', flag: '🇦🇺', region: 'oceania', subregion: 'australia', priceTier: 2, biome: 'turquoiseFjordReef', ambience: 'ocean', glyph: 'seaStacks', blurb: 'Limestone sea stacks battered by the Southern Ocean.' },
   { id: 'uluru', no: 21, name: 'Uluru', short: 'Uluru', country: 'Australia', flag: '🇦🇺', region: 'oceania', subregion: 'australia', priceTier: 4, biome: 'redOutback', ambience: 'desertWind', glyph: 'outbackRock', blurb: 'The sacred monolith that glows red at sunset.', feature: 'sunsetGlow' },
-  { id: 'milford-sound', no: 22, name: 'Milford Sound', short: 'Milford Sound', country: 'New Zealand', flag: '🇳🇿', region: 'oceania', subregion: 'newZealand', priceTier: 3, biome: 'turquoiseFjordReef', ambience: 'waterfall', glyph: 'fjord', blurb: 'Mitre Peak plunging into a rain-fed fjord.' },
+  { id: 'milford-sound', no: 22, name: 'Milford Sound', short: 'Milford Sound', country: 'New Zealand', flag: '🇳🇿', region: 'oceania', subregion: 'newZealand', priceTier: 3, biome: 'turquoiseFjordReef', ambience: 'alpine', glyph: 'fjord', blurb: 'Mitre Peak plunging into a rain-fed fjord.' },
+  { id: 'sydney-opera-house', no: 46, name: 'Sydney Opera House', short: 'Opera House', country: 'Australia', flag: '🇦🇺', region: 'oceania', subregion: 'australia', priceTier: 4, biome: 'coastalBay', ambience: 'ocean', glyph: 'operaHouse', blurb: 'White concrete sails unfurled over Sydney Harbour.' },
   { id: 'bora-bora', no: 23, name: 'Mount Otemanu / Bora Bora', short: 'Bora Bora', country: 'French Polynesia', flag: '🇵🇫', region: 'oceania', subregion: 'pacific', priceTier: 5, biome: 'turquoiseFjordReef', ambience: 'ocean', glyph: 'lagoonPeak', blurb: 'An emerald peak above an impossibly turquoise lagoon.' },
 
   // ── South & Central America (8) ─────────────────────────────────────────
@@ -56,8 +63,9 @@ export const LANDMARKS = [
   { id: 'golden-gate', no: 36, name: 'Golden Gate Bridge', short: 'Golden Gate', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 4, biome: 'coastalBay', ambience: 'ocean', glyph: 'suspensionBridge', blurb: 'International Orange towers piercing the fog.' },
   { id: 'statue-of-liberty', no: 37, name: 'Statue of Liberty', short: 'Liberty', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 5, biome: 'coastalBay', ambience: 'ocean', glyph: 'torchStatue', blurb: 'Lady Liberty lifting her torch over New York Harbor.' },
 
-  // ── Europe (8) ──────────────────────────────────────────────────────────
-  { id: 'cliffs-of-dover', no: 38, name: 'Cliffs of Dover', short: 'Dover', country: 'England', flag: '🇬🇧', region: 'europe', subregion: 'westernEurope', priceTier: 1, biome: 'whiteCliffsSea', ambience: 'ocean', glyph: 'chalkCliffs', blurb: 'White chalk cliffs above a restless Channel sea.', feature: 'chalkCliffsAnimatedSea' },
+  // ── Europe (9) ──────────────────────────────────────────────────────────
+  { id: 'sagrada_familia', no: 38, name: 'Sagrada Família', short: 'Sagrada Família', country: 'Barcelona, Spain', flag: '🇪🇸', region: 'europe', subregion: 'southernEurope', priceTier: 4, biome: 'mediterraneanStone', ambience: 'plaza', glyph: 'sagrada', blurb: "Gaudí's basilica, its stone spires still climbing over Barcelona." },
+  { id: 'stonehenge', no: 47, name: 'Stonehenge', short: 'Stonehenge', country: 'Wiltshire, UK', flag: '🇬🇧', region: 'europe', subregion: 'westernEurope', priceTier: 2, biome: 'chalkDowns', ambience: 'savanna', glyph: 'trilithon', blurb: 'A ring of sarsen trilithons aligned with the midsummer sunrise.' },
   { id: 'mont-saint-michel', no: 39, name: 'Mont-Saint-Michel', short: 'Mont-St-Michel', country: 'France', flag: '🇫🇷', region: 'europe', subregion: 'westernEurope', priceTier: 3, biome: 'whiteCliffsSea', ambience: 'ocean', glyph: 'tidalAbbey', blurb: 'An abbey island cut off twice a day by racing tides.', feature: 'tidalIsland' },
   { id: 'neuschwanstein', no: 40, name: 'Neuschwanstein Castle', short: 'Neuschwanstein', country: 'Germany', flag: '🇩🇪', region: 'europe', subregion: 'centralEurope', priceTier: 3, biome: 'alpineSnow', ambience: 'alpine', glyph: 'fairytaleCastle', blurb: "King Ludwig II's fairy-tale castle above the Bavarian Alps." },
   { id: 'acropolis', no: 41, name: 'Acropolis', short: 'Acropolis', country: 'Greece', flag: '🇬🇷', region: 'europe', subregion: 'southernEurope', priceTier: 4, biome: 'mediterraneanStone', ambience: 'plaza', glyph: 'columns', blurb: 'The Parthenon crowning the sacred rock of Athens.' },
@@ -65,6 +73,11 @@ export const LANDMARKS = [
   { id: 'ponte-vecchio', no: 43, name: 'Ponte Vecchio', short: 'Ponte Vecchio', country: 'Florence, Italy', flag: '🇮🇹', region: 'europe', subregion: 'southernEurope', priceTier: 2, biome: 'mediterraneanStone', ambience: 'plaza', glyph: 'archBridge', blurb: 'Goldsmith shops hanging over the Arno.' },
   { id: 'st-peters', no: 44, name: "St. Peter's Basilica", short: "St. Peter's", country: 'Vatican', flag: '🇻🇦', region: 'europe', subregion: 'southernEurope', priceTier: 5, biome: 'mediterraneanStone', ambience: 'plaza', glyph: 'basilicaDome', blurb: "Michelangelo's dome, lit by flickering rooftop candles at night.", feature: 'rooftopCandles' },
   { id: 'matterhorn', no: 45, name: 'Matterhorn', short: 'Matterhorn', country: 'Switzerland', flag: '🇨🇭', region: 'europe', subregion: 'centralEurope', priceTier: 4, biome: 'alpineSnow', ambience: 'alpine', glyph: 'matterhorn', blurb: 'The pyramid peak of the Alps above Zermatt.' },
+];
+
+/** Retired from the draw in Patch 3; kept so saved trips that drew it still render and sound right. */
+export const RETIRED_LANDMARKS = [
+  { id: 'cliffs-of-dover', name: 'Cliffs of Dover', short: 'Dover', country: 'England', flag: '🇬🇧', region: 'europe', subregion: 'westernEurope', priceTier: 1, biome: 'whiteCliffsSea', ambience: 'ocean', glyph: 'chalkCliffs' },
 ];
 
 export const LANDMARKS_BY_ID = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));

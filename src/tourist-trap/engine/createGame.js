@@ -13,7 +13,7 @@ import { emptyStats, log } from './ledger.js';
 import { makeSeed } from './rng.js';
 import { beginFirstTurn, freshTurn } from './reducer.js';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 /**
  * @param {object} settingsInput lobby settings (see DEFAULT_SETTINGS)
@@ -39,6 +39,11 @@ export function createGame(settingsInput, seats, seed = makeSeed()) {
     decks: null,
     loungePool: 0,
     pending: [],
+    trades: [], // open Trade & Offer Table offers
+    tradeMemory: [], // recently declined bot proposals, so bots do not repeat themselves
+    vouchers: [], // Free-Stay Vouchers in circulation
+    auction: null, // the live auction, if one is running
+    chat: [], // Room Chat messages (system events stay in the log)
     turn: freshTurn(0, 1),
     world: {
       clockMs: 0,

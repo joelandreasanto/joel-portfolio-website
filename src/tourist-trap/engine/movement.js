@@ -1,16 +1,19 @@
 /* ============================================================================
    TOURIST TRAP — MOVEMENT
-   Tile-by-tile stepping, Departure Gate bonus, Teleférico rides, Brass Flight
-   Die (✈️ / 🚕) options, Airport Fast-Travel and card-driven moves.
-   A dice move is a resumable "motion" so it can pause at a Teleférico station
-   and finish the remaining steps after the ride (no camping).
+   Tile-by-tile stepping, the Departure Gate allowance (double for an exact
+   landing), Teleférico rides, Brass Flight Die (✈️ / 🚕) options, Airport
+   Fast-Travel and card-driven moves.
+   A dice move walks every step to the end: passing a Teleférico station
+   never offers the gondola. Only landing on a station does (tileEffects.js),
+   or a Teleférico Pass played from a corner before rolling (reducer.js).
+   Shortcuts (gondola, Fast-Travel, teleports) never pay the allowance.
    ============================================================================ */
 
-import { TELEFERICO_FARE } from '../config/rules.js';
-import { credit, cashOf, getPlayer } from './banking.js';
+import { DEPARTURE_EXACT_MULTIPLIER } from '../config/rules.js';
+import { credit, getPlayer } from './banking.js';
 import { pushDecision } from './decisions.js';
 import { log, bumpStat, nextSeq, fmt } from './ledger.js';
-import { departureBonus, nextIndexWhere, ownerOf, keepCount, tileAt } from './selectors.js';
+import { departureBonus, nextIndexWhere, ownerOf, tileAt } from './selectors.js';
 import { resolveTile } from './tileEffects.js';
 
 const MOVE_HISTORY = 40;
@@ -22,16 +25,20 @@ export function recordMove(g, playerId, path, kind) {
   if (g.moves.length > MOVE_HISTORY) g.moves.splice(0, g.moves.length - MOVE_HISTORY);
 }
 
-export function passDepartureGate(g, playerId) {
-  const bonus = departureBonus(g);
-  credit(g, playerId, bonus, { category: 'bonus', reason: 'Departure Gate travel allowance' });
+/**
+ * Pays the Departure Gate allowance. `exact`: the move ends on the gate itself,
+ * which pays double ($400 instead of $200).
+ */
+export function passDepartureGate(g, playerId, { exact = false } = {}) {
+  const bonus = departureBonus(g) * (exact ? DEPARTURE_EXACT_MULTIPLIER : 1);
+  const name = getPlayer(g, playerId).name;
+  credit(g, playerId, bonus, {
+    category: 'bonus',
+    reason: exact ? 'Departure Gate double allowance (exact landing)' : 'Departure Gate travel allowance',
+  });
   bumpStat(g, playerId, 'gatePasses');
-  log(g, `${getPlayer(g, playerId).name} passes Departure Gate and collects ${fmt(bonus)}.`, { playerId, tone: 'good' });
-}
-
-function canOfferTeleferico(g, player) {
-  if (!g.board.stations || g.turn.telefericoUsed) return false;
-  return keepCount(player, 'teleferico') > 0 || cashOf(player) >= TELEFERICO_FARE;
+  if (exact) log(g, `🎯 ${name} lands exactly on Departure Gate: double allowance, ${fmt(bonus)}!`, { playerId, tone: 'good' });
+  else log(g, `${name} passes Departure Gate and collects ${fmt(bonus)}.`, { playerId, tone: 'good' });
 }
 
 export function oppositeStation(g, index) {
@@ -52,7 +59,11 @@ export function startDiceMotion(g, playerId, { steps, diceTotal, face }) {
   continueMotion(g);
 }
 
-/** Steps the paused / fresh motion forward until it lands or hits a station. */
+/**
+ * Walks the motion to its last step and lands. Stations passed on the way are
+ * just walked through: the gondola is offered only to a traveler who lands on
+ * one (see resolveTile).
+ */
 export function continueMotion(g) {
   const m = g.turn.motion;
   if (!m) return;
@@ -62,28 +73,14 @@ export function continueMotion(g) {
     player.position = (player.position + 1) % n;
     m.remaining -= 1;
     m.path.push(player.position);
-    if (player.position === 0) passDepartureGate(g, player.id);
-    const tile = tileAt(g, player.position);
-    if (tile.kind === 'teleferico' && canOfferTeleferico(g, player)) {
-      recordMove(g, player.id, m.path, 'walk');
-      m.path = [];
-      pushDecision(g, {
-        type: 'teleferico',
-        playerId: player.id,
-        station: player.position,
-        to: oppositeStation(g, player.position),
-        remaining: m.remaining,
-        fare: TELEFERICO_FARE,
-      });
-      return;
-    }
+    if (player.position === 0) passDepartureGate(g, player.id, { exact: m.remaining === 0 });
   }
   recordMove(g, player.id, m.path, 'walk');
   g.turn.motion = null;
   land(g, player.id, { arrivedBy: m.source, diceTotal: m.diceTotal, face: m.face });
 }
 
-/** Glides across the aerial gondola, then finishes any remaining dice steps. */
+/** Glides across the aerial gondola to the opposite station (no Start allowance, no tile effect there). */
 export function rideTeleferico(g, playerId, to, viaPass) {
   const player = getPlayer(g, playerId);
   const from = player.position;
@@ -93,10 +90,9 @@ export function rideTeleferico(g, playerId, to, viaPass) {
   recordMove(g, playerId, [to], 'gondola');
   log(
     g,
-    `${player.name} glides across the La Paz Teleférico from ${tileAt(g, from).short} to ${tileAt(g, to).short}${viaPass ? ' with a Teleférico Pass' : ''}.`,
+    `🚡 ${player.name} glides across the La Paz Teleférico from ${tileAt(g, from).short} to ${tileAt(g, to).short}${viaPass ? ' with a Teleférico Pass' : ''} (no Start allowance).`,
     { playerId, tone: 'move' },
   );
-  if (g.turn.motion) continueMotion(g);
 }
 
 /** Next target for the ✈️ face: next unowned attraction, or next opponent attraction once all are owned. */
@@ -127,7 +123,8 @@ export function land(g, playerId, ctx) {
 
 /**
  * Moves forward to `target` along the track (card / Flight Die moves).
- * Passing Departure Gate pays the bonus unless `collectStart` is false.
+ * Passing Departure Gate pays the allowance unless `collectStart` is false;
+ * a move that ends on the gate pays it double.
  */
 export function advanceTo(g, playerId, target, { kind = 'walk', collectStart = true } = {}) {
   const player = getPlayer(g, playerId);
@@ -137,7 +134,7 @@ export function advanceTo(g, playerId, target, { kind = 'walk', collectStart = t
   while (player.position !== target && guard < n) {
     player.position = (player.position + 1) % n;
     path.push(player.position);
-    if (player.position === 0 && collectStart) passDepartureGate(g, playerId);
+    if (player.position === 0 && collectStart) passDepartureGate(g, playerId, { exact: target === 0 });
     guard += 1;
   }
   recordMove(g, playerId, path, kind);
@@ -169,12 +166,12 @@ export function teleport(g, playerId, target, kind = 'teleport') {
   recordMove(g, playerId, [target], kind);
 }
 
-/** Airport Fast-Travel: fly directly between owned hubs (no Departure Gate bonus). */
+/** Airport Fast-Travel: fly directly between your own hubs (no Departure Gate allowance). */
 export function fastTravel(g, playerId, target) {
   const player = getPlayer(g, playerId);
   const from = player.position;
   teleport(g, playerId, target, 'flight');
   g.turn.fastTravelUsed = true;
   bumpStat(g, playerId, 'airportFlights');
-  log(g, `${player.name} fast-travels ${tileAt(g, from).code} → ${tileAt(g, target).code}.`, { playerId, tone: 'move' });
+  log(g, `✈️ ${player.name} fast-travels ${tileAt(g, from).code} → ${tileAt(g, target).code} between their own hubs (no Start allowance).`, { playerId, tone: 'move' });
 }

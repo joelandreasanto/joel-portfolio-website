@@ -1,16 +1,21 @@
 /* ============================================================================
    TOURIST TRAP — TILE INSPECTOR
-   Details for any tile: landmark story, rent ladder with live seasonal
-   modifiers, owner, mortgage state and set members.
+   Details for any tile: landmark story, ticket-fee ladder with live seasonal
+   modifiers, owner, mortgage state, Free-Stay Vouchers and set members.
+
+   Patch 3: on a site the viewer owns (clicked on the 2D board or in 3D),
+   the same Mortgage (+$X) / Unmortgage (-$Y) / Sell VIP (+$Z) buttons as
+   the Portfolio.
    ============================================================================ */
 
 import { AIRPORT_RENTS, UTILITY_MULTIPLIERS, VIP_TIERS, unmortgageCost } from '../../config/economy.js';
-import { TAXI_REGIONAL_FACTOR } from '../../config/rules.js';
+import { FAST_TRAVEL_FEE, FAST_TRAVEL_MIN_HUBS, TAXI_REGIONAL_FACTOR } from '../../config/rules.js';
 import { REGION_STYLES, playerColorHex } from '../../config/theme.js';
-import { activeEvent, airportFeeFactor, attractionRentFactor, ownershipOf, rentLadder, setById, setLevel } from '../../engine/selectors.js';
+import { activeEvent, airportFeeFactor, attractionRentFactor, ownershipOf, rentLadder, setById, setLevel, vouchersOn } from '../../engine/selectors.js';
 import { GlyphIcon } from '../board/LandmarkGlyph.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
 import Modal from '../common/Modal.jsx';
+import MortgageActions from './MortgageActions.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
@@ -47,7 +52,7 @@ function AttractionDetails({ game, tile }) {
           </span>
         )}
       </div>
-      <MicroLabel>VIP Ticket ladder</MicroLabel>
+      <MicroLabel>Ticket fee per visitor · VIP Ticket ladder</MicroLabel>
       <div className="mt-1 space-y-0.5">
         <Row label={`${VIP_TIERS[0].name}`} value={money(ladder[0].rent)} active={level === 0 && !fullSet} />
         <Row label={`${VIP_TIERS[0].name} · full set`} value={money(ladder[0].full)} active={level === 0 && fullSet} />
@@ -110,7 +115,14 @@ function HubDetails({ game, tile }) {
           <Row key={i} label={`${i + 1} hub${i ? 's' : ''}`} value={money(r * f)} />
         ))}
       </div>
-      <p className="mt-3 text-xs text-[#94A3B8]">Own 3+ hubs to unlock Airport Fast-Travel: land on any of your hubs and pay a $50 boarding fee (once per turn) to fly to another hub you own.</p>
+      <div className="mt-3 rounded-lg border border-[#7DD3FC]/35 bg-[#7DD3FC]/[0.07] px-2.5 py-2">
+        <p className="text-xs font-semibold text-[#BAE6FD]">
+          ✈️ Own {FAST_TRAVEL_MIN_HUBS}+ hubs to fly between your own airports for {money(FAST_TRAVEL_FEE)} · No Start bonus
+        </p>
+        <p className="mt-1 text-[11px] leading-snug text-[#94A3B8]">
+          Land on one of your hubs ({FAST_TRAVEL_MIN_HUBS} of {max} on this board) and fly to another hub you own, at most once per turn. Never to another traveler’s hub or an unowned one.
+        </p>
+      </div>
       {f !== 1 && <p className="mt-2 text-xs text-[#FDE68A]">Airline Fuel Surcharge: hub fees doubled this round.</p>}
       <p className="mt-2 text-xs text-[#64748B]">Price {money(tile.price)} · Mortgage {money(tile.mortgageValue)}</p>
     </>
@@ -128,13 +140,23 @@ function UtilityDetails({ tile }) {
   );
 }
 
-export default function TileInspector({ open, onClose, game, index }) {
+/**
+ * @param {object} props
+ * @param {string|null} [props.viewerId] the traveler this device plays (owner actions show for their sites)
+ * @param {boolean} [props.canAct]
+ * @param {(index:number)=>void} [props.onMortgage]
+ * @param {(index:number, cost:number)=>void} [props.onUnmortgage]
+ * @param {(setId:string)=>void} [props.onSellUpgrade]
+ */
+export default function TileInspector({ open, onClose, game, index, viewerId = null, canAct = false, onMortgage, onUnmortgage, onSellUpgrade }) {
   if (index === null || index === undefined) return null;
   const tile = game.board.tiles[index];
   const own = ownershipOf(game, index);
   const owner = own ? game.players.find((p) => p.id === own.owner) : null;
   const ownable = tile.kind === 'attraction' || tile.kind === 'airport' || tile.kind === 'utility';
   const here = game.players.filter((p) => !p.bankrupt && p.position === index);
+  const vouchers = vouchersOn(game, index);
+  const nameOf = (id) => game.players.find((p) => p.id === id)?.name ?? 'Someone';
 
   return (
     <Modal open={open} onClose={onClose} kicker={`Tile ${index} · ${REGION_STYLES[tile.zone]?.short || ''} zone`} title={`${tile.flag ? `${tile.flag} ` : ''}${tile.name}`} width="max-w-md">
@@ -154,7 +176,7 @@ export default function TileInspector({ open, onClose, game, index }) {
       </div>
 
       {ownable && (
-        <div className="mb-3 rounded-xl border border-[#2A303B] bg-[#0F1217] px-3 py-2 text-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2A303B] bg-[#0F1217] px-3 py-2 text-sm">
           {owner ? (
             <span style={{ color: playerColorHex(owner.color) }}>
               Owned by {owner.name}
@@ -163,7 +185,20 @@ export default function TileInspector({ open, onClose, game, index }) {
           ) : (
             <span className="text-[#5EEAD4]">Unowned · {money(tile.price)}</span>
           )}
+          {owner && canAct && owner.id === viewerId && onMortgage && (
+            <MortgageActions game={game} playerId={viewerId} index={index} onMortgage={onMortgage} onUnmortgage={onUnmortgage} onSellUpgrade={onSellUpgrade} />
+          )}
         </div>
+      )}
+
+      {vouchers.length > 0 && (
+        <ul className="mb-3 space-y-0.5 rounded-xl border border-[#E8B75A]/30 bg-[#E8B75A]/[0.05] px-3 py-2 text-xs text-[#F2D394]">
+          {vouchers.map((v) => (
+            <li key={v.id}>
+              🎟️ {nameOf(v.holderId)} visits free {v.uses}× more (Free-Stay Voucher from {nameOf(v.issuerId)})
+            </li>
+          ))}
+        </ul>
       )}
 
       {tile.kind === 'attraction' && <AttractionDetails game={game} tile={tile} />}

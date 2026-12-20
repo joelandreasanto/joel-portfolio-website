@@ -2,6 +2,10 @@
    TOURIST TRAP — PAYMENT DRAWER (Section 3)
    Tap bills onto the counter until they reach or exceed the amount; the bank
    returns exact change. Optional "Exact Match" quick-pay (lobby toggle).
+
+   Patch 3: when the bill is more than the cash in hand, the Raise Cash list
+   (RaiseCash.jsx) offers every sellable VIP tier and mortgageable site
+   right here, one click each, so nobody has to leave the drawer to pay.
    ============================================================================ */
 
 import { useMemo, useState } from 'react';
@@ -11,10 +15,11 @@ import Button from '../common/Button.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
 import Modal from '../common/Modal.jsx';
 import BillTray from './BillTray.jsx';
+import RaiseCash from './RaiseCash.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
-function DrawerBody({ amount, reason, recipientLabel, payerName, wallet, exactMatchEnabled, optional, onPay, onCancel, canBankrupt, onBankrupt, onOpenPortfolio }) {
+function DrawerBody({ amount, reason, recipientLabel, payerName, wallet, exactMatchEnabled, optional, onPay, onCancel, canBankrupt, onBankrupt, onOpenPortfolio, raiseCash = null }) {
   const [counter, setCounter] = useState(emptyBills);
   const handed = billsTotal(counter);
   const cash = billsTotal(wallet);
@@ -86,8 +91,9 @@ function DrawerBody({ amount, reason, recipientLabel, payerName, wallet, exactMa
         <div className="rounded-xl border border-[#7F1D1D] bg-[#2A1517] p-3 text-sm text-[#FECACA]">
           <p className="font-semibold">You are {money(amount - cash)} short.</p>
           <p className="mt-1 text-xs text-[#FCA5A5]">
-            Sell VIP tiers back to the bank or mortgage sites in your portfolio to raise the cash{canBankrupt ? ', or declare bankruptcy.' : '.'}
+            Sell VIP tiers back to the bank or mortgage sites to raise the cash{canBankrupt ? ', or declare bankruptcy.' : '.'}
           </p>
+          {raiseCash && <RaiseCash game={raiseCash.game} playerId={raiseCash.playerId} missing={amount - cash} onMortgage={raiseCash.onMortgage} onSellUpgrade={raiseCash.onSellUpgrade} />}
           <div className="mt-3 flex flex-wrap gap-2">
             {onOpenPortfolio && (
               <Button size="sm" variant="secondary" onClick={onOpenPortfolio}>

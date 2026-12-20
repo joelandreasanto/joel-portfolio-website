@@ -44,12 +44,13 @@ export function removeDecisionsFor(g, playerId) {
  * @param {string} req.playerId payer
  * @param {number} req.amount
  * @param {{kind:'player'|'bank'|'pool', id?:string}} req.to
- * @param {string} req.category ledger category (rent, fee, fine, scam, purchase, repair, …)
+ * @param {string} req.category ledger category (rent = visitor fee, fee, fine, scam, purchase, repair, …)
  * @param {string} req.reason human-readable reason
  * @param {object[]} [req.effects] applied by the reducer once paid
  * @param {boolean} [req.optional] optional payments can be cancelled
  * @param {object|null} [req.cancelTo] decision restored when an optional payment is cancelled
  * @param {boolean} [req.front] queue at the front
+ * @param {number} [req.tileIndex] site the payment is about (visitor fees)
  * @returns {object|null} the decision, or null when nothing is owed
  */
 export function requestPayment(g, req) {
@@ -65,6 +66,7 @@ export function requestPayment(g, req) {
     optional: Boolean(req.optional),
     cancelTo: req.cancelTo || null,
     scam: Boolean(req.scam),
+    tileIndex: Number.isInteger(req.tileIndex) ? req.tileIndex : null,
   };
   if (amount === 0) {
     // Nothing owed: effects still apply immediately via a zero-value payment the reducer settles.

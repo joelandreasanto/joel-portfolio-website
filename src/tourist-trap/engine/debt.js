@@ -8,6 +8,7 @@
 
 import { UPGRADE_SELLBACK_SHARE } from '../config/economy.js';
 import { addBills, billsTotal, emptyBills, getPlayer, greedyBills } from './banking.js';
+import { botQuip } from './chat.js';
 import { removeDecisionsFor } from './decisions.js';
 import { log, recordTransaction, fmt } from './ledger.js';
 import {
@@ -85,6 +86,7 @@ export function declareBankruptcy(g, playerId, creditor) {
     log(g, `💼 ${p.name} goes bankrupt. Their sites return to the market.`, { playerId, tone: 'bad' });
   }
 
+  botQuip(g, playerId, 'bankrupt');
   p.keepCards = [];
   p.bankrupt = true;
   p.bankruptRound = g.turn.round;
@@ -92,6 +94,7 @@ export function declareBankruptcy(g, playerId, creditor) {
   p.skipTurns = 0;
   p.grounded = null;
   removeDecisionsFor(g, playerId);
+  // Their offers, bids and vouchers lapse in the reducer's housekeeping pass.
   checkGameOver(g);
 }
 
@@ -110,6 +113,8 @@ function finish(g, reason) {
   g.status = 'over';
   g.turn.phase = 'gameOver';
   g.pending = [];
+  g.trades = [];
+  g.auction = null;
   g.endReason = reason;
   g.finalStandings = standings(g);
   g.winner = g.finalStandings[0]?.id ?? null;

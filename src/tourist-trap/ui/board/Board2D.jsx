@@ -1,71 +1,29 @@
 /* ============================================================================
    TOURIST TRAP — RESPONSIVE 2D TACTICAL BOARD
    SVG board drawn from engine/geometry.js. Supports wheel / pinch zoom, drag
-   to pan, and animates tokens hopping tile-by-tile along each recorded move.
+   to pan, and animates travelers hopping tile-by-tile along each recorded
+   move as bold teardrop map pins with their initials (pulse ring on the
+   active traveler, fanned out when several share a tile). The hop-by-hop
+   display positions come from GameTable (hooks/useAnimatedPositions.js),
+   shared with the 3D world so both views always show the same spot.
+   With the Ownership Map on, every owned tile is tinted and outlined in its
+   owner's color (the legend is drawn by GameTable, shared with 3D).
    ============================================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PALETTE, playerColorHex } from '../../config/theme.js';
 import { computeBoardGeometry } from '../../engine/geometry.js';
 import { departureBonus } from '../../engine/selectors.js';
-import { HOP_MS } from '../../hooks/useTouristTrapGame.js';
+import { HOP_MS } from '../../hooks/botPacing.js';
+import { STEP_KINDS } from '../../hooks/useAnimatedPositions.js';
 import BoardCenter from './BoardCenter.jsx';
 import { GlyphPaths } from './LandmarkGlyph.jsx';
+import MapPin from './MapPin.jsx';
+import { pinOffsets } from './pinLayout.js';
 import Tile2D from './Tile2D.jsx';
-import { TokenDefs, TokenMedallion } from './TokenPiece.jsx';
 
 const S = 500; // normalized geometry → SVG user units
 const MARGIN = 26;
-const STEP_KINDS = new Set(['walk', 'back', 'bus', 'taxi']);
-
-/** Plays recorded move segments as hop-by-hop token positions. */
-function useAnimatedPositions(game) {
-  const actual = useMemo(() => Object.fromEntries(game.players.map((p) => [p.id, p.position])), [game.players]);
-  const [display, setDisplay] = useState(() => Object.fromEntries(game.players.map((p) => [p.id, { index: p.position, kind: 'idle', step: 0 }])));
-  const queue = useRef([]);
-  const timer = useRef(null);
-  const lastSeq = useRef(game.moves.length ? game.moves[game.moves.length - 1].seq : 0);
-  const actualRef = useRef(actual);
-  useEffect(() => {
-    actualRef.current = actual;
-  }, [actual]);
-
-  const pump = useCallback(function step() {
-    const next = queue.current.shift();
-    if (!next) {
-      timer.current = null;
-      // Settle on the true positions (covers loads, swaps and anything skipped).
-      setDisplay((d) => {
-        let out = d;
-        for (const [id, index] of Object.entries(actualRef.current)) {
-          if (!d[id] || d[id].index !== index) {
-            if (out === d) out = { ...d };
-            out[id] = { index, kind: 'teleport', step: (d[id]?.step || 0) + 1 };
-          }
-        }
-        return out;
-      });
-      return;
-    }
-    setDisplay((d) => ({ ...d, [next.playerId]: { index: next.index, kind: next.kind, step: (d[next.playerId]?.step || 0) + 1 } }));
-    timer.current = setTimeout(step, STEP_KINDS.has(next.kind) ? HOP_MS : 460);
-  }, []);
-
-  useEffect(() => {
-    const fresh = game.moves.filter((m) => m.seq > lastSeq.current);
-    if (fresh.length) {
-      lastSeq.current = fresh[fresh.length - 1].seq;
-      for (const m of fresh) {
-        if (STEP_KINDS.has(m.kind)) m.path.forEach((index) => queue.current.push({ playerId: m.playerId, index, kind: m.kind }));
-        else queue.current.push({ playerId: m.playerId, index: m.path[m.path.length - 1], kind: m.kind });
-      }
-    }
-    if (!timer.current) pump();
-  }, [game.moves, actual, pump]);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return display;
-}
 
 function usePanZoom(baseBox) {
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
@@ -174,15 +132,15 @@ function usePanZoom(baseBox) {
   return { svgRef, box, view, handlers, zoomAt, reset: () => setView({ k: 1, x: 0, y: 0 }), wasDrag };
 }
 
-function tokenOffsets(count, radius) {
-  if (count <= 1) return [[0, 0]];
-  return Array.from({ length: count }, (_, i) => {
-    const a = (i / count) * Math.PI * 2 - Math.PI / 2;
-    return [Math.cos(a) * radius, Math.sin(a) * radius];
-  });
-}
-
-export default function Board2D({ game, selectedTile, onSelectTile }) {
+/**
+ * @param {object} props
+ * @param {object} props.game engine state
+ * @param {Record<string,{index:number,kind:string,step:number}>} props.display animated token positions
+ * @param {number|null} props.selectedTile
+ * @param {(index:number)=>void} props.onSelectTile
+ * @param {boolean} [props.ownershipMap] tint owned tiles in their owner's color
+ */
+export default function Board2D({ game, display, selectedTile, onSelectTile, ownershipMap = false }) {
   const { board } = game;
   const geometry = useMemo(() => computeBoardGeometry(board.sides, board.tilesPerSide), [board.sides, board.tilesPerSide]);
 
@@ -209,17 +167,19 @@ export default function Board2D({ game, selectedTile, onSelectTile }) {
   }, [geometry]);
 
   const { svgRef, box, view, handlers, zoomAt, reset, wasDrag } = usePanZoom(baseBox);
-  const display = useAnimatedPositions(game);
 
   const outerPoints = geometry.outer.map(([x, y]) => `${x * S * 1.025},${y * S * 1.025}`).join(' ');
   const innerPolygon = geometry.inner.map(([x, y]) => [x * S, y * S]);
   const innerApothem = (1 - geometry.depth) * S;
   const tokenSize = Math.min(geometry.edge, geometry.depth) * S * (board.sides === 6 ? 0.52 : 0.4);
+  const pinR = tokenSize * 0.5;
   const current = game.players[game.turn.current];
   const gateBonus = departureBonus(game);
   const setColorById = useMemo(() => Object.fromEntries(board.sets.map((s) => [s.id, s.color.hex])), [board.sets]);
 
-  // Group tokens by displayed tile.
+  const colorOf = useMemo(() => Object.fromEntries(game.players.map((p) => [p.id, playerColorHex(p.color)])), [game.players]);
+
+  // Group travelers by displayed tile; each pin gets its offset on that tile.
   const byTile = new Map();
   for (const p of game.players) {
     if (p.bankrupt) continue;
@@ -227,6 +187,14 @@ export default function Board2D({ game, selectedTile, onSelectTile }) {
     if (!byTile.has(idx)) byTile.set(idx, []);
     byTile.get(idx).push(p);
   }
+  const pins = [];
+  for (const [idx, players] of byTile) {
+    const offsets = pinOffsets(players.length, pinR);
+    players.forEach((p, i) => pins.push({ p, idx, offset: offsets[i] }));
+  }
+  // The active traveler's pin is drawn last, on top of everyone else's.
+  const activeId = game.status === 'playing' && !current.bankrupt ? current.id : null;
+  pins.sort((a, b) => (a.p.id === activeId) - (b.p.id === activeId) || a.offset[1] - b.offset[1]);
 
   const stations = board.stations;
   const handleSelect = useCallback(
@@ -238,7 +206,7 @@ export default function Board2D({ game, selectedTile, onSelectTile }) {
   );
 
   return (
-    <div className="relative h-full w-full select-none">
+    <div className="tt-board relative h-full w-full select-none">
       <svg
         ref={svgRef}
         viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
@@ -249,7 +217,6 @@ export default function Board2D({ game, selectedTile, onSelectTile }) {
         role="img"
         aria-label="Tourist Trap board"
       >
-        <TokenDefs id="tt-board" />
         <polygon points={outerPoints} fill="#0F1217" stroke="#232833" strokeWidth="2" />
         <BoardCenter game={game} innerApothem={innerApothem} innerPolygon={innerPolygon} />
 
@@ -261,7 +228,8 @@ export default function Board2D({ game, selectedTile, onSelectTile }) {
               tile={tile}
               geo={geos[tile.index]}
               ownership={own}
-              ownerColor={own ? playerColorHex(game.players.find((p) => p.id === own.owner)?.color) : null}
+              ownerColor={own ? colorOf[own.owner] : null}
+              ownershipMap={ownershipMap}
               setColor={tile.setId ? setColorById[tile.setId] : null}
               isHighlighted={!current.bankrupt && current.position === tile.index}
               isSelected={selectedTile === tile.index}
@@ -303,31 +271,26 @@ export default function Board2D({ game, selectedTile, onSelectTile }) {
           </g>
         )}
 
-        {[...byTile.entries()].map(([idx, players]) => {
+        {pins.map(({ p, idx, offset }) => {
           const geo = geos[idx];
-          const offsets = tokenOffsets(players.length, tokenSize * 0.62);
-          return players.map((p, i) => {
-            const [ox, oy] = offsets[i];
-            const x = geo.center[0] + ox;
-            const y = geo.center[1] + oy;
-            const d = display[p.id];
-            const hop = d && STEP_KINDS.has(d.kind);
-            const isCurrent = p.id === current.id && game.status === 'playing';
-            return (
-              <g
-                key={p.id}
-                style={{
-                  transform: `translate(${x}px, ${y}px)`,
-                  transition: `transform ${hop ? HOP_MS * 0.9 : 420}ms cubic-bezier(.3,.7,.4,1)`,
-                  pointerEvents: 'none',
-                }}
-              >
-                <g key={d?.step} className={hop ? 'tt-token-hop' : 'tt-token-land'}>
-                  <TokenMedallion token={p.token} color={playerColorHex(p.color)} size={tokenSize} active={isCurrent} gradientId="tt-board-brass" dimmed={p.inJail} />
-                </g>
+          const x = geo.center[0] + offset[0];
+          const y = geo.center[1] + offset[1];
+          const d = display[p.id];
+          const hop = d && STEP_KINDS.has(d.kind);
+          return (
+            <g
+              key={p.id}
+              style={{
+                transform: `translate(${x}px, ${y}px)`,
+                transition: `transform ${hop ? HOP_MS * 0.9 : 420}ms cubic-bezier(.3,.7,.4,1)`,
+                pointerEvents: 'none',
+              }}
+            >
+              <g key={d?.step} className={hop ? 'tt-token-hop' : 'tt-token-land'}>
+                <MapPin name={p.name} color={colorOf[p.id]} r={pinR} active={p.id === activeId} dimmed={p.inJail} />
               </g>
-            );
-          });
+            </g>
+          );
         })}
       </svg>
 

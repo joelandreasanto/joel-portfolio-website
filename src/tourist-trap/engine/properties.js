@@ -1,14 +1,16 @@
 /* ============================================================================
    TOURIST TRAP — ATTRACTIONS, HUBS & UTILITIES
-   Buying, rent collection, the VIP Ticket Upgrade Ladder (whole set moves one
-   tier at a time: "upgrade evenly across the set"), selling upgrades back and
-   mortgages.
+   Buying, visitor fees (ticket fees at attractions, hub and utility fees;
+   the code calls them "rent"), Free-Stay Vouchers, the VIP Ticket Upgrade
+   Ladder (whole set moves one tier at a time: "upgrade evenly across the
+   set"), selling upgrades back and mortgages.
    ============================================================================ */
 
 import { VIP_TIERS } from '../config/economy.js';
 import { credit, getPlayer, payWithBills, RuleError } from './banking.js';
+import { botQuip } from './chat.js';
 import { pushDecision, requestPayment } from './decisions.js';
-import { log, fmt } from './ledger.js';
+import { bumpStat, log, fmt } from './ledger.js';
 import { roll2d6 } from './rng.js';
 import {
   ownershipOf,
@@ -22,15 +24,35 @@ import {
   fastTravelTargets,
   fastTravelFee,
   cashOfPlayer,
+  ownsFullSet,
+  freeStayVoucher,
 } from './selectors.js';
 
-export function grantTile(g, playerId, index) {
-  g.ownership[index] = { owner: playerId, level: 0, mortgaged: false, since: g.turn.round };
+/**
+ * Hands a site to its buyer. `paid` is what they paid the bank (list price,
+ * festival discount or winning auction bid): the site's cost basis, which
+ * stays with it through trades so offers can show what it originally cost.
+ */
+export function grantTile(g, playerId, index, paid) {
   const tile = tileAt(g, index);
+  const price = Number.isFinite(paid) ? Math.round(paid) : tile.price;
+  g.ownership[index] = { owner: playerId, level: 0, mortgaged: false, since: g.turn.round, paid: price };
   log(g, `🛂 ${getPlayer(g, playerId).name} acquires ${tile.name}${tile.flag ? ` ${tile.flag}` : ''}.`, { playerId, tone: 'good' });
+  botQuip(g, playerId, tile.kind === 'attraction' && ownsFullSet(g, playerId, tile.setId) ? 'setComplete' : 'bought');
 }
 
-/** Landing on an ownable tile: offer purchase, charge rent, or offer Fast-Travel. */
+/** Spends one visit of a Free-Stay Voucher, if the visitor holds one for this site. */
+function redeemVoucher(g, playerId, index) {
+  const v = freeStayVoucher(g, index, playerId);
+  if (!v) return false;
+  v.uses -= 1;
+  bumpStat(g, playerId, 'vouchersUsed');
+  const left = v.uses ? ` (${v.uses} visit${v.uses === 1 ? '' : 's'} left)` : ' (last visit)';
+  log(g, `🎟️ ${getPlayer(g, playerId).name} shows a Free-Stay Voucher at ${tileAt(g, index).name}: no fee${left}.`, { playerId, tone: 'good' });
+  return true;
+}
+
+/** Landing on an ownable tile: offer purchase, charge the visitor fee, or offer Fast-Travel. */
 export function landOnOwnable(g, playerId, index, ctx) {
   const tile = tileAt(g, index);
   const own = ownershipOf(g, index);
@@ -59,6 +81,8 @@ export function landOnOwnable(g, playerId, index, ctx) {
     return;
   }
 
+  if (redeemVoucher(g, playerId, index)) return;
+
   let diceTotal = ctx.diceTotal || 0;
   if (tile.kind === 'utility' && (!diceTotal || ctx.arrivedBy !== 'dice')) {
     const r = roll2d6(g);
@@ -68,13 +92,19 @@ export function landOnOwnable(g, playerId, index, ctx) {
   }
   const rent = rentFor(g, index, { diceTotal });
   if (rent <= 0) return;
-  const what = tile.kind === 'attraction' ? `${VIP_TIERS[own.level].name} at ${tile.name}` : tile.name;
+  const what =
+    tile.kind === 'attraction'
+      ? `${VIP_TIERS[own.level].name} at ${tile.name}`
+      : tile.kind === 'airport'
+        ? `Hub fee at ${tile.name}`
+        : `Utility fee at ${tile.name}`;
   requestPayment(g, {
     playerId,
     amount: rent,
     to: { kind: 'player', id: owner.id },
     category: 'rent',
     reason: `${what} (owned by ${owner.name})`,
+    tileIndex: index,
   });
 }
 

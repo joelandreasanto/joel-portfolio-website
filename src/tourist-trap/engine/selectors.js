@@ -1,7 +1,8 @@
 /* ============================================================================
    TOURIST TRAP — SELECTORS
    Read-only queries over the game state used by the engine, the bots and the
-   UI: rent quotes, event modifiers, set ownership, portfolio & net worth.
+   UI: visitor-fee quotes (ticket / hub / utility fees, "rent" in code),
+   event modifiers, set ownership, vouchers, portfolio & net worth.
    ============================================================================ */
 
 import {
@@ -29,6 +30,8 @@ export const tileAt = (g, index) => g.board.tiles[index];
 export const ownershipOf = (g, index) => g.ownership[index] || null;
 export const ownerOf = (g, index) => g.ownership[index]?.owner ?? null;
 export const isOwnable = (tile) => tile.kind === 'attraction' || tile.kind === 'airport' || tile.kind === 'utility';
+/** Short display name of an ownable site (hubs by code and city). */
+export const siteLabel = (tile) => (tile.kind === 'airport' ? `${tile.code} · ${tile.city}` : tile.short);
 
 export const playerById = (g, id) => g.players.find((p) => p.id === id) || null;
 export const alivePlayers = (g) => g.players.filter((p) => !p.bankrupt);
@@ -88,10 +91,10 @@ export function upgradeLevelsOwned(g, playerId) {
   return ownedIndices(g, playerId, 'attraction').reduce((sum, i) => sum + (g.ownership[i].level || 0), 0);
 }
 
-/* ── Rent quotes ────────────────────────────────────────────────────────── */
+/* ── Visitor-fee quotes ("rent" in code) ─────────────────────────────────── */
 
 /**
- * Rent a visitor owes on `index`, or 0 if unowned / mortgaged.
+ * Fee a visitor owes on `index` (ticket, hub or utility fee), or 0 if unowned / mortgaged.
  * @param {{ diceTotal?: number }} ctx utilities need the triggering dice total
  */
 export function rentFor(g, index, { diceTotal = 0 } = {}) {
@@ -115,7 +118,7 @@ export function rentFor(g, index, { diceTotal = 0 } = {}) {
   return 0;
 }
 
-/** Full rent ladder for the inspector: [{label, rent}] with live modifiers. */
+/** Full ticket-fee ladder for the inspector: [{level, rent, full?}] with live modifiers. */
 export function rentLadder(g, index) {
   const tile = tileAt(g, index);
   if (tile.kind !== 'attraction') return [];
@@ -125,6 +128,18 @@ export function rentLadder(g, index) {
     ...tile.rents.slice(1).map((r, i) => ({ level: i + 1, rent: Math.round(r * f) })),
   ];
 }
+
+/* ── Free-Stay Vouchers ─────────────────────────────────────────────────── */
+
+/** A usable voucher `playerId` holds for the site at `index` (issued by its current owner), or null. */
+export function freeStayVoucher(g, index, playerId) {
+  const owner = ownerOf(g, index);
+  return (g.vouchers || []).find((v) => v.tileIndex === index && v.holderId === playerId && v.issuerId === owner && v.uses > 0) || null;
+}
+
+export const vouchersHeldBy = (g, playerId) => (g.vouchers || []).filter((v) => v.holderId === playerId && v.uses > 0);
+export const vouchersIssuedBy = (g, playerId) => (g.vouchers || []).filter((v) => v.issuerId === playerId && v.uses > 0);
+export const vouchersOn = (g, index) => (g.vouchers || []).filter((v) => v.tileIndex === index && v.uses > 0);
 
 /* ── VIP upgrades & mortgages ───────────────────────────────────────────── */
 
@@ -163,6 +178,56 @@ export function unmortgageCheck(g, playerId, index) {
   if (!own || own.owner !== playerId) return { ok: false, reason: 'You do not own this' };
   if (!own.mortgaged) return { ok: false, reason: 'Not mortgaged' };
   return { ok: true, cost: unmortgageCost(tile.mortgageValue) };
+}
+
+/**
+ * Patch 3 (Raise Cash): what a player can turn into cash right now, without
+ * trading: one VIP tier off each upgraded full set (sold back to the bank)
+ * and every site the bank will take a mortgage on. Sets whose VIP tiers block
+ * their sites' mortgages are flagged, so the drawer can say "Sell VIP tiers first".
+ * @returns {{ vip: {setId:string, name:string, color:string, level:number, refund:number}[],
+ *             mortgages: {index:number, value:number}[], blocked: number[], total: number }}
+ */
+export function raiseCashOptions(g, playerId) {
+  const vip = [];
+  for (const set of g.board.sets) {
+    const check = sellUpgradeCheck(g, playerId, set.id);
+    if (check.ok) vip.push({ setId: set.id, name: set.name, color: set.color.hex, level: setLevel(g, set.id), refund: check.refund });
+  }
+  const mortgages = [];
+  const blocked = [];
+  for (const index of ownedIndices(g, playerId)) {
+    if (g.ownership[index].mortgaged) continue;
+    const check = mortgageCheck(g, playerId, index);
+    if (check.ok) mortgages.push({ index, value: check.value });
+    else blocked.push(index);
+  }
+  const total = vip.reduce((s, v) => s + v.refund, 0) + mortgages.reduce((s, m) => s + m.value, 0);
+  return { vip, mortgages, blocked, total };
+}
+
+/** True when a site can't be mortgaged only because its set still carries VIP tiers. */
+export function vipBlocksMortgage(g, playerId, index) {
+  const tile = tileAt(g, index);
+  const own = ownershipOf(g, index);
+  return Boolean(own && own.owner === playerId && !own.mortgaged && tile.kind === 'attraction' && ownsFullSet(g, playerId, tile.setId) && setLevel(g, tile.setId) > 0);
+}
+
+/* ── Cost basis (trade offers) ──────────────────────────────────────────── */
+
+/**
+ * What a site has cost so far: its original purchase price (list price,
+ * discount or auction bid; older saves fall back to the list price) plus the
+ * VIP tiers it carries now, each at its upgrade cost.
+ * @returns {{ bought: number, upgrades: number, total: number }|null}
+ */
+export function costBasis(g, index) {
+  const own = ownershipOf(g, index);
+  if (!own) return null;
+  const tile = tileAt(g, index);
+  const bought = Number.isFinite(own.paid) ? own.paid : tile.price;
+  const upgrades = tile.kind === 'attraction' ? (own.level || 0) * tile.upgradeCost : 0;
+  return { bought, upgrades, total: bought + upgrades };
 }
 
 /* ── Wealth ─────────────────────────────────────────────────────────────── */
@@ -204,7 +269,10 @@ export const redFlagCount = (p) => p.redFlags.length;
 export const bailAmount = (p) => BAIL_BASE + RED_FLAG_SURCHARGE * redFlagCount(p);
 export const keepCount = (p, card) => p.keepCards.filter((c) => c.card === card).length;
 
-/** Fast-Travel availability when standing on an owned Airport Hub. */
+/**
+ * Fast-Travel availability when standing on an owned Airport Hub: needs
+ * FAST_TRAVEL_MIN_HUBS hubs of your own, and flies only to your own hubs.
+ */
 export function fastTravelTargets(g, playerId, fromIndex) {
   if (fastTravelSuspended(g)) return [];
   const hubs = ownedIndices(g, playerId, 'airport');

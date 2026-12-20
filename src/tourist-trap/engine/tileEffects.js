@@ -12,16 +12,18 @@ import {
   RED_FLAG_SURCHARGE,
   CLINIC_BILL,
   BORDER_VISA_FEE,
+  TELEFERICO_FARE,
 } from '../config/rules.js';
 import { REGION_STYLES } from '../config/theme.js';
 import { credit, cashOf, getPlayer } from './banking.js';
 import { drawCard } from './cardEffects.js';
+import { botQuip } from './chat.js';
 import { pushDecision, requestPayment } from './decisions.js';
 import { log, bumpStat, fmt } from './ledger.js';
 import { sendToJail } from './jail.js';
 import { landOnOwnable } from './properties.js';
 import { roll2d6, rollD6 } from './rng.js';
-import { fineFactor, redFlagCount, tileAt } from './selectors.js';
+import { fineFactor, keepCount, redFlagCount, tileAt } from './selectors.js';
 
 export function souvenirDutyQuote(g, player) {
   const surcharge = RED_FLAG_SURCHARGE * redFlagCount(player);
@@ -37,6 +39,25 @@ export function clinicBill(g) {
 }
 
 /**
+ * Landing on a Teleférico station (hexagon only) offers the gondola to the
+ * opposite station: pay the fare or spend a Teleférico Pass. Once per turn.
+ */
+function offerTeleferico(g, player, index) {
+  const stations = g.board.stations;
+  if (!stations || g.turn.telefericoUsed) return;
+  if (g.players[g.turn.current].id !== player.id) return;
+  if (keepCount(player, 'teleferico') < 1 && cashOf(player) < TELEFERICO_FARE) return;
+  pushDecision(g, {
+    type: 'teleferico',
+    playerId: player.id,
+    station: index,
+    to: index === stations.north ? stations.south : stations.north,
+    remaining: 0,
+    fare: TELEFERICO_FARE,
+  });
+}
+
+/**
  * Resolves the tile the player stands on.
  * @param {{ arrivedBy?: string, diceTotal?: number, discount?: number }} ctx
  */
@@ -48,7 +69,10 @@ export function resolveTile(g, playerId, ctx = {}) {
   switch (tile.kind) {
     case 'departureGate':
     case 'foreignJail':
+      return;
+
     case 'teleferico':
+      offerTeleferico(g, player, index);
       return;
 
     case 'airportLounge': {
@@ -58,6 +82,7 @@ export function resolveTile(g, playerId, ctx = {}) {
         bumpStat(g, playerId, 'jackpotsWon');
         bumpStat(g, playerId, 'jackpotTotal', pot);
         log(g, `🛋️ ${player.name} relaxes in the Airport Lounge and scoops the ${fmt(pot)} jackpot!`, { playerId, tone: 'good' });
+        if (pot >= 150) botQuip(g, playerId, 'jackpot');
       } else {
         log(g, `${player.name} relaxes in the Airport Lounge (the jackpot pool is empty).`, { playerId });
       }

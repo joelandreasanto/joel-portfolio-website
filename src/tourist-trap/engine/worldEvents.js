@@ -14,6 +14,7 @@ import { requestPayment } from './decisions.js';
 import { log, nextSeq, fmt } from './ledger.js';
 import { pick, random } from './rng.js';
 import { alivePlayers, netWorth, ownedIndices, tileAt } from './selectors.js';
+import { expireTrades } from './trading.js';
 
 const MAX_TICK_MS = 5000;
 
@@ -94,6 +95,7 @@ function weatherGrounding(g) {
 /** Runs at the start of every round. */
 export function roundStart(g) {
   const round = g.turn.round;
+  expireTrades(g);
   const active = g.world.activeEvent;
   if (active && active.round < round) {
     log(g, `The ${SEASONAL_EVENTS_BY_ID[active.id].title} headline fades.`, { tone: 'info', kind: 'headline' });

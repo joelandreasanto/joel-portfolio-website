@@ -19,30 +19,51 @@ export const SIDE_LENGTHS = [
   { tilesPerSide: 12, label: 'Grand Marathon' },
 ];
 
-/** Attraction counts per board shape and side length (Section 2). */
+/**
+ * Attraction counts per board shape and side length (Patch 3 rebalance):
+ * every side carries the same mix, so a side is one continent's worth of
+ * sites. Hexagon: 48 tiles = 24 sites, 60 = 30 sites (10 sets of 3), 72 = 36.
+ */
 export const ATTRACTION_COUNTS = {
-  6: { 8: 24, 10: 36, 12: 42 },
-  4: { 8: 16, 10: 24, 12: 28 },
+  6: { 8: 24, 10: 30, 12: 36 },
+  4: { 8: 16, 10: 20, 12: 24 },
 };
 
 /**
- * Continental draw quotas per attraction count (Section 5):
- * at least 2–3 Oceania, balanced Africa / Asia / Americas, extra Europe slots.
+ * Patch 3: each side of the board belongs to one macro-region, in this
+ * order from the Departure Gate, matching its Airport Hub and the 3D far
+ * horizon behind it. Landmarks are drawn only from their own side's pool.
  */
-export const CONTINENTAL_QUOTAS = {
-  16: { africa: 3, asia: 3, oceania: 2, southAmerica: 2, northAmerica: 2, europe: 4 },
-  24: { africa: 4, asia: 4, oceania: 2, southAmerica: 4, northAmerica: 4, europe: 6 },
-  28: { africa: 5, asia: 5, oceania: 3, southAmerica: 4, northAmerica: 4, europe: 7 },
-  36: { africa: 7, asia: 7, oceania: 3, southAmerica: 6, northAmerica: 5, europe: 8 },
-  42: { africa: 8, asia: 8, oceania: 4, southAmerica: 8, northAmerica: 6, europe: 8 },
+export const REGION_SIDE_ORDER = ['africa', 'asia', 'oceania', 'southAmerica', 'northAmerica', 'europe'];
+
+/**
+ * Action / fee tiles on each board (Patch 3). Two Broken-Meter Taxis always
+ * stand on opposite sides (the pair with the widest gap between regional
+ * factors), both utilities are always in, the listed fines fill their slots
+ * and Card tiles (Boarding Pass and Travel Diary, alternating) take every
+ * slot left over. Hexagon Standard: 10 cards + 2 taxis + 2 utilities + 4
+ * fines = 18 (3 per side).
+ */
+export const ACTION_TILE_PLAN = {
+  6: {
+    8: { taxis: 2, fines: ['currencyExchange', 'borderControl'] },
+    10: { taxis: 2, fines: ['currencyExchange', 'souvenirDuty', 'clinic', 'borderControl'] },
+    12: { taxis: 2, fines: ['currencyExchange', 'souvenirDuty', 'clinic', 'borderControl'] },
+  },
+  4: {
+    8: { taxis: 2, fines: ['currencyExchange'] },
+    10: { taxis: 2, fines: ['currencyExchange', 'souvenirDuty', 'clinic'] },
+    12: { taxis: 2, fines: ['currencyExchange', 'souvenirDuty', 'clinic'] },
+  },
 };
 
-/** Lobby defaults (Section 9). Live Auctions arrive with Phase 2. */
+/** Lobby defaults (Section 9). */
 export const DEFAULT_SETTINGS = {
   sides: 6,
   tilesPerSide: 10,
   flightDie: true,
   seasonalEvents: true,
+  liveAuctions: false,
   exactMatch: true,
   startingCash: 1500,
 };
@@ -52,17 +73,23 @@ export const STARTING_CASH_OPTIONS = [1000, 1250, 1500, 1750, 2000, 2500, 3000];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 
-/** Departure Gate (Section 2). */
+/** Departure Gate (Section 2). Passing pays the allowance; landing exactly on it pays double. */
 export const DEPARTURE_BONUS = 200;
 export const DEPARTURE_BONUS_BOOM = 300;
+export const DEPARTURE_EXACT_MULTIPLIER = 2;
 
 /** Foreign Jail (Section 2). */
 export const BAIL_BASE = 50;
 export const RED_FLAG_SURCHARGE = 25; // added to bail & customs fines per Red Flag
 export const MAX_JAIL_ATTEMPTS = 3; // after the 3rd failed doubles roll, bail is due and you move
-export const MAX_CONSECUTIVE_DOUBLES = 3;
+export const MAX_CONSECUTIVE_DOUBLES = 3; // a speeding penalty: Foreign Jail, no Red Flag, no allowance
 
-/** Teleférico stations (Section 2, hexagon only). */
+/**
+ * Teleférico stations (Section 2, hexagon only). The gondola runs only when a
+ * traveler lands on a station (fare or Pass), or plays a Teleférico Pass from
+ * any corner at the start of their turn. The shortcut never pays the Start
+ * allowance, even when it crosses Departure Gate.
+ */
 export const TELEFERICO_FARE = 50;
 
 /** Border Control (Section 2, hexagon only). */
@@ -71,7 +98,11 @@ export const BORDER_PASS_ROLL = 4; // 4+ on 1d6 passes free
 export const BORDER_PASS_ROLL_FLAGGED = 5; // 5+ with any Red Flags
 export const BORDER_FAIL_FINE = 100; // approved fix: failed roll = $100 + $25 per Red Flag
 
-/** Airport Hubs (Section 2). */
+/**
+ * Airport Hubs (Section 2). Fast-Travel: own 3+ hubs (3 of 6 on the hexagon,
+ * 3 of 4 on the square), land on one of them and fly to another hub you own,
+ * at most once per turn, with no Start allowance.
+ */
 export const FAST_TRAVEL_MIN_HUBS = 3;
 export const FAST_TRAVEL_FEE = 50;
 
@@ -117,6 +148,26 @@ export const FLIGHT_DIE_FACES = [
   { id: 'blank', label: '—', steps: 0 },
   { id: 'blank', label: '—', steps: 0 },
 ];
+
+/** Trade & Offer Table (Section 3). An offer stays open for 1–3 rounds, chosen by its sender. */
+export const TRADE_OFFER_MAX_ROUNDS = 3;
+export const TRADE_OFFER_DEFAULT_ROUNDS = 3;
+export const VOUCHER_MAX_USES = 5; // Free-Stay Voucher: up to 5 free visits to one site
+
+/**
+ * Live Auctions (Section 3, lobby toggle, Off by default). The traveler who
+ * declined the site sits the auction out, and bidding opens at a reserve of
+ * 50% of the list price, rounded to the nearest $5.
+ */
+export const AUCTION_DURATION_MS = 10 * 1000;
+export const AUCTION_START_BID = 10; // floor for the reserve on very cheap sites
+export const AUCTION_RESERVE_SHARE = 0.5;
+export const AUCTION_RESERVE_STEP = 5;
+
+/** Room Chat (Section 3). */
+export const CHAT_LIMIT = 150;
+export const CHAT_MAX_LENGTH = 200;
+export const BOT_CHAT_GAP = 30; // engine events between two quips from the same bot
 
 /** Ledger caps keep saved games small. */
 export const LOG_LIMIT = 250;

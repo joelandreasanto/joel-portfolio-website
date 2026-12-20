@@ -1,16 +1,19 @@
 /* ============================================================================
    TOURIST TRAP — PLAYER ROSTER
    Every traveler at a glance: cash, net worth, status, keepable cards and
-   Red Flags. Tap a traveler to open their Passport.
+   Red Flags. Tap a traveler to open their Passport, or 🤝 to offer a trade.
+   In online rooms each human seat also shows whether its traveler is
+   connected, reconnecting or away on autopilot.
    ============================================================================ */
 
 import { playerColorHex } from '../../config/theme.js';
 import { cashOfPlayer, keepCount, netWorth } from '../../engine/selectors.js';
 import TokenBadge from '../board/TokenPiece.jsx';
+import PresenceTag from '../online/PresenceTag.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
-export default function PlayerRoster({ game, viewerId, onOpenPassport }) {
+export default function PlayerRoster({ game, viewerId, onOpenPassport, onOfferTrade, seatStatus = null }) {
   const currentId = game.players[game.turn.current].id;
   return (
     <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -19,8 +22,9 @@ export default function PlayerRoster({ game, viewerId, onOpenPassport }) {
         const color = playerColorHex(p.color);
         const tele = keepCount(p, 'teleferico');
         const imm = keepCount(p, 'immunity');
+        const canTrade = Boolean(onOfferTrade) && viewerId && p.id !== viewerId && !p.bankrupt && game.status === 'playing';
         return (
-          <li key={p.id}>
+          <li key={p.id} className="flex items-stretch gap-1">
             <button
               type="button"
               onClick={() => onOpenPassport(p.id)}
@@ -37,6 +41,7 @@ export default function PlayerRoster({ game, viewerId, onOpenPassport }) {
                   </span>
                   {p.isBot && <span className="rounded bg-[#1E2229] px-1 font-mono text-[9px] uppercase tracking-wider text-[#94A3B8]">Bot</span>}
                   {p.id === viewerId && !p.isBot && <span className="rounded bg-[#5EEAD4]/15 px-1 font-mono text-[9px] uppercase tracking-wider text-[#5EEAD4]">You</span>}
+                  {seatStatus?.[p.id] && !p.bankrupt && <PresenceTag online={seatStatus[p.id].online} autopilot={seatStatus[p.id].autopilot} compact />}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-[#94A3B8]">
                   {p.bankrupt ? (
@@ -55,6 +60,17 @@ export default function PlayerRoster({ game, viewerId, onOpenPassport }) {
                 </div>
               </div>
             </button>
+            {canTrade && (
+              <button
+                type="button"
+                onClick={() => onOfferTrade(p.id)}
+                className="shrink-0 rounded-xl border border-[#2A303B] bg-[#14171D] px-2 text-sm hover:border-[#5EEAD4]/60"
+                title={`Offer ${p.name} a trade`}
+                aria-label={`Offer ${p.name} a trade`}
+              >
+                🤝
+              </button>
+            )}
           </li>
         );
       })}

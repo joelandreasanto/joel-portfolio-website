@@ -2,13 +2,26 @@
    TOURIST TRAP — TURN PANEL
    Roll / end turn and every decision prompt: buy, Payment Drawer, Brass Flight
    Die, Teleférico, Border Control, Souvenir Duty, Clinic, Fast-Travel, Swap
-   Itineraries, Emergency Charter and Foreign Jail.
+   Itineraries, Emergency Charter, Foreign Jail and the live auction, plus a
+   notice when trade offers are waiting for the viewer.
    ============================================================================ */
 
 import { FULL_SET_MULTIPLIER, UTILITY_MULTIPLIERS, VIP_TIERS } from '../../config/economy.js';
-import { BORDER_FAIL_FINE, BORDER_PASS_ROLL, BORDER_PASS_ROLL_FLAGGED, FAST_TRAVEL_MIN_HUBS, MAX_JAIL_ATTEMPTS, RED_FLAG_SURCHARGE } from '../../config/rules.js';
+import {
+  AUCTION_DURATION_MS,
+  BORDER_FAIL_FINE,
+  BORDER_PASS_ROLL,
+  BORDER_PASS_ROLL_FLAGGED,
+  FAST_TRAVEL_FEE,
+  FAST_TRAVEL_MIN_HUBS,
+  MAX_JAIL_ATTEMPTS,
+  RED_FLAG_SURCHARGE,
+} from '../../config/rules.js';
+import { auctionReserve } from '../../engine/auction.js';
 import { playerColorHex } from '../../config/theme.js';
 import { bailAmount, cashOfPlayer, keepCount, redFlagCount, tileAt } from '../../engine/selectors.js';
+import { incomingOffers } from '../../engine/trading.js';
+import AuctionPanel from '../auction/AuctionPanel.jsx';
 import { GlyphIcon } from '../board/LandmarkGlyph.jsx';
 import Button from '../common/Button.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
@@ -68,7 +81,7 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
 
     case 'buy': {
       const tile = tileAt(game, d.tileIndex);
-      const rent = tile.kind === 'attraction' ? tile.rents[0] : null;
+      const rent = tile.kind === 'attraction' ? tile.rents[0] : null; // the Basic Ticket fee
       return (
         <Prompt
           kicker={d.discount ? 'Festival discount · 20% off' : 'For sale'}
@@ -90,10 +103,15 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
             </>
           }
         >
-          {tile.kind === 'attraction' && `${VIP_TIERS[0].name} rent ${money(rent)} · ${money(rent * FULL_SET_MULTIPLIER)} with the full set. `}
+          {tile.kind === 'attraction' && `${VIP_TIERS[0].name} fee ${money(rent)} per visitor · ${money(rent * FULL_SET_MULTIPLIER)} with the full set. `}
           {tile.kind === 'airport' && `Hub fees grow with every hub you own; ${FAST_TRAVEL_MIN_HUBS}+ unlocks Fast-Travel. `}
           {tile.kind === 'utility' && `Fee = dice roll × ${UTILITY_MULTIPLIERS[1]} (× ${UTILITY_MULTIPLIERS[2]} with both utilities). `}
           {cash < d.price && <span className="text-[#FCA5A5]">Not enough cash: mortgage or sell tiers first.</span>}
+          {game.settings.liveAuctions && (
+            <span className="mt-1 block text-xs text-[#94A3B8]">
+              Pass and it goes to a {AUCTION_DURATION_MS / 1000}-second live auction for the other travelers, opening at {money(auctionReserve(tile))} (50% of list). You can’t bid on a site you passed on.
+            </span>
+          )}
         </Prompt>
       );
     }
@@ -126,7 +144,7 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
       return (
         <Prompt
           kicker="🚡 La Paz Teleférico"
-          title={`Glide across to ${tileAt(game, d.to).name}?`}
+          title={`Ride the gondola across to ${tileAt(game, d.to).name}?`}
           actions={
             <>
               {keepCount(player, 'teleferico') > 0 && (
@@ -138,12 +156,15 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
                 Ride for {money(d.fare)}
               </Button>
               <Button variant="ghost" onClick={() => decide('stay')}>
-                Keep walking
+                Stay here
               </Button>
             </>
           }
         >
-          {d.remaining > 0 ? `You still have ${d.remaining} step${d.remaining === 1 ? '' : 's'} to finish after the ride.` : 'You will arrive with no steps left.'}
+          You landed on the station, so you may ride across to the opposite station.
+          <span className="mt-1.5 block rounded-lg border border-[#FBBF24]/35 bg-[#FBBF24]/[0.07] px-2 py-1 text-xs font-medium text-[#FDE68A]">
+            No $200 Start allowance: shortcuts bypass customs, even across Departure Gate.
+          </span>
         </Prompt>
       );
 
@@ -213,7 +234,7 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
       return (
         <Prompt
           kicker="✈️ Airport Fast-Travel"
-          title={`Fly to another hub for ${money(d.fee)}?`}
+          title={`Fly to another of your hubs for ${money(d.fee)}?`}
           actions={
             <>
               {d.options.map((i) => (
@@ -226,7 +247,11 @@ function DecisionPrompt({ game, d, player, decide, onOpenDrawer, onInspect }) {
               </Button>
             </>
           }
-        />
+        >
+          <span className="text-xs text-[#94A3B8]">
+            Own {FAST_TRAVEL_MIN_HUBS}+ hubs to fly between your own airports for {money(FAST_TRAVEL_FEE)} · once per turn · No Start bonus
+          </span>
+        </Prompt>
       );
 
     case 'swap':
@@ -309,27 +334,57 @@ function RollControls({ game, player, dispatch }) {
       </Button>
       {canGlide && (
         <Button variant="secondary" className="w-full" onClick={() => dispatch({ type: 'USE_TELEFERICO_PASS', by })}>
-          🚡 Glide to the opposite corner with a Teleférico Pass
+          🚡 Glide to the opposite corner with a Teleférico Pass · no Start bonus
         </Button>
       )}
     </div>
   );
 }
 
-export default function TurnPanel({ game, dispatch, onOpenDrawer, onInspect, handoffTo }) {
+function OffersNotice({ count, onOpen }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#818CF8]/40 bg-[#818CF8]/10 px-3 py-2 text-left text-sm text-[#C7D2FE] hover:border-[#818CF8]/70"
+    >
+      <span>
+        📨 {count} trade offer{count === 1 ? '' : 's'} waiting for you
+      </span>
+      <span className="text-xs font-medium">Review →</span>
+    </button>
+  );
+}
+
+/** Waiting text for someone else's seat; online seats also say when their traveler is away. */
+function waitingText(seatStatus, player, text) {
+  const seat = seatStatus?.[player.id];
+  if (!seat || seat.online) return text;
+  return seat.autopilot ? 'is away: the autopilot keeps their seat moving…' : `${text.replace(/…$/, '')} (reconnecting…)`;
+}
+
+/**
+ * @param {object} props
+ * @param {(player: object) => boolean} [props.isMine] seats this device plays (default: every human)
+ * @param {object} [props.seatStatus] online rooms: presence per seat
+ */
+export default function TurnPanel({ game, dispatch, onOpenDrawer, onInspect, handoffTo, viewerId, onOpenTrades, isMine = (p) => !p.isBot, seatStatus = null }) {
   const front = game.pending[0];
   const current = game.players[game.turn.current];
+  const waitingOffers = viewerId ? incomingOffers(game, viewerId).length : 0;
 
   let body;
-  if (front) {
+  if (front && front.type === 'auction') {
+    body = <AuctionPanel game={game} dispatch={dispatch} onInspect={onInspect} isMine={isMine} />;
+  } else if (front) {
     const owner = game.players.find((p) => p.id === front.playerId);
-    if (owner.isBot) body = <Waiting player={owner} text="is deciding…" />;
+    if (!isMine(owner)) body = <Waiting player={owner} text={waitingText(seatStatus, owner, 'is deciding…')} />;
     else {
       const decide = (choice, target) => dispatch({ type: 'DECIDE', by: owner.id, decisionId: front.id, choice, target });
       body = <DecisionPrompt game={game} d={front} player={owner} decide={decide} onOpenDrawer={onOpenDrawer} onInspect={onInspect} />;
     }
-  } else if (current.isBot) {
-    body = <Waiting player={current} text={game.turn.phase === 'postRoll' ? 'is managing their portfolio…' : 'is on the move…'} />;
+  } else if (!isMine(current)) {
+    body = <Waiting player={current} text={waitingText(seatStatus, current, game.turn.phase === 'postRoll' ? 'is managing their portfolio…' : 'is on the move…')} />;
   } else if (game.turn.phase === 'preRoll') {
     body = <RollControls game={game} player={current} dispatch={dispatch} />;
   } else if (game.turn.phase === 'postRoll') {
@@ -354,6 +409,7 @@ export default function TurnPanel({ game, dispatch, onOpenDrawer, onInspect, han
       )}
       {body}
       {game.lastError && <p className="tt-fade-in rounded-lg bg-[#2A1517] px-3 py-1.5 text-xs text-[#FCA5A5]">{game.lastError.message}</p>}
+      {waitingOffers > 0 && <OffersNotice count={waitingOffers} onOpen={onOpenTrades} />}
     </div>
   );
 }

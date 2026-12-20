@@ -4262,7 +4262,8 @@ export default function App() {
     const h = window.location.hash.replace('#', '').toLowerCase();
     return h === 'private' || h === 'family';
   };
-  const isGameHash = () => window.location.hash.replace('#', '').toLowerCase() === 'tourist-trap';
+  // Tourist Trap: its hash route, or an online-room invite link (?room=CODE).
+  const isGameHash = () => window.location.hash.replace('#', '').toLowerCase() === 'tourist-trap' || new URLSearchParams(window.location.search).has('room');
 
   const [isPrivateRoute, setIsPrivateRoute] = useState(isPrivateHash);
   const [isGameRoute, setIsGameRoute] = useState(isGameHash);

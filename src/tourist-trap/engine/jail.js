@@ -7,6 +7,7 @@
 
 import { MAX_JAIL_ATTEMPTS } from '../config/rules.js';
 import { getPlayer, RuleError } from './banking.js';
+import { botQuip } from './chat.js';
 import { requestPayment } from './decisions.js';
 import { log, bumpStat } from './ledger.js';
 import { teleport, startDiceMotion } from './movement.js';
@@ -25,6 +26,7 @@ export function sendToJail(g, playerId, reason) {
     g.turn.bonusRolls = 0;
   }
   log(g, `🚨 ${p.name} is sent to Foreign Jail (${reason}).`, { playerId, tone: 'bad' });
+  botQuip(g, playerId, 'jail');
 }
 
 export function releaseFromJail(g, playerId, how) {

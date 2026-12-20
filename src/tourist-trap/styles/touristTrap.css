@@ -15,6 +15,112 @@
   background: rgba(94, 234, 212, 0.3);
 }
 
+/* ------------------------------------------------------------ touch */
+
+/* No grey flash on tap, and no double-tap-zoom delay on controls. */
+.tt-root {
+  -webkit-tap-highlight-color: transparent;
+}
+.tt-root button,
+.tt-root a,
+.tt-root label,
+.tt-root input,
+.tt-root select,
+.tt-root [role='tab'] {
+  touch-action: manipulation;
+}
+
+/* The boards are for tapping and dragging, not for selecting text. */
+.tt-board {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Small icon buttons get an invisible margin of extra hit area on touch. */
+.tt-tap {
+  position: relative;
+}
+@media (pointer: coarse) {
+  .tt-tap::after {
+    content: '';
+    position: absolute;
+    inset: -6px -3px;
+  }
+  /* iOS zooms into any field under 16px when it gets focus. */
+  .tt-root input[type='text'],
+  .tt-root input[type='number'],
+  .tt-root input:not([type]),
+  .tt-root textarea,
+  .tt-root select {
+    font-size: 16px;
+  }
+  /* Comfortable tab rows for thumbs. */
+  .tt-root [role='tab'] {
+    min-height: 2.5rem;
+  }
+}
+
+/* Panels scroll on their own without dragging the page (or pull-to-refresh) along. */
+.tt-scroll,
+.tt-modal {
+  overscroll-behavior: contain;
+}
+.tt-modal {
+  max-height: 92vh;
+  max-height: 92dvh;
+}
+.tt-sheet-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Volume slider in the portfolio's aquamarine. */
+.tt-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+.tt-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2a303b;
+}
+.tt-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2a303b;
+}
+.tt-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #5eead4;
+}
+.tt-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: #5eead4;
+  box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.18);
+}
+.tt-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #5eead4;
+  box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.18);
+}
+.tt-range:focus-visible {
+  outline: 2px solid rgba(94, 234, 212, 0.7);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
 /* Slim scrollbars for side panels and feeds. */
 .tt-scroll {
   scrollbar-width: thin;
@@ -160,6 +266,99 @@
   animation: tt-gondola-glide 11s ease-in-out infinite alternate;
 }
 
+/* 2D map pins: the active traveler's foot ring pulses outward. */
+@keyframes tt-pin-pulse {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.6);
+  }
+  75% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.tt-pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tt-pin-pulse 1.6s ease-out infinite;
+}
+
+/* ------------------------------------------------------- side panel rail */
+
+/* The right panel folds into a slim rail (desktop); the board grows into the space. */
+@media (min-width: 1024px) {
+  .tt-sidebar {
+    transition:
+      width 280ms cubic-bezier(0.3, 0.7, 0.4, 1),
+      padding 280ms ease;
+  }
+}
+
+/* ------------------------------------------------ banners & toasts */
+
+@keyframes tt-banner-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tt-banner-in {
+  animation: tt-banner-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.tt-banner-in::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(253, 230, 138, 0.16) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: tt-banner-shine 1.6s 0.35s ease-out both;
+  pointer-events: none;
+}
+@keyframes tt-banner-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Countdown bar under the banner (its duration is set inline). */
+@keyframes tt-banner-timer {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}
+.tt-banner-timer {
+  animation: tt-banner-timer linear both;
+}
+
+@keyframes tt-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tt-toast-in {
+  animation: tt-toast-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
 /* ------------------------------------------------------------ cards/stamps */
 
 /* Composes with Tailwind v4's separate `translate` property used for centering. */
@@ -228,6 +427,75 @@
   animation-delay: 0.3s;
 }
 
+/* ------------------------------------------------- online presence pulse */
+
+/* A connection that dropped and is coming back (online rooms). */
+@keyframes tt-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.tt-pulse {
+  animation: tt-pulse 1.2s ease-in-out infinite;
+}
+
+/* -------------------------------------------------------- trip receipt */
+
+/* Thermal-paper receipt with torn zigzag edges (Section 10). */
+.tt-receipt {
+  --tt-paper: #f4ecdc;
+  position: relative;
+  background-color: var(--tt-paper);
+  background-image: repeating-linear-gradient(0deg, rgba(60, 45, 20, 0.035) 0 1px, transparent 1px 4px);
+  color: #2b2418;
+}
+.tt-receipt::before,
+.tt-receipt::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background:
+    linear-gradient(135deg, var(--tt-paper) 33%, transparent 33%) 0 0 / 14px 14px repeat-x,
+    linear-gradient(225deg, var(--tt-paper) 33%, transparent 33%) 0 0 / 14px 14px repeat-x;
+}
+.tt-receipt::before {
+  top: -10px;
+  transform: rotate(180deg);
+}
+.tt-receipt::after {
+  bottom: -10px;
+}
+.tt-receipt-rule {
+  border-top: 1.5px dashed rgba(43, 36, 24, 0.35);
+}
+.tt-receipt-leader {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 1.5px dotted rgba(43, 36, 24, 0.35);
+  transform: translateY(-0.3em);
+}
+.tt-barcode {
+  height: 34px;
+  background: repeating-linear-gradient(
+    90deg,
+    #2b2418 0 2px,
+    transparent 2px 4px,
+    #2b2418 4px 5px,
+    transparent 5px 8px,
+    #2b2418 8px 11px,
+    transparent 11px 12px,
+    #2b2418 12px 13px,
+    transparent 13px 16px
+  );
+  opacity: 0.85;
+}
+
 /* -------------------------------------------------------- accessibility */
 
 @media (prefers-reduced-motion: reduce) {
@@ -237,12 +505,22 @@
   .tt-token-hop,
   .tt-token-land,
   .tt-card-in,
-  .tt-stamp-in {
+  .tt-stamp-in,
+  .tt-banner-in,
+  .tt-toast-in {
     animation-duration: 1ms;
   }
+  .tt-banner-in::before {
+    animation: none;
+  }
+  .tt-sidebar {
+    transition: none;
+  }
+  .tt-pin-pulse,
   .tt-token-pulse,
   .tt-gondola-glide,
-  .tt-dots > span {
+  .tt-dots > span,
+  .tt-pulse {
     animation: none;
   }
 }

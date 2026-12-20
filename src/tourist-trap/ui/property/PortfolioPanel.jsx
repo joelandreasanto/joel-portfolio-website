@@ -2,30 +2,24 @@
    TOURIST TRAP — PORTFOLIO PANEL
    Owned sites grouped by color set with VIP Ticket upgrade controls
    (whole set moves one tier at a time), sell-backs and mortgages.
+
+   Patch 3: every owned card carries Mortgage (+$X) / Unmortgage (-$Y), or
+   "Sell VIP tiers first" with Sell VIP (+$Z) when the set's tiers block the
+   mortgage (MortgageActions.jsx, shared with the Tile Inspector).
    ============================================================================ */
 
 import { MAX_VIP_LEVEL, VIP_TIERS } from '../../config/economy.js';
-import {
-  cashOfPlayer,
-  mortgageCheck,
-  ownedIndices,
-  ownsFullSet,
-  sellUpgradeCheck,
-  setLevel,
-  unmortgageCheck,
-  upgradeCheck,
-} from '../../engine/selectors.js';
+import { cashOfPlayer, ownedIndices, ownsFullSet, sellUpgradeCheck, setLevel, upgradeCheck } from '../../engine/selectors.js';
 import { GlyphIcon } from '../board/LandmarkGlyph.jsx';
 import Button from '../common/Button.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
+import MortgageActions from './MortgageActions.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
-function SiteRow({ game, index, playerId, canAct, onMortgage, onUnmortgage, onInspect }) {
+function SiteRow({ game, index, playerId, canAct, onMortgage, onUnmortgage, onSellUpgrade, onInspect }) {
   const tile = game.board.tiles[index];
   const own = game.ownership[index];
-  const m = mortgageCheck(game, playerId, index);
-  const u = unmortgageCheck(game, playerId, index);
   return (
     <li className="flex items-center gap-2 py-1">
       <button type="button" onClick={() => onInspect(index)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm text-[#CBD5E1] hover:text-white">
@@ -35,16 +29,7 @@ function SiteRow({ game, index, playerId, canAct, onMortgage, onUnmortgage, onIn
           {tile.kind === 'airport' ? `${tile.code} · ${tile.city}` : tile.short}
         </span>
       </button>
-      {canAct &&
-        (own.mortgaged ? (
-          <Button size="sm" variant="ghost" disabled={!u.ok || cashOfPlayer(game.players.find((p) => p.id === playerId)) < u.cost} onClick={() => onUnmortgage(index, u.cost)}>
-            Lift {money(u.cost)}
-          </Button>
-        ) : (
-          <Button size="sm" variant="ghost" disabled={!m.ok} title={m.ok ? undefined : m.reason} onClick={() => onMortgage(index)}>
-            Mortgage +{money(tile.mortgageValue)}
-          </Button>
-        ))}
+      {canAct && <MortgageActions game={game} playerId={playerId} index={index} onMortgage={onMortgage} onUnmortgage={onUnmortgage} onSellUpgrade={onSellUpgrade} />}
     </li>
   );
 }
@@ -58,7 +43,7 @@ export default function PortfolioPanel({ game, playerId, canAct, onUpgrade, onSe
   const cash = cashOfPlayer(player);
   const sets = game.board.sets.filter((s) => s.tileIndices.some((i) => game.ownership[i]?.owner === playerId));
   const others = owned.filter((i) => game.board.tiles[i].kind !== 'attraction');
-  const rowProps = { game, playerId, canAct, onMortgage, onUnmortgage, onInspect };
+  const rowProps = { game, playerId, canAct, onMortgage, onUnmortgage, onSellUpgrade, onInspect };
 
   return (
     <div className="space-y-3">

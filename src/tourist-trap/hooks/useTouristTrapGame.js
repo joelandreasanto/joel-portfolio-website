@@ -1,18 +1,21 @@
 /* ============================================================================
    TOURIST TRAP — GAME HOOK
-   Wraps the pure reducer for React: start / resume / exit, autosave to
-   localStorage, the world-clock ticker and the bot turn scheduler.
+   Wraps the pure reducer for React for solo and pass-and-play trips: start /
+   resume / exit, autosave to localStorage (older saves are migrated), the
+   world-clock ticker (which also lets the hammer fall on live auctions), the
+   bot scheduler and the player's preferences. Online rooms run through
+   useOnlineRoom instead and share the preferences from here.
    ============================================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createGame, STATE_VERSION } from '../engine/createGame.js';
+import { createGame } from '../engine/createGame.js';
+import { migrateSave } from '../engine/migrate.js';
 import { gameReducer } from '../engine/reducer.js';
 import { chooseBotAction } from '../ai/botBrain.js';
+import { botActionDelay, createPacingMemory } from './botPacing.js';
 
 const SAVE_KEY = 'tourist-trap:save:v1';
 const PREFS_KEY = 'tourist-trap:prefs:v1';
-export const HOP_MS = 115;
-const BOT_DELAY = { relaxed: 900, fast: 320 };
 const TICK_MS = 1000;
 
 function readJSON(key) {
@@ -34,15 +37,22 @@ function writeJSON(key, value) {
 }
 
 function loadSave() {
-  const saved = readJSON(SAVE_KEY);
-  if (!saved || saved.version !== STATE_VERSION || !saved.board || !Array.isArray(saved.players)) return null;
-  return saved;
+  return migrateSave(readJSON(SAVE_KEY));
 }
 
 export function useTouristTrapGame() {
   const [game, setGame] = useState(null);
   const [savedGame, setSavedGame] = useState(() => loadSave());
-  const [prefs, setPrefs] = useState(() => ({ botSpeed: 'relaxed', ...(readJSON(PREFS_KEY) || {}) }));
+  const [prefs, setPrefs] = useState(() => ({
+    botSpeed: 'relaxed',
+    muteBots: false,
+    ownershipMap: false, // board toolbar: tint owned tiles by owner (2D now; the 3D overview reads it too)
+    sidebarCollapsed: false, // right panel folded to a slim rail (desktop)
+    soundVolume: 0.7,
+    soundMuted: false,
+    ambience: true,
+    ...(readJSON(PREFS_KEY) || {}),
+  }));
   const gameRef = useRef(game);
   useEffect(() => {
     gameRef.current = game;
@@ -107,8 +117,7 @@ export function useTouristTrapGame() {
   }, [playing, dispatch]);
 
   // Bot scheduler: keyed on the engine sequence so clock ticks never reset it.
-  const lastMoveSeen = useRef(0);
-  const lastCardSeen = useRef(0);
+  const pacing = useRef(createPacingMemory());
   const seq = game?.seq ?? 0;
   const errorAt = game?.lastError?.at ?? 0;
   useEffect(() => {
@@ -116,17 +125,7 @@ export function useTouristTrapGame() {
     if (!g || g.status !== 'playing') return undefined;
     const action = chooseBotAction(g);
     if (!action) return undefined;
-    const base = BOT_DELAY[prefs.botSpeed] ?? BOT_DELAY.relaxed;
-    let wait = action.type === 'PAY' || action.type === 'EXCHANGE' ? base * 0.6 : base;
-    const fresh = g.moves.filter((m) => m.seq > lastMoveSeen.current);
-    if (fresh.length) {
-      wait += fresh.reduce((sum, m) => sum + (m.kind === 'walk' || m.kind === 'back' || m.kind === 'bus' ? m.path.length * HOP_MS : 450), 0);
-      lastMoveSeen.current = fresh[fresh.length - 1].seq;
-    }
-    if (g.lastCard && g.lastCard.seq > lastCardSeen.current) {
-      wait += prefs.botSpeed === 'fast' ? 500 : 1400; // time to read the drawn card
-      lastCardSeen.current = g.lastCard.seq;
-    }
+    const wait = botActionDelay(g, action, prefs.botSpeed, pacing.current);
     const id = setTimeout(() => dispatch(action), wait);
     return () => clearTimeout(id);
   }, [seq, errorAt, prefs.botSpeed, dispatch]);

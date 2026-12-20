@@ -1,11 +1,15 @@
 /* ============================================================================
    TOURIST TRAP — GAME REDUCER
    gameReducer(state, action) → new state. Pure: the input state is never
-   mutated (each action works on a structuredClone draft). Invalid actions
+   mutated (each action works on a copy-on-write draft). Invalid actions
    return the previous state with `lastError` set.
 
    Turn flow:  preRoll ─ROLL→ resolving ─(queue empty)→ postRoll ─END_TURN→ next
    Doubles / Red-Eye Sprint send resolving back to preRoll.
+   Anytime actions (any traveler, any turn): EXCHANGE, UPGRADE_SET,
+   SELL_UPGRADE, MORTGAGE, UNMORTGAGE, LEGAL_FIXER, IMMUNITY_SCRUB, the Trade
+   & Offer Table (PROPOSE / RESPOND / WITHDRAW_TRADE), PLACE_BID during a live
+   auction and CHAT. A live auction is a front decision closed by the clock.
    ============================================================================ */
 
 import {
@@ -24,13 +28,14 @@ import {
   payWithBills,
 } from './banking.js';
 import { oppositeIndex } from './boardGenerator.js';
+import { auctionDue, closeAuction, placeBid, startAuction } from './auction.js';
+import { botQuip, postChat } from './chat.js';
 import { canDeclareBankruptcy, checkGameOver, declareBankruptcy, endTrip } from './debt.js';
 import { frontDecision, pushDecision, requestPayment } from './decisions.js';
 import { requestBail, releaseFromJail, resolveJailRoll, sendToJail, releaseWithImmunity } from './jail.js';
 import { bumpStat, log, nextSeq, fmt } from './ledger.js';
 import {
   advanceTo,
-  continueMotion,
   fastTravel,
   recordMove,
   rideTeleferico,
@@ -40,8 +45,9 @@ import {
 import { immunityScrub, legalFixer, spendKeepCard } from './passport.js';
 import { grantTile, mortgageTile, sellUpgrade, unmortgageTile, upgradeSet } from './properties.js';
 import { roll2d6, rollD6, rollFlightDie } from './rng.js';
-import { keepCount, redFlagCount, tileAt } from './selectors.js';
+import { keepCount, ownerOf, redFlagCount, tileAt } from './selectors.js';
 import { resolveTile } from './tileEffects.js';
+import { proposeTrade, pruneTrades, pruneVouchers, respondTrade, withdrawTrade } from './trading.js';
 import { roundStart, tickClock } from './worldEvents.js';
 
 export function freshTurn(current, round) {
@@ -163,7 +169,7 @@ function runEffects(g, effects) {
   for (const e of effects || []) {
     switch (e.type) {
       case 'grantTile':
-        grantTile(g, e.playerId, e.index);
+        grantTile(g, e.playerId, e.index, e.paid);
         break;
       case 'telefericoRide':
         rideTeleferico(g, e.playerId, e.to, false);
@@ -191,16 +197,24 @@ function runEffects(g, effects) {
   }
 }
 
+const BIG_FEE = 150; // visitor fees from here on get a bot reaction
+
+/** Stats for the Trip Receipt ("rent" = visitor fees: tickets, hubs, utilities). */
 function recordPaymentStats(g, d) {
   const payer = getPlayer(g, d.playerId);
   if (d.category === 'rent' && d.to.kind === 'player') {
     payer.stats.rentPaid += d.amount;
     const owner = g.players.find((p) => p.id === d.to.id);
     if (owner) owner.stats.rentCollected += d.amount;
+    if (d.amount >= BIG_FEE) {
+      botQuip(g, payer.id, 'payFee');
+      if (owner) botQuip(g, owner.id, 'collectFee');
+    }
   }
   if (d.scam) {
     payer.stats.scammedCount += 1;
     payer.stats.scammedAmount += d.amount;
+    botQuip(g, payer.id, 'scammed');
   }
   if (d.category === 'fine') payer.stats.finesPaid += d.amount;
   if (d.category === 'repair') payer.stats.disasterRepairs += d.amount;
@@ -249,7 +263,8 @@ function doRoll(g, p) {
   g.turn.doublesCount = r.doubles ? g.turn.doublesCount + 1 : 0;
   g.turn.rollAgain = r.doubles;
   if (g.turn.doublesCount >= MAX_CONSECUTIVE_DOUBLES) {
-    sendToJail(g, p.id, `${MAX_CONSECUTIVE_DOUBLES} doubles in a row`);
+    // A dice "speeding" penalty: straight to Foreign Jail, no allowance and no Red Flag.
+    sendToJail(g, p.id, `speeding: ${MAX_CONSECUTIVE_DOUBLES} doubles in a row`);
     return;
   }
   startDiceMotion(g, p.id, { steps, diceTotal: r.total, face });
@@ -273,10 +288,11 @@ function resolveDecision(g, d, action) {
           reason: `${tile.name}${d.discount ? ` (${Math.round(d.discount * 100)}% festival discount)` : ''}`,
           optional: true,
           cancelTo: d,
-          effects: [{ type: 'grantTile', playerId: p.id, index: d.tileIndex }],
+          effects: [{ type: 'grantTile', playerId: p.id, index: d.tileIndex, paid: d.price }],
         });
       } else if (choice === 'decline') {
         log(g, `${p.name} passes on ${tileAt(g, d.tileIndex).name}.`, { playerId: p.id });
+        if (g.settings.liveAuctions) startAuction(g, d.tileIndex, p.id);
       } else throw new RuleError('Choose buy or decline');
       return;
     }
@@ -311,9 +327,7 @@ function resolveDecision(g, d, action) {
           cancelTo: d,
           effects: [{ type: 'telefericoRide', playerId: p.id, to: d.to }],
         });
-      } else if (choice === 'stay') {
-        continueMotion(g);
-      } else throw new RuleError('Choose ride or stay');
+      } else if (choice !== 'stay') throw new RuleError('Choose ride or stay');
       return;
     }
 
@@ -384,6 +398,7 @@ function resolveDecision(g, d, action) {
     case 'fastTravel': {
       if (choice === 'fly') {
         if (!d.options.includes(action.target)) throw new RuleError('Pick one of your own Airport Hubs');
+        if (ownerOf(g, action.target) !== p.id || ownerOf(g, d.from) !== p.id) throw new RuleError('You no longer own both hubs');
         if (cashOf(p) < d.fee) throw new RuleError('Not enough cash for the boarding fee');
         requestPayment(g, {
           playerId: p.id,
@@ -437,11 +452,26 @@ function resolveDecision(g, d, action) {
 
 /* ── Action dispatcher ──────────────────────────────────────────────────── */
 
+/** Bookkeeping after every state change: lapsed offers, the game-over check, the turn machine. */
+function afterChange(g) {
+  g.pending = g.pending.filter((d) => !getPlayer(g, d.playerId).bankrupt);
+  pruneVouchers(g);
+  pruneTrades(g);
+  checkGameOver(g);
+  settle(g);
+}
+
+/** Advances the world clock; returns true when that closed a live auction. */
+function applyTick(g, ms) {
+  if (g.status !== 'playing') return false;
+  tickClock(g, ms);
+  if (!auctionDue(g)) return false;
+  closeAuction(g);
+  afterChange(g);
+  return true;
+}
+
 function applyAction(g, action) {
-  if (action.type === 'TICK') {
-    if (g.status === 'playing') tickClock(g, action.ms);
-    return;
-  }
   if (g.status === 'over') throw new RuleError('This trip is over');
 
   switch (action.type) {
@@ -492,6 +522,7 @@ function applyAction(g, action) {
     case 'DECIDE': {
       const d = takeFront(g, action.decisionId, action.by);
       if (d.type === 'payment') throw new RuleError('Use the Payment Drawer');
+      if (d.type === 'auction') throw new RuleError('Place a bid instead');
       withFollowUps(g, () => resolveDecision(g, d, action));
       break;
     }
@@ -502,7 +533,7 @@ function applyAction(g, action) {
       if (action.by && action.by !== d.playerId) throw new RuleError('That payment belongs to another traveler');
       let to = d.to;
       if (to.kind === 'player' && getPlayer(g, to.id).bankrupt) to = { kind: 'bank' };
-      payWithBills(g, d.playerId, action.bills, d.amount, to, { category: d.category, reason: d.reason });
+      payWithBills(g, d.playerId, action.bills, d.amount, to, { category: d.category, reason: d.reason, tileIndex: d.tileIndex });
       g.pending.shift();
       recordPaymentStats(g, d);
       if (d.to.kind === 'player') {
@@ -575,6 +606,30 @@ function applyAction(g, action) {
       immunityScrub(g, action.by);
       break;
 
+    case 'PROPOSE_TRADE':
+      assertActive(g, action.by);
+      proposeTrade(g, action);
+      break;
+
+    case 'RESPOND_TRADE':
+      assertActive(g, action.by);
+      respondTrade(g, action);
+      break;
+
+    case 'WITHDRAW_TRADE':
+      assertActive(g, action.by);
+      withdrawTrade(g, action);
+      break;
+
+    case 'PLACE_BID':
+      assertActive(g, action.by);
+      placeBid(g, action.by, action.amount);
+      break;
+
+    case 'CHAT':
+      postChat(g, action.by, action.text);
+      break;
+
     case 'END_TRIP':
       endTrip(g);
       break;
@@ -583,24 +638,23 @@ function applyAction(g, action) {
       throw new RuleError(`Unknown action ${action.type}`);
   }
 
-  g.pending = g.pending.filter((d) => !getPlayer(g, d.playerId).bankrupt);
-  checkGameOver(g);
-  settle(g);
+  afterChange(g);
 }
 
 /**
  * Copy-on-write draft. The board never changes after generation and log /
- * ledger / history / move entries are append-only and never mutated, so they
- * are shared; everything else is deep-cloned.
+ * ledger / history / move / chat entries are append-only and never mutated,
+ * so they are shared; everything else is deep-cloned.
  */
 function draftOf(state) {
-  const { board, log: logEntries, ledger, history, moves, ...rest } = state;
+  const { board, log: logEntries, ledger, history, moves, chat, ...rest } = state;
   const g = structuredClone(rest);
   g.board = board;
   g.log = logEntries.slice();
   g.ledger = ledger.slice();
   g.history = history.slice();
   g.moves = moves.slice();
+  g.chat = chat.slice();
   return g;
 }
 
@@ -608,8 +662,9 @@ export function gameReducer(state, action) {
   if (!state) return state;
   const g = draftOf(state);
   if (action.type === 'TICK') {
-    // Clock ticks keep the last rule message on screen and do not advance the sequence.
-    applyAction(g, action);
+    // Clock ticks keep the last rule message on screen and only advance the
+    // sequence when they change the game (the hammer falling on an auction).
+    if (applyTick(g, action.ms)) nextSeq(g);
     return g;
   }
   g.lastError = null;

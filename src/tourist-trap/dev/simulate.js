@@ -1,7 +1,8 @@
 /* ============================================================================
    TOURIST TRAP — HEADLESS BOT-VS-BOT SIMULATOR (dev only, never bundled)
    Plays full matches with AI bots on every board configuration and checks
-   engine invariants after every action.
+   engine invariants after every action. Every other game runs with Live
+   Auctions on; bots trade among themselves in all of them.
 
    Usage (from the repo root):
      node src/tourist-trap/dev/simulate.js            # 60 games per config
@@ -38,6 +39,21 @@ function systemCash(g) {
 
 function checkInvariants(g, label) {
   const errors = [];
+  if (g.status === 'playing') {
+    for (const v of g.vouchers) {
+      if (g.ownership[v.tileIndex]?.owner !== v.issuerId) errors.push(`voucher ${v.id} outlived its issuer's ownership`);
+      if (v.uses < 1 || v.uses > 5) errors.push(`voucher ${v.id} has ${v.uses} uses`);
+    }
+    const pairs = new Set();
+    for (const t of g.trades) {
+      const pair = `${t.from}>${t.to}`;
+      if (pairs.has(pair)) errors.push(`two open offers ${pair}`);
+      pairs.add(pair);
+      if (g.turn.round > t.createdRound + t.rounds) errors.push(`offer ${t.id} outlived its rounds`);
+    }
+    if (g.auction && g.pending[0]?.type !== 'auction') errors.push('auction running without its decision');
+    if (!g.auction && g.pending.some((d) => d.type === 'auction')) errors.push('auction decision without an auction');
+  } else if (g.trades.length || g.auction) errors.push('trip over with open offers or auction');
   if (g.loungePool < 0) errors.push('negative lounge pool');
   for (const p of g.players) {
     for (const d of DENOMINATIONS) if ((p.wallet[d] || 0) < 0) errors.push(`${p.id} negative $${d} bills`);
@@ -82,7 +98,7 @@ for (const cfg of configs) {
   const rounds = [];
   let unfinished = 0;
   let botErrors = 0;
-  const stats = { jackpots: 0, events: 0, disasters: 0, bankrupt: 0, gondola: 0, flights: 0, redFlags: 0 };
+  const stats = { jackpots: 0, events: 0, disasters: 0, bankrupt: 0, gondola: 0, flights: 0, redFlags: 0, trades: 0, auctions: 0, chat: 0 };
   for (let n = 0; n < GAMES; n += 1) {
     const players = 2 + (n % 5);
     const settings = {
@@ -90,6 +106,7 @@ for (const cfg of configs) {
       flightDie: n % 3 !== 2,
       seasonalEvents: n % 4 !== 3,
       exactMatch: true,
+      liveAuctions: n % 2 === 1,
       startingCash: [1500, 1500, 1000, 2000][n % 4],
     };
     let g = createGame(settings, seats(players), 1000 + n * 7919 + cfg.sides * 31 + cfg.tilesPerSide);
@@ -98,6 +115,15 @@ for (const cfg of configs) {
     let actions = 0;
     while (g.status === 'playing' && actions < MAX_ACTIONS && g.turn.round <= ROUND_CAP) {
       const action = chooseBotAction(g);
+      if (!action && g.auction) {
+        // Nobody else wants to bid: let the clock run out and the hammer fall.
+        let next = g;
+        for (let t = 0; t < 4 && next.auction; t += 1) next = gameReducer(next, { type: 'TICK', ms: 4000 });
+        if (next.auction || next.seq <= g.seq) throw new Error(`${label}: the hammer did not fall`);
+        g = next;
+        checkInvariants(g, label);
+        continue;
+      }
       if (!action) throw new Error(`${label}: no bot action available (phase ${g.turn.phase}, pending ${g.pending.map((d) => d.type)})`);
       const before = systemCash(g);
       const next = gameReducer(g, action);
@@ -113,7 +139,7 @@ for (const cfg of configs) {
         throw new Error(`${label}: money leak on ${action.type}: ${before} → ${systemCash(next)} (expected ${expected})`);
       }
       g = next;
-      if (actions % 7 === 0) g = gameReducer(g, { type: 'TICK', ms: 4000 });
+      if (actions % 7 === 0 && !g.auction) g = gameReducer(g, { type: 'TICK', ms: 4000 });
       checkInvariants(g, label);
       actions += 1;
     }
@@ -129,6 +155,9 @@ for (const cfg of configs) {
     stats.gondola += g.players.reduce((s, p) => s + p.stats.gondolaRides, 0);
     stats.flights += g.players.reduce((s, p) => s + p.stats.airportFlights, 0);
     stats.redFlags += g.players.reduce((s, p) => s + p.stats.redFlagsTotal, 0);
+    stats.trades += g.players.reduce((s, p) => s + p.stats.tradesMade, 0) / 2;
+    stats.auctions += g.players.reduce((s, p) => s + p.stats.auctionsWon, 0);
+    stats.chat += g.chat.length;
   }
   rounds.sort((a, b) => a - b);
   const median = rounds.length ? rounds[Math.floor(rounds.length / 2)] : '-';

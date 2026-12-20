@@ -1,7 +1,7 @@
 /* ============================================================================
-   TOURIST TRAP — END OF TRIP (Phase 1)
-   Winner banner and final net-worth standings. Phase 2 upgrades this to the
-   vintage Trip Receipt with travel awards and the net-worth chart.
+   TOURIST TRAP — END OF TRIP (side panel)
+   Compact winner banner and final standings, with the way back into the
+   full Trip Receipt (awards and the net-worth chart).
    ============================================================================ */
 
 import { playerColorHex } from '../../config/theme.js';
@@ -11,7 +11,7 @@ import MicroLabel from '../common/MicroLabel.jsx';
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
-export default function GameOverPanel({ game, onNewTrip }) {
+export default function GameOverPanel({ game, onNewTrip, onOpenReceipt }) {
   const standings = game.finalStandings || [];
   const winner = game.players.find((p) => p.id === game.winner);
   return (
@@ -40,9 +40,14 @@ export default function GameOverPanel({ game, onNewTrip }) {
           );
         })}
       </ol>
-      <Button variant="primary" className="w-full" onClick={onNewTrip}>
-        Plan a new trip
-      </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="gold" onClick={onOpenReceipt}>
+          🧾 Trip Receipt
+        </Button>
+        <Button variant="primary" onClick={onNewTrip}>
+          Plan a new trip
+        </Button>
+      </div>
     </div>
   );
 }

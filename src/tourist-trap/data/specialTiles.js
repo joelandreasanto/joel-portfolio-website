@@ -8,7 +8,7 @@ export const CORNERS = {
     name: 'Departure Gate',
     short: 'Departure Gate',
     glyph: 'departure',
-    description: 'Passing or landing here collects your $200 travel allowance.',
+    description: 'Passing collects your $200 travel allowance; landing exactly here pays double, $400. Shortcuts (gondola, Fast-Travel) pay nothing.',
   },
   foreignJail: {
     kind: 'foreignJail',
@@ -42,7 +42,7 @@ export const CORNERS = {
     short: 'Teleférico N',
     glyph: 'gondola',
     description:
-      'Pay $50 or use a Teleférico Pass to glide across the aerial gondola to Teleférico Station South, then finish any remaining dice steps.',
+      'Land here to ride the aerial gondola across to Teleférico Station South: pay the $50 fare or use a Teleférico Pass. Walking past never offers the ride, and the shortcut pays no Start allowance.',
   },
   telefericoSouth: {
     kind: 'teleferico',
@@ -51,7 +51,7 @@ export const CORNERS = {
     short: 'Teleférico S',
     glyph: 'gondola',
     description:
-      'Pay $50 or use a Teleférico Pass to glide across the aerial gondola to Teleférico Station North, then finish any remaining dice steps.',
+      'Land here to ride the aerial gondola across to Teleférico Station North: pay the $50 fare or use a Teleférico Pass. Walking past never offers the ride, and the shortcut pays no Start allowance.',
   },
 };
 
@@ -96,7 +96,7 @@ export const FINE_TILES = [
     name: 'Broken-Meter Taxi / Tuk-Tuk',
     short: 'Broken-Meter Taxi',
     glyph: 'taxi',
-    description: 'Fee = 2d6 × $10 × regional factor (×0.5 Africa, ×1 Asia / S. America, ×2 N. America / Oceania, ×3 Europe).',
+    description: 'Fee = 2d6 × $10 × this side’s regional factor (×0.5 Africa, ×1 Asia / S. America, ×2 N. America / Oceania, ×3 Europe). Two taxis work opposite sides, one cheap and one dear.',
   },
   {
     kind: 'currencyExchange',
@@ -141,4 +141,13 @@ export const CARD_TILES = {
     glyph: 'postcard',
     description: 'Draw a gold Travel Diary postcard: scams, disasters, windfalls and stories.',
   },
+};
+
+/** Patch 3: the Broken-Meter Taxi on its own (two of them stand on opposite sides of every board). */
+export const TAXI_TILE = FINE_TILES.find((t) => t.kind === 'taxi');
+
+/** Patch 3: the non-ownable fine / fee tiles by kind (rules.js ACTION_TILE_PLAN lists which a board uses). */
+export const FEE_TILES = {
+  ...Object.fromEntries(FINE_TILES.filter((t) => t.kind !== 'taxi').map((t) => [t.kind, t])),
+  borderControl: BORDER_CONTROL,
 };

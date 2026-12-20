@@ -3,37 +3,15 @@
    Draws one board tile from the shared geometry. Content sits in the tile's
    local frame (local +y points outward, color band on the inner edge). Tiles
    on the far sides of the board turn their text and glyphs in place, so every
-   label reads upright on screen.
+   label reads upright on screen. With the Ownership Map on, owned tiles are
+   tinted and outlined in their owner's color and the rest step back.
    ============================================================================ */
 
 import { memo } from 'react';
-import {
-  BORDER_PASS_ROLL,
-  BORDER_VISA_FEE,
-  CLINIC_BILL,
-  EXCHANGE_LOSS_PER_PIP,
-  SOUVENIR_DUTY_FLAT,
-  SOUVENIR_DUTY_PERCENT,
-  TAXI_FEE_PER_PIP,
-  TELEFERICO_FARE,
-} from '../../config/rules.js';
+import { DEPARTURE_EXACT_MULTIPLIER } from '../../config/rules.js';
 import { PALETTE } from '../../config/theme.js';
 import { GlyphPaths } from './LandmarkGlyph.jsx';
-
-const KIND_ACCENTS = {
-  airport: '#7DD3FC',
-  utility: '#A5B4FC',
-  taxi: '#FCA5A5',
-  currencyExchange: '#FCA5A5',
-  souvenirDuty: '#FCA5A5',
-  clinic: '#FCA5A5',
-  borderControl: '#FCD34D',
-  departureGate: PALETTE.accent,
-  foreignJail: '#F87171',
-  airportLounge: '#E8B75A',
-  customsBust: '#F87171',
-  teleferico: '#C4B5FD',
-};
+import { KIND_ACCENTS, cornerSubtitle, priceLabel, specialSubtitle } from './tileText.js';
 
 const CHAR_WIDTH = 0.56;
 
@@ -89,40 +67,12 @@ function Label({ text, y, maxWidth, maxSize, color, weight = 600, mono = false, 
   );
 }
 
-function priceLabel(tile) {
-  if (typeof tile.price === 'number') return `$${tile.price}`;
-  return null;
+/** Departure Gate on the 2D board: passing pays the allowance, an exact landing pays double. */
+function gateSubtitle(gateBonus) {
+  return `$${gateBonus} · Land $${gateBonus * DEPARTURE_EXACT_MULTIPLIER}`;
 }
 
-function cornerSubtitle(tile, loungePool, gateBonus) {
-  if (tile.kind === 'departureGate') return `Allowance $${gateBonus}`;
-  if (tile.kind === 'foreignJail') return 'Just Visiting';
-  if (tile.kind === 'airportLounge') return loungePool > 0 ? `Pool $${loungePool.toLocaleString('en-US')}` : 'Jackpot Pool';
-  if (tile.kind === 'customsBust') return 'Go to Jail';
-  if (tile.kind === 'teleferico') return `Gondola $${TELEFERICO_FARE}`;
-  return '';
-}
-
-function specialSubtitle(tile) {
-  switch (tile.kind) {
-    case 'taxi':
-      return `2d6 × $${TAXI_FEE_PER_PIP}`;
-    case 'currencyExchange':
-      return `1d6 × $${EXCHANGE_LOSS_PER_PIP}`;
-    case 'souvenirDuty':
-      return `$${SOUVENIR_DUTY_FLAT} / ${Math.round(SOUVENIR_DUTY_PERCENT * 100)}%`;
-    case 'clinic':
-      return `$${CLINIC_BILL}`;
-    case 'borderControl':
-      return `$${BORDER_VISA_FEE} or ${BORDER_PASS_ROLL}+`;
-    case 'card':
-      return 'Draw a card';
-    default:
-      return '';
-  }
-}
-
-function Tile2D({ tile, geo, ownership, ownerColor, setColor, isHighlighted, isSelected, loungePool, gateBonus = 200, onSelect }) {
+function Tile2D({ tile, geo, ownership, ownerColor, ownershipMap = false, setColor, isHighlighted, isSelected, loungePool, gateBonus = 200, onSelect }) {
   const { polygon, center, angle, w, h } = geo;
   const points = polygon.map((p) => p.join(',')).join(' ');
   const isAttraction = tile.kind === 'attraction';
@@ -139,7 +89,15 @@ function Tile2D({ tile, geo, ownership, ownerColor, setColor, isHighlighted, isS
       <g transform={`translate(${center[0]} ${center[1]}) rotate(${flip ? angle + 180 : angle})`}>
         <GlyphPaths glyph={tile.glyph} x={0} y={-size * 0.16} size={size * 0.38} color={accent} strokeWidth={1.5} />
         <Label text={tile.short} y={size * 0.06} maxWidth={size * 0.92} maxSize={size * 0.12} color={PALETTE.textPrimary} weight={700} />
-        <Label text={cornerSubtitle(tile, loungePool, gateBonus)} y={size * 0.3} maxWidth={size * 0.9} maxSize={size * 0.085} color={accent} weight={500} mono />
+        <Label
+          text={tile.kind === 'departureGate' ? gateSubtitle(gateBonus) : cornerSubtitle(tile, loungePool, gateBonus)}
+          y={size * 0.3}
+          maxWidth={size * 0.9}
+          maxSize={size * 0.085}
+          color={accent}
+          weight={500}
+          mono
+        />
       </g>
     );
   } else {
@@ -230,6 +188,21 @@ function Tile2D({ tile, geo, ownership, ownerColor, setColor, isHighlighted, isS
       />
       {isHighlighted && <polygon points={points} fill={PALETTE.accent} opacity={0.07} style={{ pointerEvents: 'none' }} />}
       {content}
+      {ownershipMap &&
+        (ownership ? (
+          <polygon
+            points={points}
+            fill={ownerColor}
+            fillOpacity={ownership.mortgaged ? 0.14 : 0.3}
+            stroke={ownerColor}
+            strokeWidth={2.2}
+            strokeDasharray={ownership.mortgaged ? '4 3' : undefined}
+            strokeLinejoin="round"
+            style={{ pointerEvents: 'none' }}
+          />
+        ) : (
+          <polygon points={points} fill="#0B0D11" opacity={0.45} style={{ pointerEvents: 'none' }} />
+        ))}
     </g>
   );
 }

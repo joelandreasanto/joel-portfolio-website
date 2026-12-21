@@ -21,8 +21,8 @@ never copy its content into tracked files.
 
 - **Joel Santo**, Zurich area, Switzerland. GitHub `joelandreasanto`. Write his name as
   **Joel** (never "Joël").
-- Second-year BSc Informatics student at the University of Zurich (UZH), guest student at
-  ETH Zurich. Brings several years of Swiss business, banking-compliance and research
+- Second-year BSc Informatics student at the University of Zurich (UZH), also enrolled at
+  ETH Zurich (ETH modules every semester until the degree). Brings several years of Swiss business, banking-compliance and research
   digitization work alongside the degree.
 - **Primary purpose of joelsanto.ch:** an employer-facing portfolio and interactive CV.
   It also hosts creative work (photography, drone video, travels), projects (Tourist Trap) and
@@ -53,12 +53,15 @@ never copy its content into tracked files.
 ## 2. Verified CV facts (ground truth)
 
 ### 2.1 Education
-- **University of Zurich (UZH) & ETH Zurich (guest)**, `09/2025 - present`: BSc Informatics,
-  **Major Software Systems, Minor Neuroinformatics**, expected Summer 2028. (Year 1 had a
-  different minor, Computational Science. Always show Software Systems + Neuroinformatics.)
+- **University of Zurich (UZH), also enrolled at ETH Zurich**, `09/2025 - present`: BSc
+  Informatics, **Major Software Systems, Minor Neuroinformatics**, expected Summer 2028. (Year 1
+  had a different minor, Computational Science. Always show Software Systems +
+  Neuroinformatics.) He takes ETH modules every semester until the degree is done.
+  - ETH modules Fall 2026 (HS 2026): Introduction to Neuroinformatics and Neuromorphic
+    Engineering I, exams in February 2027.
   - Core coursework: Software Construction, Algorithms & Data Structures (C++), Computer
-    Networks & Distributed Systems, Theoretical Computer Science, Neuroinformatics,
-    Neuromorphic Engineering (ETH), Foundations of Computing I & II, Informatics I (Python),
+    Networks & Distributed Systems, Theoretical Computer Science, Neuroinformatics (ETH),
+    Neuromorphic Engineering I (ETH), Foundations of Computing I & II, Informatics I (Python),
     Mathematics I & II, Statistics & Probability, People-Oriented Computing, Business
     Administration I & II, Informatics & Economics.
   - Spring 2027 (before the internship): Software Engineering (+ Lab), Database Systems,
@@ -76,8 +79,9 @@ never copy its content into tracked files.
   interface coordination during the CS-UBS migration, complex operational cases under strict
   quality, risk and compliance standards, onboarding and advising new team members.
 - **ETH Zurich, Entomological Collection**, `03-06/2021 & 02-05/2022`: Digitization & 3D
-  Imaging Assistant (civil service). Database transcription, data quality checks and
-  georeferencing of historical specimen archives (2021 and 2022). Set up and operated the
+  Imaging Assistant (civil service). Operated imaging stations (photo documentation /
+  *Fotodokumentation*), database transcription, data quality checks and georeferencing of
+  historical specimen archives (2021 and 2022). Set up and operated the
   DISC3D optical 3D scanner **in the 2022 stint only**. In English never list it as just
   "Civil Servant".
 - **SVA Zürich (via Job Impuls AG)**, `10/2021 - 02/2022`: Claims Processing Clerk, income
@@ -88,12 +92,14 @@ never copy its content into tracked files.
   order management, master-data upkeep, hands-on SAP Business One. **Never mention HR /
   Personal / Human Resources.**
 - **Other stations (short side notes, no bullets):** Rekrutenschule, Swiss Armed Forces
-  (`07/2020 - 11/2020`), **shown** on the site and CV. Denner Partner Dottikon, retail
+  (`07/2020 - 11/2020`), **shown** on the site and on every CV version (one line, it also
+  explains the 2020 gap). Denner Partner Dottikon, retail
   (`08/2021 - 09/2021`): a one-line side note at most under "Other stations" / "Weitere
   Stationen", never as a full experience entry.
 
 ### 2.3 University project (keep it modest)
-- **Software Construction: Team Project (3-person team)**, UZH, `09/2026 - present`.
+- **Software Construction: Team Project (3-person team)**, UZH, `09/2026 - 12/2026`.
+  The course is finished (exam written in December 2026, result pending: never say "passed").
   One bullet only: coordinated the 3-person team and managed GitLab repository setup,
   branching and merge workflows across the semester assignments. Do **not** claim the
   interpreter, testing framework or Python/Java stack VM work. List it below or less
@@ -108,8 +114,9 @@ never copy its content into tracked files.
 - **Never list** React, HTML, CSS, TypeScript, Tailwind, Next.js or SQL as his skills: the
   website was AI-built from his design direction, and Database Systems is only in Spring 2027.
 - **Languages:** German (native), English (fluent, C2), French (B1-B2), Italian (A2).
-- **Interests:** chess, photography & videography (incl. drone), tennis, volleyball, alpine
-  hiking, music (large library, prog rock / prog metal), travel.
+- **Interests:** badminton (trains 2-3 times a week since late 2025), volleyball (about once
+  a week), tennis (summer), chess, photography & videography (incl. drone), alpine hiking,
+  music (large library, prog rock / prog metal), travel.
 
 ### 2.5 Public contact and links
 - Website `joelsanto.ch`, `linkedin.com/in/joel-andrea-santo`, `github.com/joelandreasanto`.
@@ -129,6 +136,14 @@ never copy its content into tracked files.
   Reception.
 - DISC3D scanner implied for both ETH stints. It was 2022 only.
 - Denner and the Rekrutenschule belong only in the short "Other stations" side note (2.2).
+
+### 2.7 Current CVs (December 2026)
+- Four internship CVs (CH with photo, INT / Tech without), EN and DE, as `.docx` + `.pdf`.
+  They are the current reference and fix the errors in 2.6. Their paths are in
+  `CLAUDE.local.md`. Remaining fixes are listed in section 9.
+- Separate side-job / working-student CVs exist too (paths also in `CLAUDE.local.md`). As of
+  2026-12-21 several of them still carry the 2.6 errors (Java, HR / Personal, DISC3D implied
+  for both stints) and list Database Systems as already taken.
 
 ---
 
@@ -375,10 +390,10 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
 Website content (apply to EN and DE, see sections 2 and 3):
 1. Software Construction entry: cut to one modest bullet (2.3) and move it below employment.
    Approved copy, EN: *"Software Construction: Team Project (3-Person Team) | University of
-   Zurich (UZH) (09/2026 - Present)"* / *"Coordinated a 3-person student team and managed GitLab
+   Zurich (UZH) (09/2026 - 12/2026)"* / *"Coordinated a 3-person student team and managed GitLab
    repository setup, branching, and merge workflows across semester assignments."* DE:
    *"Software Construction: Teamprojekt (3er-Team) | Universität Zürich (UZH) (09/2026 -
-   heute)"* / *"Koordination eines 3er-Teams sowie Einrichtung und Verwaltung von
+   12/2026)"* / *"Koordination eines 3er-Teams sowie Einrichtung und Verwaltung von
    GitLab-Repository, Branching und Merge-Workflows über die Semesteraufgaben hinweg."*
 2. ETH entry: EN *"Database transcription, data quality verification, and georeferencing of
    historical specimen archives (2021 & 2022)."* + *"Set up and operated the DISC3D optical 3D
@@ -400,14 +415,21 @@ Website content (apply to EN and DE, see sections 2 and 3):
 7. Decide and set the public contact email (2.5).
 8. About Me bio is still a placeholder; Projects tab can gain the entries in section 8.
 9. Replace the root `README.md` (Vite template) with a short project readme.
+10. Website CV: add the ETH imaging stations, ETH enrolment and Neuromorphic Engineering I,
+   badminton, and put Software Construction last (Joel approved that).
+
+CV files (section 2.7), not the website:
+11. Add "Archive" back to the Stooss rotations on all four CVs (Gemini dropped it by mistake).
+12. Add the Rekrutenschule line to the two Tech / INT CVs.
+13. Show the ETH enrolment and Neuromorphic Engineering I (ETH) on the CVs.
 
 Tourist Trap:
-10. **Landmark placement:** many sites look better but sit scattered at random. Next 3D task
+14. **Landmark placement:** many sites look better but sit scattered at random. Next 3D task
    (`world/landmarks/placement.js`, `world/layout.js`, `world/scale.js`).
-11. Weaker 3D spots: Sigiriya (big stump), Iguazu (wall-like at low angles), Sydney Opera
+15. Weaker 3D spots: Sigiriya (big stump), Iguazu (wall-like at low angles), Sydney Opera
     House (fin-like from low), Twelve Apostles sometimes in the outback biome.
-12. Play a full online game between two browsers on the live site.
-13. Optional: an in-game Credits modal (only needed again if outside assets ever return).
+16. Play a full online game between two browsers on the live site.
+17. Optional: an in-game Credits modal (only needed again if outside assets ever return).
 
 ---
 

@@ -146,11 +146,16 @@ never copy its content into tracked files.
 
 ### 2.7 Current CVs (December 2026)
 - Four internship CVs (CH with photo, INT / Tech without), EN and DE, as `.docx` + `.pdf`.
-  They are the current reference and fix the errors in 2.6. Their paths are in
-  `CLAUDE.local.md`. Remaining fixes are listed in section 9.
-- Separate side-job / working-student CVs exist too (paths also in `CLAUDE.local.md`). As of
-  2026-12-21 several of them still carry the 2.6 errors (Java, HR / Personal, DISC3D implied
-  for both stints) and list Database Systems as already taken.
+- Six side-job / working-student CVs (office, working student, retail / security; EN and DE).
+- All ten were corrected on 2026-12-21 and match section 2: no Java, C++ as basic
+  coursework, Stooss with Archive and no HR, DISC3D 2022 only, ETH since 09/2026 with
+  Neuromorphic Engineering I, Software Construction kept modest, Database Systems only as
+  Spring 2027, side-job availability from 11 January / mid-February. Paths and the backup
+  folder (`_backup_2026-12-21`) are in `CLAUDE.local.md`.
+- Edit them with Word itself (keeps the layout), export page 1 to PDF, check it stays one
+  page, and replace the files in place with the same names.
+- Website, GitHub and Tourist Trap are not on the CVs yet. Add them once the site is live
+  and reviewed.
 
 ---
 
@@ -394,49 +399,29 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
 
 ## 9. Open items (as of 2026-12-21)
 
-Website content (apply to EN and DE, see sections 2 and 3):
-1. Software Construction entry: cut to one modest bullet (2.3) and move it below employment.
-   Approved copy, EN: *"Software Construction: Team Project (3-Person Team) | University of
-   Zurich (UZH) (09/2026 - 12/2026)"* / *"Coordinated a 3-person student team and managed GitLab
-   repository setup, branching, and merge workflows across semester assignments."* DE:
-   *"Software Construction: Teamprojekt (3er-Team) | Universität Zürich (UZH) (09/2026 -
-   12/2026)"* / *"Koordination eines 3er-Teams sowie Einrichtung und Verwaltung von
-   GitLab-Repository, Branching und Merge-Workflows über die Semesteraufgaben hinweg."*
-2. ETH entry: EN *"Database transcription, data quality verification, and georeferencing of
-   historical specimen archives (2021 & 2022)."* + *"Set up and operated the DISC3D optical 3D
-   scanner for specimen digitization during the second civil service stint (2022)."*
-   DE *"Datenbankerfassung, Datenqualitätsprüfung und Georeferenzierung historischer
-   Sammlungsarchive (2021 & 2022)."* + *"Einrichtung und Betrieb des optischen 3D-Scanners DISC3D
-   zur Digitalisierung von Präparaten im zweiten Zivildiensteinsatz (2022)."*
-3. Skills: remove `Java (basics)` (skills list and the project stack tag), change
-   `C++ (Algorithms)` to `C++ (basic coursework)` / `C++ (Grundlagen im Studium)`.
-4. Hackathons: add a "Planned / Applied" / "Geplant / Beworben" badge.
-5. **Print CV bug:** printing gives 6 copies of page 1, cut off at UBS. Likely a
-   `position: fixed` / `overflow: hidden` / `height: 100vh` container in print. Fix: in
-   `@media print` hide all chrome (nav, 3D park, AI Guide, modals) with `display: none
-   !important`, make the CV container `position: static; height: auto; overflow: visible;
-   width: 100%` (all `!important`), add `break-inside: avoid` on experience cards, target a
-   complete 1-2 page PDF, check in the browser print preview.
-6. **Contact form:** wire up the existing form so messages really arrive (Web3Forms or
-   similar), once the contact address is decided (2.5).
-7. Decide and set the public contact email (2.5).
-8. About Me bio is still a placeholder; Projects tab can gain the entries in section 8.
-9. Replace the root `README.md` (Vite template) with a short project readme.
-10. Website CV: add the ETH imaging stations, ETH enrolment and Neuromorphic Engineering I,
-   badminton, and put Software Construction last (Joel approved that).
+Done on 2026-12-21 (website commit waiting for Joel's review before push): Software
+Construction cut to one modest bullet and moved last, ETH bullets by year, Java removed,
+C++ as basic coursework, hackathons marked Planned / Applied, print CV fix (CV portal +
+print CSS), ETH enrolment and NE I on the site CV, Projects page with honest "how it was
+made" notes, About Me bio draft, AI-assistance credits and updated privacy text in the legal
+modal. All ten CV files fixed (2.7).
 
-CV files (section 2.7), not the website:
-11. Add "Archive" back to the Stooss rotations on all four CVs (Gemini dropped it by mistake).
-12. Add the Rekrutenschule line to the two Tech / INT CVs.
-13. Show the ETH enrolment and Neuromorphic Engineering I (ETH) on the CVs.
+Website:
+1. Joel reviews the About Me bio draft and the new Projects texts, then push.
+2. Check the CV print in the real browser print preview (expected: complete 1-2 pages).
+3. Decide and set the public contact email (2.5).
+4. **Contact form:** wire it up (Web3Forms or similar) once the address is decided. Until then
+   its "sent" message points to the unconnected `hello@` address.
+5. Replace the root `README.md` (Vite template) with a short project readme.
+6. Optional later Projects entries from section 8 (Friends with Challenges, focus tools).
 
 Tourist Trap:
-14. **Landmark placement:** many sites look better but sit scattered at random. Next 3D task
+7. **Landmark placement:** many sites look better but sit scattered at random. Next 3D task
    (`world/landmarks/placement.js`, `world/layout.js`, `world/scale.js`).
-15. Weaker 3D spots: Sigiriya (big stump), Iguazu (wall-like at low angles), Sydney Opera
-    House (fin-like from low), Twelve Apostles sometimes in the outback biome.
-16. Play a full online game between two browsers on the live site.
-17. Optional: an in-game Credits modal (only needed again if outside assets ever return).
+8. Weaker 3D spots: Sigiriya (big stump), Iguazu (wall-like at low angles), Sydney Opera
+   House (fin-like from low), Twelve Apostles sometimes in the outback biome.
+9. Play a full online game between two browsers on the live site.
+10. Optional: an in-game Credits modal (only needed again if outside assets ever return).
 
 ---
 

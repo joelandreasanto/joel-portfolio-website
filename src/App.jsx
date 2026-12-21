@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import FamilyTree from './FamilyTree';
 
 // Tourist Trap board game (#tourist-trap): lives entirely in src/tourist-trap/, loaded on demand.
@@ -210,9 +211,9 @@ const TRANSLATIONS = {
     home: {
       explore3d: 'Explore in 3D Park',
       cards: [
-        { id: 'employers', title: 'For Employers', sub: 'CV · Experience · Hackathons' },
+        { id: 'employers', title: 'For Employers', sub: 'CV · Experience · Availability' },
         { id: 'photography', title: 'Photo & Video', sub: 'Drone · Alpine · Visuals' },
-        { id: 'projects', title: 'Projects', sub: 'Software · 3D · Builds' },
+        { id: 'projects', title: 'Projects', sub: 'Website · Game · Study Work' },
         { id: 'travels', title: 'Travels', sub: 'Interactive 4K Globe' },
         { id: 'about', title: 'About Me', sub: 'Background · Interests' },
         { id: 'contact', title: 'Contact', sub: 'Inquiries · Links' },
@@ -220,22 +221,24 @@ const TRANSLATIONS = {
     },
     employers: {
       tag: 'Career & Curriculum Vitae',
-      roleMain: 'Computer Science Student — UZH | ETH Zürich',
+      roleMain: 'Computer Science Student · UZH & ETH Zurich',
       roleSub: 'Software Systems & Neuroinformatics',
       location: 'Zurich Area, Switzerland',
-      availability: 'Open for Summer 2027 SWE Internship (12–14 weeks) & Working Student roles',
+      availability: 'Open for a Summer 2027 internship (12-14 weeks, 100 %) and side jobs from January 2027 (20-30 % preferred)',
       viewCv: 'Preview / Print CV',
       contactBtn: 'Get in Touch',
-      expTitle: 'Experience & Technical Projects',
+      expTitle: 'Experience',
+      projectTitle: 'University Project',
       eduTitle: 'Education',
-      hackTitle: '2027 Hackathon Roadmap',
-      hackSub: 'Ordered chronologically (earliest first)',
+      hackTitle: '2027 Hackathons',
+      hackSub: 'Events I plan to join or have applied to, earliest first',
+      hackBadge: 'Planned / Applied',
       skillsTitle: 'Skills & Languages',
-      cvModalTitle: 'Curriculum Vitae — Joel Santo',
+      cvModalTitle: 'Curriculum Vitae · Joel Santo',
       printBtn: 'Print / Save PDF',
       privacyNote: 'Public web edition · Full contact details & references available on request',
       militaryTitle: 'Military Service',
-      militaryEntry: 'Basic Military Training (Infantry), Swiss Armed Forces · 07/2020 – 11/2020',
+      militaryEntry: 'Basic Military Training (Infantry, incl. 4 weeks of driver training), Swiss Armed Forces · 07/2020 - 11/2020',
       referencesTitle: 'References & Certificates',
       referencesText:
         'Employment references (UBS Switzerland AG, ETH Zurich, SVA Zürich, Schmiedewerk Stooss AG) and academic/language certificates (UZH Transcript, Matura, BM2, EFZ, Cambridge CAE, DELF B1) available on request.',
@@ -246,14 +249,16 @@ const TRANSLATIONS = {
       subtitle: 'Calm aerial perspectives, alpine light, and quiet architectural frames.',
       filters: { all: 'All', drone: 'Drone', landscape: 'Landscape', urban: 'Urban & Minimal' },
       bookCta: 'Inquire for Photo / Drone Shoot',
-      mediaNote: 'Curated preview — drop real clips & stills into public/media/ anytime.',
+      mediaNote: 'Curated preview, more photos and clips coming soon.',
     },
     projects: {
-      tag: 'Engineering & Builds',
-      title: 'Projects & Achievements',
-      subtitle: 'Selected software engineering builds, 3D systems, and upcoming 2027 concepts.',
+      tag: 'Builds & Study Work',
+      title: 'Projects',
+      subtitle: 'Personal builds, study work and ideas, each with a clear note on how it was made.',
       viewGithub: 'GitHub Profile',
-      statusLabels: { live: 'Live', academic: 'Academic', research: 'ETH Research', concept: 'In Planning' },
+      openLabel: 'Open',
+      howLabel: 'How it was made',
+      statusLabels: { live: 'Live', beta: 'Beta', academic: 'Study Project', concept: 'Idea' },
     },
     travels: {
       tag: 'Interactive 3D Earth',
@@ -271,22 +276,28 @@ const TRANSLATIONS = {
     about: {
       tag: 'About Me',
       title: 'Joel Santo',
-      subtitle: 'Computer Science Student · Visual Creator · Explorer',
-      bioPlaceholder: '[Placeholder] Personal introduction coming soon.',
+      subtitle: 'Computer Science Student · Photo & Drone · Travel',
+      bio: [
+        "I'm Joel, a second-year Computer Science student at the University of Zurich, also enrolled at ETH Zurich, with a major in Software Systems and a minor in Neuroinformatics.",
+        'I came to computer science the long way: a commercial apprenticeship in an industrial company, the adult Matura, and jobs at SVA Zürich, at the ETH insect collection and at UBS during the Credit Suisse integration. That taught me how real business processes work and how to stay calm when a lot is at stake.',
+        'Today I am most interested in full-stack and frontend work, cybersecurity and AI. This website and the Tourist Trap board game are where I try ideas out: concept, design and rules come from me, and I build them together with AI coding tools.',
+        'Away from the screen I play badminton several times a week, plus volleyball and tennis. I play chess, hike in the Alps, shoot photos and drone footage, and listen to a lot of music, mostly progressive rock and metal.',
+      ],
       currentlyTitle: 'Currently',
       currentlyItems: [
-        'B.Sc. Informatics (Software Systems & Neuroinformatics) at UZH & ETH Zürich',
-        'Preparing for 2027 Swiss & international hackathons (iQuHACK, Hack Winterthur, START Hack)',
-        'Building interactive 3D web experiences & calm aerial cinematography',
+        'BSc Informatics (Software Systems & Neuroinformatics) at UZH, also enrolled at ETH Zurich since 09/2026',
+        'Looking for a Summer 2027 internship and a side job from January 2027',
+        'Planning to join hackathons in 2027 (iQuHACK, Hack Winterthur, START Hack)',
+        'Building this website and the Tourist Trap game with AI coding tools',
       ],
       interestsTitle: 'Interests',
       interests: [
-        'Chess',
-        'Photography & Videography',
-        'Tennis',
         'Badminton',
         'Volleyball',
-        'Hiking',
+        'Tennis',
+        'Chess',
+        'Photography & Videography',
+        'Alpine Hiking',
         'Music',
         'Travel',
         'Houseplants',
@@ -306,7 +317,7 @@ const TRANSLATIONS = {
       messagePlaceholder: 'How can I help you?',
       sendBtn: 'Send Message',
       sentTitle: 'Message Prepared',
-      sentBody: 'Thanks for reaching out! Email forwarding is being finalized — feel free to also email hello@joelsanto.ch directly.',
+      sentBody: 'Thanks for reaching out! Email forwarding is being finalized, so feel free to also email hello@joelsanto.ch directly.',
       sendAnother: 'Write Another Message',
       directTitle: 'Direct Channels',
       directNote: 'Based in the Zurich area (Switzerland). Usually responds within 24–48 hours.',
@@ -359,8 +370,10 @@ const TRANSLATIONS = {
       title: 'Legal & Privacy Notice (Switzerland)',
       operator: 'Responsible for content: Joel Santo, Zurich Area, Switzerland (hello@joelsanto.ch).',
       privacy:
-        'This static portfolio does not use tracking cookies, third-party ad pixels, or invasive analytics. Vector map geometry is loaded from public CDN mirrors for the interactive 3D globe.',
-      copyright: 'All original code, design, and photography © Joel Santo.',
+        'No tracking cookies, ad pixels or analytics. The site is hosted on Vercel, which keeps standard server logs (for example IP address and time of access). The 3D library, map data and the moon texture load from public CDNs (cdnjs, jsDelivr, unpkg, GitHub), which also see your IP address. Tourist Trap stores settings and saved games only in your browser. Online rooms use Google Firebase (anonymous sign-in, database in the EU) to sync the room: nickname, game moves and chat messages of that room.',
+      credits:
+        'Credits: concept, design direction, content and photos by Joel Santo. The code of this website and of Tourist Trap was written with AI coding tools (mainly Claude by Anthropic, also Gemini by Google), with Joel directing, reviewing and testing. Open-source parts: React, Vite, Tailwind CSS, Three.js (MIT), world-atlas / Natural Earth map data (public domain), moon texture from the Three.js examples.',
+      copyright: 'Texts and photos © Joel Santo.',
     },
   },
   de: {
@@ -385,9 +398,9 @@ const TRANSLATIONS = {
     home: {
       explore3d: 'Im 3D-Park erkunden',
       cards: [
-        { id: 'employers', title: 'Für Arbeitgeber', sub: 'Lebenslauf · Erfahrung · Hackathons' },
+        { id: 'employers', title: 'Für Arbeitgeber', sub: 'Lebenslauf · Erfahrung · Verfügbarkeit' },
         { id: 'photography', title: 'Foto & Video', sub: 'Drohne · Alpen · Visuelles' },
-        { id: 'projects', title: 'Projekte', sub: 'Software · 3D · Builds' },
+        { id: 'projects', title: 'Projekte', sub: 'Website · Spiel · Studium' },
         { id: 'travels', title: 'Reisen', sub: 'Interaktiver 4K-Globus' },
         { id: 'about', title: 'Über mich', sub: 'Hintergrund · Interessen' },
         { id: 'contact', title: 'Kontakt', sub: 'Anfragen · Profile' },
@@ -395,22 +408,24 @@ const TRANSLATIONS = {
     },
     employers: {
       tag: 'Karriere & Lebenslauf',
-      roleMain: 'Informatikstudent — UZH | ETH Zürich',
+      roleMain: 'Informatikstudent · UZH & ETH Zürich',
       roleSub: 'Softwaresysteme & Neuroinformatik',
       location: 'Region Zürich, Schweiz',
-      availability: 'Offen für Software-Engineering-Sommerpraktikum 2027 (12–14 Wochen) & Werkstudentenstellen',
+      availability: 'Offen für ein Sommerpraktikum 2027 (12-14 Wochen, 100 %) und Nebenjobs ab Januar 2027 (am liebsten 20-30 %)',
       viewCv: 'Lebenslauf / PDF',
       contactBtn: 'Kontakt aufnehmen',
-      expTitle: 'Berufserfahrung & IT-Projekte',
+      expTitle: 'Berufserfahrung',
+      projectTitle: 'Studienprojekt',
       eduTitle: 'Aus- & Weiterbildung',
-      hackTitle: 'Hackathon-Planung 2027',
-      hackSub: 'Chronologisch sortiert (frühester Termin zuerst)',
+      hackTitle: 'Hackathons 2027',
+      hackSub: 'Events, an denen ich teilnehmen möchte oder für die ich mich beworben habe, frühester zuerst',
+      hackBadge: 'Geplant / Beworben',
       skillsTitle: 'Kompetenzen & Sprachen',
-      cvModalTitle: 'Lebenslauf — Joel Santo',
+      cvModalTitle: 'Lebenslauf · Joel Santo',
       printBtn: 'Drucken / Als PDF speichern',
       privacyNote: 'Öffentliche Web-Version · Vollständige Kontaktdaten & Arbeitszeugnisse auf Anfrage',
       militaryTitle: 'Militärdienst',
-      militaryEntry: 'Rekrutenschule (Infanterist), Schweizer Armee · 07/2020 – 11/2020',
+      militaryEntry: 'Rekrutenschule (Infanterist, inkl. 4 Wochen Fahrausbildung), Schweizer Armee · 07/2020 - 11/2020',
       referencesTitle: 'Beilagen & Zeugnisse',
       referencesText:
         'Arbeitszeugnisse (UBS Switzerland AG, ETH Zürich, SVA Zürich, Schmiedewerk Stooss AG) sowie Diplome & Nachweise (UZH Leistungsausweis, Matura, BM2, EFZ, Cambridge CAE, DELF B1) auf Anfrage.',
@@ -421,14 +436,16 @@ const TRANSLATIONS = {
       subtitle: 'Ruhige Luftaufnahmen, alpines Licht und minimalistische Architektur.',
       filters: { all: 'Alle', drone: 'Drohne', landscape: 'Landschaft', urban: 'Urban & Minimal' },
       bookCta: 'Foto- / Drohnen-Anfrage senden',
-      mediaNote: 'Kuratiertes Vorschau-Raster — echte Fotos & Clips lassen sich jederzeit in public/media/ ablegen.',
+      mediaNote: 'Kuratierte Vorschau, weitere Fotos und Clips folgen.',
     },
     projects: {
-      tag: 'Software & Builds',
-      title: 'Projekte & Erfolge',
-      subtitle: 'Ausgewählte Softwareprojekte, 3D-Systeme und geplante Builds für 2027.',
+      tag: 'Eigene Projekte & Studium',
+      title: 'Projekte',
+      subtitle: 'Eigene Projekte, Studienarbeiten und Ideen, jeweils mit klarer Angabe, wie sie entstanden sind.',
       viewGithub: 'GitHub-Profil',
-      statusLabels: { live: 'Live', academic: 'Studium', research: 'ETH-Forschung', concept: 'In Planung' },
+      openLabel: 'Öffnen',
+      howLabel: 'So entstanden',
+      statusLabels: { live: 'Live', beta: 'Beta', academic: 'Studienprojekt', concept: 'Idee' },
     },
     travels: {
       tag: 'Interaktive 3D-Erde',
@@ -446,22 +463,28 @@ const TRANSLATIONS = {
     about: {
       tag: 'Über mich',
       title: 'Joel Santo',
-      subtitle: 'Informatikstudent · Fotografie & Drohne · Weltenbummler',
-      bioPlaceholder: '[Platzhalter] Persönlicher Vorstellungstext folgt bald.',
+      subtitle: 'Informatikstudent · Foto & Drohne · Reisen',
+      bio: [
+        'Ich bin Joel, Informatikstudent im 2. Studienjahr an der Universität Zürich und zusätzlich an der ETH Zürich eingeschrieben, mit Major Softwaresysteme und Minor Neuroinformatik.',
+        'Zur Informatik bin ich auf Umwegen gekommen: über eine kaufmännische Lehre in einem Industriebetrieb, die Erwachsenenmatura und Stellen bei der SVA Zürich, in der Insektensammlung der ETH und bei der UBS während der Credit-Suisse-Integration. Dabei habe ich gelernt, wie echte Geschäftsprozesse funktionieren und wie man ruhig bleibt, wenn viel auf dem Spiel steht.',
+        'Heute interessieren mich vor allem Full-Stack- und Frontend-Entwicklung, Cybersecurity und KI. Diese Website und das Brettspiel Tourist Trap sind mein Experimentierfeld: Konzept, Design und Spielregeln kommen von mir, gebaut werden sie zusammen mit KI-Coding-Tools.',
+        'Neben dem Bildschirm spiele ich mehrmals pro Woche Badminton, dazu Volleyball und Tennis. Ich spiele Schach, bin gerne in den Bergen unterwegs, fotografiere und filme mit der Drohne und höre viel Musik, am liebsten Prog Rock und Prog Metal.',
+      ],
       currentlyTitle: 'Aktuell',
       currentlyItems: [
-        'BSc Informatik (Major Softwaresysteme, Minor Neuroinformatik) an der UZH & ETH Zürich',
-        'Vorbereitung auf die Schweizer & internationalen Hackathons 2027 (iQuHACK, Hack Winterthur, START Hack)',
-        'Aufbau interaktiver 3D-Webprojekte sowie Fotografie & ruhiger Drohnen-Aufnahmen',
+        'BSc Informatik (Softwaresysteme & Neuroinformatik) an der UZH, seit 09/2026 zusätzlich an der ETH Zürich',
+        'Auf der Suche nach einem Sommerpraktikum 2027 und einem Nebenjob ab Januar 2027',
+        'Geplante Hackathons 2027 (iQuHACK, Hack Winterthur, START Hack)',
+        'Arbeit an dieser Website und am Spiel Tourist Trap, gebaut mit KI-Coding-Tools',
       ],
       interestsTitle: 'Interessen',
       interests: [
-        'Schach',
-        'Foto- & Videografie',
-        'Tennis',
         'Badminton',
         'Volleyball',
-        'Wandern',
+        'Tennis',
+        'Schach',
+        'Foto- & Videografie',
+        'Bergwandern',
         'Musik',
         'Reisen',
         'Zimmerpflanzen',
@@ -481,7 +504,7 @@ const TRANSLATIONS = {
       messagePlaceholder: 'Wie kann ich Ihnen weiterhelfen?',
       sendBtn: 'Nachricht senden',
       sentTitle: 'Nachricht bereitgestellt',
-      sentBody: 'Vielen Dank für Ihre Nachricht! Die automatische Weiterleitung wird aktuell eingerichtet — schreiben Sie gerne auch direkt an hello@joelsanto.ch.',
+      sentBody: 'Vielen Dank für Ihre Nachricht! Die automatische Weiterleitung wird aktuell eingerichtet, schreiben Sie gerne auch direkt an hello@joelsanto.ch.',
       sendAnother: 'Weitere Nachricht schreiben',
       directTitle: 'Direkte Kanäle',
       directNote: 'Standort Region Zürich (Schweiz). Antwort in der Regel innerhalb von 24–48 Stunden.',
@@ -526,7 +549,7 @@ const TRANSLATIONS = {
     ai: {
       title: 'Portfolio-Guide',
       subtitle: 'Schnell-Assistent für joelsanto.ch',
-      greeting: 'Hallo! Frag mich nach Joels Informatik-Hintergrund, Praktikum 2027, Projekten oder Reisen — oder spring direkt zu einer Seite.',
+      greeting: 'Hallo! Frag mich nach Joels Informatik-Hintergrund, Praktikum 2027, Projekten oder Reisen, oder spring direkt zu einer Seite.',
       placeholder: 'Frage zu CV, Skills, Reisen…',
       chips: ['CV & Erfahrung', 'Hackathons 2027', '3D Park öffnen', 'Kontakt'],
     },
@@ -534,42 +557,44 @@ const TRANSLATIONS = {
       title: 'Impressum & Datenschutz (Schweiz)',
       operator: 'Verantwortlich für den Inhalt: Joel Santo, Region Zürich, Schweiz (hello@joelsanto.ch).',
       privacy:
-        'Diese statische Website setzt keine Tracking-Cookies, Werbe-Pixel oder invasiven Analytics ein. Für den 3D-Globus werden öffentliche Vektorkartendaten über CDN geladen.',
-      copyright: 'Eigener Code, Design und Fotografien © Joel Santo.',
+        'Keine Tracking-Cookies, Werbe-Pixel oder Analytics. Die Website läuft auf Vercel, das übliche Server-Logs führt (zum Beispiel IP-Adresse und Zeitpunkt des Zugriffs). Die 3D-Bibliothek, Kartendaten und die Mondtextur werden von öffentlichen CDNs geladen (cdnjs, jsDelivr, unpkg, GitHub), die dabei ebenfalls die IP-Adresse sehen. Tourist Trap speichert Einstellungen und Spielstände nur im eigenen Browser. Online-Räume nutzen Google Firebase (anonyme Anmeldung, Datenbank in der EU), um den Raum zu synchronisieren: Spitzname, Spielzüge und Chatnachrichten dieses Raums.',
+      credits:
+        'Credits: Konzept, Designvorgaben, Inhalte und Fotos von Joel Santo. Der Code dieser Website und von Tourist Trap entstand mit KI-Coding-Tools (vor allem Claude von Anthropic, dazu Gemini von Google), unter Joels Anleitung, Prüfung und Tests. Open-Source-Bausteine: React, Vite, Tailwind CSS, Three.js (MIT), world-atlas / Natural-Earth-Kartendaten (gemeinfrei), Mondtextur aus den Three.js-Beispielen.',
+      copyright: 'Texte und Fotos © Joel Santo.',
     },
   },
 };
 
 const EMPLOYER_DATA = {
   summary: {
-    en: 'Second-year Computer Science student (UZH, with ETH Zurich guest coursework) combining a Swiss commercial apprenticeship (Kaufmann EFZ), economics BM2, and practical experience at UBS, ETH Zurich, and SVA Zürich. Strong in analytical problem-solving, structured processes, and modern software systems.',
-    de: 'Informatikstudent im 2. Studienjahr (UZH, mit Gastmodulen an der ETH Zürich), kaufmännische Grundbildung (Kaufmann EFZ), Wirtschafts-BM2 sowie Praxiserfahrung bei der UBS, der ETH Zürich und der SVA Zürich. Verbindet strukturiertes Prozessverständnis mit analytischer Problemlösung und moderner Softwareentwicklung.',
+    en: 'Second-year Computer Science student at UZH, also enrolled at ETH Zurich. Swiss commercial apprenticeship (Kaufmann EFZ), economics BM2 and practical experience at UBS, ETH Zurich and SVA Zürich. Ramps up quickly in unfamiliar problems and brings calm, structured work habits from regulated environments.',
+    de: 'Informatikstudent im 2. Studienjahr an der UZH, zusätzlich eingeschrieben an der ETH Zürich. Kaufmännische Grundbildung (Kaufmann EFZ), Wirtschafts-BM2 sowie Praxiserfahrung bei der UBS, der ETH Zürich und der SVA Zürich. Arbeitet sich rasch in neue Problemstellungen ein und bringt eine ruhige, strukturierte Arbeitsweise aus regulierten Umfeldern mit.',
   },
   education: [
     {
-      institution: 'University of Zurich (UZH) & ETH Zürich (Guest)',
-      period: '09/2025 – Present',
+      institution: 'University of Zurich (UZH) & ETH Zurich',
+      period: '09/2025 - Present',
       degree: {
-        en: 'B.Sc. Informatics — Major Software Systems, Minor Neuroinformatics (Exp. Summer 2028)',
-        de: 'BSc Informatik — Major Softwaresysteme, Minor Neuroinformatik (vorauss. Sommer 2028)',
+        en: 'BSc Informatics, Major Software Systems, Minor Neuroinformatics (exp. Summer 2028)',
+        de: 'BSc Informatik, Major Softwaresysteme, Minor Neuroinformatik (vorauss. Sommer 2028)',
       },
       details: {
-        en: 'Core coursework: Software Construction, Algorithms & Data Structures (C++), Computer Networks & Distributed Systems, Theoretical CS, Neuroinformatics, Neuromorphic Engineering (ETH). Spring 2027: Software Engineering (+ Lab), Database Systems, Introduction to AI.',
-        de: 'Kernmodule: Software Construction, Algorithmen & Datenstrukturen (C++), Computernetzwerke & Verteilte Systeme, Theoretische Informatik, Neuroinformatik, Neuromorphic Engineering (ETH). FS 2027: Software Engineering (+ Lab), Datenbanksysteme, Introduction to AI.',
+        en: 'Core coursework: Software Construction, Algorithms & Data Structures (C++), Computer Networks & Distributed Systems, Theoretical Computer Science. ETH Zurich (since 09/2026): Introduction to Neuroinformatics, Neuromorphic Engineering I. Spring 2027: Software Engineering (+ Lab), Database Systems, Introduction to AI.',
+        de: 'Kernmodule: Software Construction, Algorithmen & Datenstrukturen (C++), Computernetzwerke & Verteilte Systeme, Theoretische Informatik. ETH Zürich (seit 09/2026): Introduction to Neuroinformatics, Neuromorphic Engineering I. FS 2027: Software Engineering (+ Lab), Datenbanksysteme, Introduction to AI.',
       },
     },
     {
       institution: 'Kantonale Maturitätsschule für Erwachsene (KME), Zürich',
-      period: '08/2022 – 07/2024',
+      period: '08/2022 - 07/2024',
       degree: {
-        en: 'Swiss Matura — Focus: Physics & Applied Mathematics',
-        de: 'Gymnasiale Maturität — Schwerpunkt Physik & Anwendung der Mathematik',
+        en: 'Swiss Matura, focus Physics & Applied Mathematics',
+        de: 'Gymnasiale Maturität, Schwerpunkt Physik & Anwendung der Mathematik',
       },
       details: { en: '', de: '' },
     },
     {
       institution: 'KV Zürich Business School',
-      period: '08/2019 – 07/2020',
+      period: '08/2019 - 07/2020',
       degree: {
         en: 'Federal Vocational Baccalaureate (BM2), Economics',
         de: 'Berufsmaturität (BM2), Ausrichtung Wirtschaft',
@@ -579,34 +604,16 @@ const EMPLOYER_DATA = {
   ],
   experience: [
     {
-      org: 'University of Zurich (UZH)',
-      period: '09/2026 – Present',
-      role: {
-        en: 'Software Construction — Team Engineering Projects (3-Person Team)',
-        de: 'Software Construction — Team-Softwareprojekte (3er-Team)',
-      },
-      bullets: {
-        en: [
-          'Coordinated GitLab workflows (branching, merge requests, task distribution) across three semester assignments.',
-          'Co-developed an object/testing framework and extended a language interpreter (type checking, structs, arrays, CLI debugger) in Python; debugged and conformance-tested a Python/Java stack VM.',
-        ],
-        de: [
-          'Koordination von Aufgabenverteilung, GitLab-Repository und Merge-Workflows über drei Semester-Assignments.',
-          'Mitentwicklung eines Objekt- und Testsystems sowie Erweiterung eines Sprach-Interpreters (Typprüfung, Structs, Arrays, CLI-Debugger) in Python; Debugging und Konformitätstests einer Stack-VM (Python/Java).',
-        ],
-      },
-    },
-    {
       org: 'UBS Switzerland AG, Zürich',
-      period: '10/2024 – 08/2025',
+      period: '10/2024 - 08/2025',
       role: {
-        en: 'Client Manager Private Clients (Credit Suisse Integration, 100%)',
-        de: 'Client Manager Private Clients (Credit Suisse Integration, 100%)',
+        en: 'Client Manager Private Clients (Credit Suisse Integration, 100 %)',
+        de: 'Client Manager Private Clients (Credit Suisse Integration, 100 %)',
       },
       bullets: {
         en: [
-          'Client advisory (phone & branches) and cross-team interface coordination during the Credit Suisse–UBS migration.',
-          'Resolved complex operational cases under strict quality, risk, and compliance standards; supported onboarding of new team members.',
+          'Client advisory by phone and in branches, plus cross-team interface coordination during the Credit Suisse to UBS migration.',
+          'Resolved complex operational cases under strict quality, risk and compliance standards and supported the onboarding of new team members.',
         ],
         de: [
           'Kundenbetreuung (Telefon & Filialen) und Schnittstellenarbeit während der Credit-Suisse-Migration.',
@@ -615,50 +622,46 @@ const EMPLOYER_DATA = {
       },
     },
     {
-      org: 'ETH Zürich — Entomological Collection',
-      period: '03–06/2021 & 02–05/2022',
+      org: 'ETH Zürich, Entomological Collection',
+      period: '03-06/2021 & 02-05/2022',
       role: {
         en: 'Digitization & 3D Imaging Assistant (Civil Service)',
-        de: 'Digitalisierungsprojekt & 3D-Imaging (Zivildienst)',
+        de: 'Digitalisierung & 3D-Imaging (Zivildienst)',
       },
       bullets: {
         en: [
-          'Installed and operated the DISC3D optical 3D scanner to generate high-resolution 3D research models.',
-          'Structured database transcription, data quality verification, and georeferencing of historical specimen archives.',
+          '2021 & 2022: Operated imaging stations, transcribed, validated and georeferenced historical specimen data in a research database.',
+          '2022: Set up and operated the DISC3D optical 3D scanner to generate 3D specimen models.',
         ],
         de: [
-          'Installation und Betrieb des optischen 3D-Insektenscanners DISC3D sowie Generierung hochauflösender 3D-Modelle.',
-          'Strukturierte Datenbankerfassung, Qualitätsprüfung und Georeferenzierung historischer Sammlungsdaten.',
+          '2021 & 2022: Fotodokumentation, strukturierte Datenbankerfassung, Qualitätsprüfung und Georeferenzierung historischer Sammlungsdaten.',
+          '2022: Aufbau und Betrieb des optischen 3D-Scanners DISC3D sowie Erstellung von 3D-Modellen.',
         ],
       },
     },
     {
       org: 'SVA Zürich (via Job Impuls AG)',
-      period: '10/2021 – 02/2022',
+      period: '10/2021 - 02/2022',
       role: {
-        en: 'Claims Processing Clerk (100%, temporary)',
-        de: 'Sachbearbeiter Zusatzleistungen (100%, befristet)',
+        en: 'Claims Processing Clerk, Income Supplements (100 %, temporary)',
+        de: 'Sachbearbeiter Zusatzleistungen (100 %, befristet)',
       },
       bullets: {
-        en: [
-          'Analyzed, verified, and processed statutory benefit claims with high precision under strict legal guidelines.',
-        ],
-        de: [
-          'Prüfung, Analyse und präzise Abwicklung von Neuanträgen unter strengen gesetzlichen Vorgaben.',
-        ],
+        en: ['Analyzed, verified and processed statutory benefit claims under strict legal guidelines.'],
+        de: ['Prüfung, Analyse und präzise Abwicklung von Neuanträgen unter strengen gesetzlichen Vorgaben.'],
       },
     },
     {
       org: 'Schmiedewerk Stooss AG, Hedingen',
-      period: '08/2015 – 07/2019',
+      period: '08/2015 - 07/2019',
       role: {
         en: 'Commercial Apprentice (Kaufmann EFZ, E-Profil, MEM) & Pre-Apprenticeship',
         de: 'Lehre Kaufmann EFZ (E-Profil, MEM) & Vorpraktikum',
       },
       bullets: {
         en: [
-          'Three-year commercial apprenticeship (after 1-year pre-apprenticeship) across Sales, Accounting, Logistics, Archive, and Reception in an international industrial company.',
-          'Daily order management, master-data maintenance, and hands-on experience with SAP Business One.',
+          'Three-year commercial apprenticeship (after a 1-year pre-apprenticeship) across Sales, Accounting, Logistics, Archive and Reception in an international industrial company.',
+          'Daily order management, master-data maintenance and hands-on experience with SAP Business One.',
         ],
         de: [
           'Dreijährige Grundbildung (nach 1-jährigem Vorpraktikum) in Verkauf, Buchhaltung, Logistik, Archiv und Empfang in einem international tätigen Industriebetrieb.',
@@ -667,38 +670,69 @@ const EMPLOYER_DATA = {
       },
     },
   ],
+  project: {
+    org: 'University of Zurich (UZH)',
+    period: '09/2026 - 12/2026',
+    role: {
+      en: 'Software Construction: Team Project (3-Person Team)',
+      de: 'Software Construction: Teamprojekt (3er-Team)',
+    },
+    bullets: {
+      en: ['Coordinated a 3-person student team and managed GitLab repository setup, branching and merge workflows across semester assignments.'],
+      de: ['Koordination eines 3er-Teams sowie Einrichtung und Verwaltung von GitLab-Repository, Branching und Merge-Workflows über die Semesteraufgaben hinweg.'],
+    },
+  },
   hackathons: [
     {
-      date: '29–31 Jan 2027',
-      name: 'MIT iQuHACK (Remote) / Global Game Jam (ETH)',
+      date: 'Jan 2027',
+      name: 'MIT iQuHACK / Global Game Jam',
       location: 'Online / ETH Zürich',
-      focus: { en: 'Quantum Computing Simulators (Python) or 48h Game Dev', de: 'Quantencomputing-Simulatoren (Python) oder 48h Game Dev' },
+      focus: { en: 'Quantum computing challenges or a 48-hour game jam', de: 'Quantencomputing-Challenges oder ein 48-Stunden-Game-Jam' },
     },
     {
-      date: '12–14 Feb 2027',
-      name: 'Hack Winterthur 2027',
+      date: '12-14 Feb 2027',
+      name: 'Hack Winterthur',
       location: 'ZHAW Winterthur',
-      focus: { en: '48h Interdisciplinary Swiss Corporate Challenges', de: '48h Interdisziplinäre Schweizer Firmen-Challenges' },
+      focus: { en: '48-hour challenges from Swiss companies', de: '48-Stunden-Challenges von Schweizer Firmen' },
     },
     {
-      date: '17–19 Mar 2027',
-      name: 'START Hack 2027',
+      date: '8-12 Mar 2027',
+      name: 'Snakemake Workshop & Hackathon',
+      location: 'PSI, Villigen',
+      focus: { en: 'Scientific workflow tooling (Python)', de: 'Wissenschaftliche Workflow-Tools (Python)' },
+    },
+    {
+      date: '17-19 Mar 2027',
+      name: 'START Hack',
       location: 'St. Gallen',
-      focus: { en: '36h Flagship European Student Hackathon', de: '36h Europäischer Flagship-Studentenhackathon' },
+      focus: { en: '36-hour student hackathon with company cases', de: '36-Stunden-Studentenhackathon mit Firmen-Cases' },
     },
   ],
   skills: [
     {
       group: { en: 'Programming', de: 'Programmierung' },
-      items: ['Python (primary)', 'C++ (Algorithms)', 'Java (basics)'],
+      items: { en: ['Python (primary)', 'C++ (basic coursework)'], de: ['Python (Schwerpunkt)', 'C++ (Grundlagen im Studium)'] },
+    },
+    {
+      group: { en: 'CS Concepts', de: 'Informatik-Grundlagen' },
+      items: {
+        en: ['OOP', 'Algorithms & Data Structures', 'Networking (TCP/IP)', 'Testing & Debugging'],
+        de: ['OOP', 'Algorithmen & Datenstrukturen', 'Netzwerke (TCP/IP)', 'Testing & Debugging'],
+      },
     },
     {
       group: { en: 'Tools & Systems', de: 'Tools & Systeme' },
-      items: ['Git & GitLab', 'VS Code', 'SAP Business One', 'MS 365', 'Adobe Lightroom / Photoshop / Premiere Pro'],
+      items: {
+        en: ['Git & GitLab', 'VS Code', 'SAP Business One', 'MS 365', 'Adobe Lightroom / Photoshop / Premiere Pro'],
+        de: ['Git & GitLab', 'VS Code', 'SAP Business One', 'MS 365', 'Adobe Lightroom / Photoshop / Premiere Pro'],
+      },
     },
     {
       group: { en: 'Languages', de: 'Sprachen' },
-      items: ['German (Native)', 'English (Fluent / C2)', 'French (B1–B2)', 'Italian (A2)'],
+      items: {
+        en: ['German (native)', 'English (fluent, C2)', 'French (B1-B2)', 'Italian (A2)'],
+        de: ['Deutsch (Muttersprache)', 'Englisch (verhandlungssicher, C2)', 'Französisch (B1-B2)', 'Italienisch (A2)'],
+      },
     },
   ],
 };
@@ -707,46 +741,66 @@ const PROJECTS_DATA = [
   {
     id: 'portfolio-3d',
     status: 'live',
-    title: 'joelsanto.ch — 3D Park & 4K Space Globe',
-    stack: ['React', 'Tailwind CSS', 'Three.js', 'TopoJSON'],
+    title: 'joelsanto.ch: Portfolio, 3D Park & Globe',
+    stack: ['React', 'Three.js', 'Tailwind CSS', 'Vercel'],
     desc: {
-      en: 'Bilingual personal portfolio pairing a calm 2D interface with an interactive 3D twilight park, click-to-walk navigation, and a progressive 4K Earth-Moon travel globe.',
-      de: 'Zweisprachiges Portfolio, das eine ruhige 2D-Oberfläche mit einem interaktiven 3D-Park, Click-to-Walk-Steuerung und einem progressiven 4K-Erde-Mond-Globus verbindet.',
+      en: 'This bilingual website, with a walkable 3D park, an interactive Earth globe of my travels and a printable CV.',
+      de: 'Diese zweisprachige Website mit begehbarem 3D-Park, interaktivem Globus meiner Reisen und druckbarem Lebenslauf.',
+    },
+    how: {
+      en: 'Concept, design direction and content by me. The code was written with AI coding tools (Claude, Gemini), which I directed, reviewed and tested.',
+      de: 'Konzept, Designvorgaben und Inhalte von mir. Der Code entstand mit KI-Coding-Tools (Claude, Gemini), die ich angeleitet, geprüft und getestet habe.',
     },
     link: 'https://github.com/joelandreasanto/joel-portfolio-website',
+    open: null,
+  },
+  {
+    id: 'tourist-trap',
+    status: 'beta',
+    title: 'Tourist Trap: World-Travel Board Game',
+    stack: ['JavaScript', 'Three.js', 'Firebase', 'Web Audio'],
+    desc: {
+      en: 'A trading board game set on a world map of landmarks. Play solo against bots, pass-and-play, or in private online rooms, on a 3D world table or a 2D board.',
+      de: 'Ein Handels-Brettspiel auf einer Weltkarte voller Sehenswürdigkeiten. Solo gegen Bots, lokal zu mehreren oder in privaten Online-Räumen, auf einem 3D-Welttisch oder einem 2D-Brett.',
+    },
+    how: {
+      en: 'Game design, rules, economy and art direction by me. The code was written with AI coding tools (mainly Claude), which I directed, reviewed and play-tested.',
+      de: 'Spieldesign, Regeln, Ökonomie und Art Direction von mir. Der Code entstand mit KI-Coding-Tools (vor allem Claude), die ich angeleitet, geprüft und getestet habe.',
+    },
+    link: 'https://github.com/joelandreasanto/joel-portfolio-website',
+    open: '#tourist-trap',
   },
   {
     id: 'uzh-swc',
     status: 'academic',
-    title: 'Language Interpreter & Stack-VM Tooling (UZH)',
-    stack: ['Python', 'Java', 'Git & GitLab', 'OOP'],
+    title: 'Software Construction Team Project (UZH)',
+    stack: ['Python', 'Git & GitLab'],
     desc: {
-      en: 'Three-person Software Construction engineering sequence: custom OOP & unit-testing framework, interpreter extensions (type checking, structs, CLI debugger), and stack-VM conformance debugging.',
-      de: 'Teamprojekt im Modul Software Construction (UZH): eigenes OOP- & Testsystem, Erweiterung eines Sprach-Interpreters (Typprüfung, Structs, CLI-Debugger) sowie Debugging einer Stack-VM.',
+      en: 'Semester assignments of the Software Construction course, solved in a 3-person student team.',
+      de: 'Semesteraufgaben im Modul Software Construction, gelöst in einem 3er-Studierendenteam.',
     },
-    link: 'https://github.com/joelandreasanto',
-  },
-  {
-    id: 'eth-disc3d',
-    status: 'research',
-    title: 'DISC3D Optical Specimen Digitization (ETH Zürich)',
-    stack: ['3D Imaging', 'Databases', 'Georeferencing'],
-    desc: {
-      en: 'Setup and operation of the DISC3D optical scanning rig at ETH Zürich’s Entomological Collection to produce high-resolution 3D specimen models and georeferenced archival datasets.',
-      de: 'Aufbau und Betrieb des optischen 3D-Scanners DISC3D in der Entomologischen Sammlung der ETH Zürich inklusive hochauflösender 3D-Modelle und Georeferenzierung historischer Daten.',
+    how: {
+      en: 'My part: coordinating the team and setting up the GitLab repository, branching and merge-request workflow.',
+      de: 'Mein Anteil: Koordination des Teams sowie Einrichtung von GitLab-Repository, Branching und Merge-Request-Workflow.',
     },
     link: null,
+    open: null,
   },
   {
     id: 'braingain-concept',
     status: 'concept',
-    title: 'Braingain — Daily Logic & Escape-Room Puzzles',
-    stack: ['Python', 'Mobile Concept', 'Procedural Puzzles'],
+    title: 'Braingain: Daily Puzzle Collection',
+    stack: ['Mobile', 'Puzzles'],
     desc: {
-      en: 'Planned multi-puzzle daily brain-training app combining procedural word, math, memory, chess, and multi-stage virtual escape rooms with shared progression.',
-      de: 'Geplante Multi-Puzzle-App für tägliches Gehirntraining mit prozeduralen Wort-, Mathe-, Memory-, Schach- und kombinierten virtuellen Escape-Room-Rätseln.',
+      en: 'Idea for a mobile collection of daily puzzles (word, Sudoku and logic riddles) with shared XP, weekly leagues, friend boards and streaks.',
+      de: 'Idee für eine mobile Sammlung täglicher Rätsel (Wort, Sudoku und Logik) mit gemeinsamem XP, Wochenligen, Freundes-Ranglisten und Streaks.',
+    },
+    how: {
+      en: 'Concept stage, nothing built yet.',
+      de: 'Konzeptphase, noch nichts gebaut.',
     },
     link: null,
+    open: null,
   },
 ];
 
@@ -803,7 +857,7 @@ const GALLERY_ITEMS = [
 
 /* Exact User-Confirmed Visited List (27 entries across 5 continents — ZERO unvisited countries) */
 const TRAVEL_DESTINATIONS = [
-  { id: 'ch', iso: '756', name: { en: 'Switzerland', de: 'Schweiz' }, region: 'Europe', lat: 46.818, lng: 8.227, isHome: true, note: { en: 'Home base — Zurich.', de: 'Heimat — Zürich.' } },
+  { id: 'ch', iso: '756', name: { en: 'Switzerland', de: 'Schweiz' }, region: 'Europe', lat: 46.818, lng: 8.227, isHome: true, note: { en: 'Home base: Zurich.', de: 'Heimat: Zürich.' } },
   { id: 'de', iso: '276', name: { en: 'Germany', de: 'Deutschland' }, region: 'Europe', lat: 51.165, lng: 10.451, note: { en: 'Neighboring country across the northern border.', de: 'Nachbarland im Norden.' } },
   { id: 'at', iso: '040', name: { en: 'Austria', de: 'Österreich' }, region: 'Europe', lat: 47.516, lng: 14.55, note: { en: 'Alpine valleys and eastern neighbor.', de: 'Alpentäler und östlicher Nachbar.' } },
   { id: 'li', iso: '438', name: { en: 'Liechtenstein', de: 'Liechtenstein' }, region: 'Europe', lat: 47.166, lng: 9.555, isMicro: true, note: { en: 'Alpine principality along the Rhine.', de: 'Fürstentum direkt am Rhein.' } },
@@ -2843,6 +2897,27 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
       </section>
 
       <section className="space-y-4">
+        <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.projectTitle}</h3>
+        <div className="p-6 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <div>
+              <div className="text-base font-medium text-[#F1F5F9]">{EMPLOYER_DATA.project.role[lang]}</div>
+              <div className="text-xs text-[#5EEAD4]/90">{EMPLOYER_DATA.project.org}</div>
+            </div>
+            <span className="text-xs font-mono text-[#94A3B8]">{EMPLOYER_DATA.project.period}</span>
+          </div>
+          <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm text-[#CBD5E1]">
+            {EMPLOYER_DATA.project.bullets[lang].map((b, bi) => (
+              <li key={bi}>{b}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-[#94A3B8]">
+          {t.militaryTitle}: <span className="text-[#CBD5E1]">{t.militaryEntry}</span>
+        </p>
+      </section>
+
+      <section className="space-y-4">
         <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.eduTitle}</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {EMPLOYER_DATA.education.map((edu, idx) => (
@@ -2861,12 +2936,14 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
           <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.hackTitle}</h3>
           <p className="text-xs text-[#94A3B8] mt-0.5">{t.hackSub}</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {EMPLOYER_DATA.hackathons.map((h, idx) => (
             <div key={idx} className="p-5 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-mono text-[#5EEAD4]">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#5EEAD4]">
                 <span>{h.date}</span>
-                <Icons.Trophy className="w-3.5 h-3.5" />
+                <span className="px-2 py-0.5 rounded-full border border-[#5EEAD4]/40 text-[10px] uppercase tracking-wider text-[#5EEAD4]/90">
+                  {t.hackBadge}
+                </span>
               </div>
               <div className="text-sm font-semibold text-[#F1F5F9]">{h.name}</div>
               <div className="text-xs text-[#94A3B8]">{h.location}</div>
@@ -2878,12 +2955,12 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
 
       <section className="space-y-4">
         <h3 className="text-sm font-mono uppercase tracking-widest text-[#5EEAD4]">{t.skillsTitle}</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {EMPLOYER_DATA.skills.map((grp, idx) => (
             <div key={idx} className="p-5 rounded-2xl bg-[#1E2229] border border-[#2A303B] space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wider text-[#F1F5F9]">{grp.group[lang]}</div>
               <div className="flex flex-wrap gap-1.5">
-                {grp.items.map((item) => (
+                {grp.items[lang].map((item) => (
                   <span
                     key={item}
                     className="px-2.5 py-1 rounded-lg bg-[#16191E] border border-[#2A303B] text-[11px] text-[#CBD5E1]"
@@ -3032,20 +3109,31 @@ function ProjectsPage({ lang }) {
                 <span className="px-2.5 py-0.5 rounded-full bg-[#5EEAD4]/15 text-[#5EEAD4] text-[10px] font-mono uppercase">
                   {t.statusLabels[proj.status]}
                 </span>
-                {proj.link && (
-                  <a
-                    href={proj.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-[#94A3B8] hover:text-[#5EEAD4] inline-flex items-center gap-1"
-                  >
-                    <span>GitHub</span>
-                    <Icons.ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
+                <div className="flex items-center gap-3">
+                  {proj.open && (
+                    <a href={proj.open} className="text-xs text-[#5EEAD4] hover:text-[#8DF7E7] inline-flex items-center gap-1">
+                      <span>{t.openLabel}</span>
+                    </a>
+                  )}
+                  {proj.link && (
+                    <a
+                      href={proj.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-[#94A3B8] hover:text-[#5EEAD4] inline-flex items-center gap-1"
+                    >
+                      <span>GitHub</span>
+                      <Icons.ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
               </div>
               <h3 className="text-lg font-semibold text-[#F1F5F9]">{proj.title}</h3>
               <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">{proj.desc[lang]}</p>
+              <p className="text-[11px] sm:text-xs text-[#94A3B8] leading-relaxed">
+                <span className="font-mono uppercase tracking-wider text-[#5EEAD4]/80">{t.howLabel}: </span>
+                {proj.how[lang]}
+              </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {proj.stack.map((tech) => (
@@ -3201,7 +3289,13 @@ function AboutPage({ lang }) {
           <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.about.tag}</div>
           <h2 className="text-2xl sm:text-3xl font-semibold text-[#F1F5F9]">{t.about.title}</h2>
           <p className="text-xs sm:text-sm text-[#94A3B8] font-medium">{t.about.subtitle}</p>
-          <p className="text-sm text-[#CBD5E1] leading-relaxed pt-2 italic">{t.about.bioPlaceholder}</p>
+          <div className="space-y-2.5 pt-2">
+            {t.about.bio.map((para, idx) => (
+              <p key={idx} className="text-sm text-[#CBD5E1] leading-relaxed">
+                {para}
+              </p>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -3573,8 +3667,8 @@ function AIConcierge({ lang, onNavigate, onEnable3D, open, setOpen }) {
     } else if (q.includes('3d') || q.includes('park')) {
       text =
         lang === 'en'
-          ? 'Launching the interactive 3D Twilight Park — click the ground to walk around the 3-tier fountain and visit each landmark!'
-          : 'Starte den interaktiven 3D-Park — klicke einfach auf den Boden zum Laufen und erkunde alle Gebäude rund um den Brunnen!';
+          ? 'Launching the interactive 3D Twilight Park: click the ground to walk around the 3-tier fountain and visit each landmark!'
+          : 'Starte den interaktiven 3D-Park: Klicke einfach auf den Boden zum Laufen und erkunde alle Gebäude rund um den Brunnen!';
       action = { label: TRANSLATIONS[lang].nav.mode3d, run: onEnable3D };
     } else if (q.includes('contact') || q.includes('kontakt') || q.includes('mail')) {
       text =
@@ -3585,8 +3679,8 @@ function AIConcierge({ lang, onNavigate, onEnable3D, open, setOpen }) {
     } else if (q.includes('travel') || q.includes('reise') || q.includes('globe')) {
       text =
         lang === 'en'
-          ? `Joel has visited ${TRAVEL_DESTINATIONS.length} countries & regions across ${continentCount} continents — explore the interactive 4K Earth-Moon globe!`
-          : `Joel hat ${TRAVEL_DESTINATIONS.length} Länder & Regionen auf ${continentCount} Kontinenten bereist — entdecke den interaktiven 4K-Globus!`;
+          ? `Joel has visited ${TRAVEL_DESTINATIONS.length} countries & regions across ${continentCount} continents. Explore the interactive 4K Earth-Moon globe!`
+          : `Joel hat ${TRAVEL_DESTINATIONS.length} Länder & Regionen auf ${continentCount} Kontinenten bereist. Entdecke den interaktiven 4K-Globus!`;
       action = { label: TRANSLATIONS[lang].nav.travels, run: () => onNavigate('travels') };
     }
 
@@ -4086,34 +4180,51 @@ function PortfolioApp() {
             <div className="space-y-2.5 text-xs text-[#CBD5E1] leading-relaxed">
               <p>{t.impressum.operator}</p>
               <p>{t.impressum.privacy}</p>
+              <p>{t.impressum.credits}</p>
               <p className="text-[#94A3B8]">{t.impressum.copyright}</p>
             </div>
           </div>
         </div>
       )}
 
-      {showCV && (
+      {showCV && createPortal(
         <div
           onClick={() => setShowCV(false)}
-          className="fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
+          className="cv-print-root fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-start justify-center p-4 sm:p-6 overflow-y-auto"
         >
           <style>{`
             @media print {
-              body { background: #ffffff !important; }
-              body * { visibility: hidden; }
-              #printable-cv, #printable-cv * { visibility: visible; }
+              @page { margin: 12mm; }
+              html, body {
+                background: #ffffff !important;
+                height: auto !important;
+                overflow: visible !important;
+              }
+              body > *:not(.cv-print-root) { display: none !important; }
+              .cv-print-root {
+                position: static !important;
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                backdrop-filter: none !important;
+              }
               #printable-cv {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
+                position: static !important;
+                width: 100% !important;
+                max-width: none !important;
+                height: auto !important;
+                overflow: visible !important;
                 margin: 0 !important;
-                padding: 18px 24px !important;
+                padding: 0 !important;
                 background: #ffffff !important;
                 color: #1f2937 !important;
                 border: none !important;
+                border-radius: 0 !important;
                 box-shadow: none !important;
               }
+              #printable-cv .cv-entry { break-inside: avoid; page-break-inside: avoid; }
               #printable-cv .cv-heading { color: #111827 !important; }
               #printable-cv .cv-accent { color: #0f766e !important; border-color: #cbd5e1 !important; }
               #printable-cv .cv-muted { color: #475569 !important; }
@@ -4162,7 +4273,7 @@ function PortfolioApp() {
                   {t.employers.eduTitle}
                 </div>
                 {EMPLOYER_DATA.education.map((e, i) => (
-                  <div key={i} className="space-y-0.5">
+                  <div key={i} className="space-y-0.5 cv-entry">
                     <div className="flex justify-between gap-2">
                       <span className="font-semibold text-[#F1F5F9] cv-heading">{e.institution}</span>
                       <span className="font-mono text-[10px] text-[#94A3B8] cv-muted">{e.period}</span>
@@ -4176,11 +4287,11 @@ function PortfolioApp() {
                 <div className="font-mono uppercase text-[#5EEAD4] text-[11px] border-b border-[#2A303B] pb-1 cv-accent">
                   {t.employers.expTitle}
                 </div>
-                {EMPLOYER_DATA.experience.map((exp, i) => (
-                  <div key={i} className="space-y-1">
+                {[...EMPLOYER_DATA.experience, EMPLOYER_DATA.project].map((exp, i) => (
+                  <div key={i} className="space-y-1 cv-entry">
                     <div className="flex justify-between gap-2">
                       <span className="font-semibold text-[#F1F5F9] cv-heading">
-                        {exp.role[lang]} — {exp.org}
+                        {exp.role[lang]} · {exp.org}
                       </span>
                       <span className="font-mono text-[10px] text-[#94A3B8] shrink-0 cv-muted">{exp.period}</span>
                     </div>
@@ -4200,7 +4311,7 @@ function PortfolioApp() {
                 {EMPLOYER_DATA.skills.map((g, i) => (
                   <div key={i} className="cv-body">
                     <span className="font-semibold text-[#F1F5F9] cv-heading">{g.group[lang]}: </span>
-                    <span>{g.items.join(', ')}</span>
+                    <span>{g.items[lang].join(', ')}</span>
                   </div>
                 ))}
               </div>
@@ -4222,7 +4333,8 @@ function PortfolioApp() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

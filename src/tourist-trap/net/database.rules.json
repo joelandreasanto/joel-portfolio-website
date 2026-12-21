@@ -194,6 +194,91 @@
           }
         }
       }
+    },
+
+    "chess_rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4,6}$/)",
+        ".write": "auth != null && data.child('meta/ownerUid').val() === auth.uid && !newData.exists()",
+
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.child('ownerUid').val() === auth.uid",
+          ".validate": "newData.hasChildren(['ownerUid', 'status', 'version', 'createdAt', 'matchId'])",
+          "ownerUid": { ".validate": "newData.isString() && newData.val().length <= 64" },
+          "status": {
+            ".write": "auth != null && (root.child('chess_rooms').child($code).child('meta/ownerUid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+            ".validate": "newData.val() === 'waiting' || newData.val() === 'playing'"
+          },
+          "matchId": {
+            ".write": "auth != null && root.child('chess_rooms').child($code).child('meta/ownerUid').val() === auth.uid",
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "resignedBy": {
+            ".write": "auth != null && (root.child('chess_rooms').child($code).child('meta/ownerUid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+            ".validate": "newData.val() === '' || newData.val() === 'w' || newData.val() === 'b'"
+          },
+          "version": { ".validate": "newData.isString() && newData.val().length <= 16" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+
+        "seats": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('chess_rooms').child($code).child('meta/ownerUid').val() === auth.uid",
+          "$color": {
+            ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('chess_rooms').child($code).child('meta/ownerUid').val() === auth.uid)",
+            ".validate": "($color === 'w' || $color === 'b') && newData.hasChildren(['uid', 'name', 'joinedAt'])",
+            "uid": { ".validate": "newData.isString() && newData.val().length <= 64" },
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "presence": {
+          ".read": "auth != null && (root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+          "$uid": {
+            "$conn": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['at', 'visible'])",
+              "at": { ".validate": "newData.isNumber()" },
+              "visible": { ".validate": "newData.isBoolean()" },
+              "$other": { ".validate": false }
+            }
+          }
+        },
+
+        "moves": {
+          ".read": "auth != null && (root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+          ".write": "auth != null && !newData.exists() && root.child('chess_rooms').child($code).child('meta/ownerUid').val() === auth.uid",
+          "$moveKey": {
+            ".write": "auth != null && !data.exists() && (root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+            ".validate": "$moveKey.matches(/^m[0-9]{6}$/) && newData.hasChildren(['fr', 'fc', 'tr', 'tc', 'by', 't']) && newData.child('by').val() === auth.uid",
+            "fr": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+            "fc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+            "tr": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+            "tc": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 7" },
+            "promo": { ".validate": "newData.isString() && newData.val().length <= 2" },
+            "by": { ".validate": "newData.val() === auth.uid" },
+            "t": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "chat": {
+          ".read": "auth != null && (root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+          "$msgId": {
+            ".write": "auth != null && !data.exists() && (root.child('chess_rooms').child($code).child('seats/w/uid').val() === auth.uid || root.child('chess_rooms').child($code).child('seats/b/uid').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['by', 'name', 'text', 't']) && newData.child('by').val() === auth.uid",
+            "by": { ".validate": "newData.val() === auth.uid" },
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 18" },
+            "text": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 220" },
+            "t": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
     }
   }
 }

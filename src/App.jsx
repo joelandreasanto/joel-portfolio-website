@@ -6,6 +6,8 @@ import FamilyTree from './FamilyTree';
 const GamesHub = lazy(() => import('./games/GamesHub.jsx'));
 const TouristTrap = lazy(() => import('./tourist-trap/TouristTrap.jsx'));
 const FormulaFrenzy = lazy(() => import('./formula-frenzy/FormulaFrenzy.jsx'));
+const Chess3D = lazy(() => import('./chess-3d/Chess3D.jsx'));
+const Wordy = lazy(() => import('./wordy/Wordy.jsx'));
 
 /* ============================================================================
    1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
@@ -4398,6 +4400,8 @@ export default function App() {
   };
   const getGameRoute = () => {
     const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (h === 'wordy') return 'wordy';
+    if (h === 'chess-3d') return 'chess-3d';
     if (h === 'formula-frenzy') return 'formula-frenzy';
     if (h === 'tourist-trap') return 'tourist-trap';
     if (new URLSearchParams(window.location.search).has('room')) return 'tourist-trap';
@@ -4435,6 +4439,26 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={<div className="min-h-screen bg-[#0B0D11]" />}>
           <FormulaFrenzy />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  if (gameRoute === 'chess-3d') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#0A0D14]" />}>
+          <Chess3D />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  if (gameRoute === 'wordy') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#0B100D]" />}>
+          <Wordy />
         </Suspense>
       </ErrorBoundary>
     );

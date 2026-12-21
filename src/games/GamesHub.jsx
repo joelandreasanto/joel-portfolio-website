@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FFMonogram } from '../formula-frenzy/ui/brand/FFMonogram';
+import { WordyMonogram } from '../wordy/ui/WordyLogo';
 
 const COPY = {
   en: {
@@ -32,12 +33,22 @@ const COPY = {
       {
         id: 'chess-3d',
         title: '3D Chess',
-        badge: 'Planned',
+        badge: '3D · Online',
         accent: '#F59E0B',
         gradient: 'from-[#272219] to-[#16191F]',
-        href: null,
-        sub: 'Online 3D chess with live on-board capture sequences and room code invites.',
-        live: false,
+        href: '#chess-3d',
+        sub: 'Medieval castle 3D chess with live on-board statue capture sequences, AI levels and Firebase online rooms.',
+        live: true,
+      },
+      {
+        id: 'wordy',
+        title: 'Wordy',
+        badge: 'New · Crossword',
+        accent: '#84CC16',
+        gradient: 'from-[#1B2619] to-[#16191F]',
+        href: '#wordy',
+        sub: 'Calibrated 5 to 8 letter word deduction and simultaneous intersecting Crossword Wordy puzzles.',
+        live: true,
       },
     ],
   },
@@ -71,12 +82,22 @@ const COPY = {
       {
         id: 'chess-3d',
         title: '3D-Schach',
-        badge: 'Geplant',
+        badge: '3D · Online',
         accent: '#F59E0B',
         gradient: 'from-[#272219] to-[#16191F]',
-        href: null,
-        sub: 'Online-3D-Schach mit direkten Schlag-Sequenzen auf dem Brett und Raumcodes.',
-        live: false,
+        href: '#chess-3d',
+        sub: '3D-Burgschach mit direkten Schlag-Sequenzen auf dem Brett, KI-Stufen und Firebase-Online-Räumen.',
+        live: true,
+      },
+      {
+        id: 'wordy',
+        title: 'Wordy',
+        badge: 'Neu · Kreuzwort',
+        accent: '#84CC16',
+        gradient: 'from-[#1B2619] to-[#16191F]',
+        href: '#wordy',
+        sub: 'Knackiges Worträtsel für 5 bis 8 Buchstaben und simultane Kreuzwort-Puzzles mit variabler Länge.',
+        live: true,
       },
     ],
   },
@@ -302,7 +323,7 @@ export default function GamesHub({ lang = 'en' }) {
         }}
       />
 
-      <div className="relative z-10 max-w-5xl w-full flex flex-col items-center space-y-12">
+      <div className="relative z-10 max-w-6xl w-full flex flex-col items-center space-y-12">
         <div className="text-center space-y-3 max-w-xl">
           <div className="text-[11px] font-mono uppercase tracking-[0.26em] text-[#5EEAD4]">{t.tag}</div>
           <h1 className="text-3xl sm:text-4xl font-light tracking-[0.18em] uppercase text-[#F1F5F9]">
@@ -311,7 +332,7 @@ export default function GamesHub({ lang = 'en' }) {
           <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">{t.subtitle}</p>
         </div>
 
-        <div className="w-full grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
           {t.cards.map((card) => {
             const inner = (
               <>
@@ -343,6 +364,7 @@ export default function GamesHub({ lang = 'en' }) {
                   {card.id === 'formula-frenzy' && <FFMonogram size={48} />}
                   {card.id === 'tourist-trap' && <TTMonogramSmall />}
                   {card.id === 'chess-3d' && <ChessEmblemSmall />}
+                  {card.id === 'wordy' && <WordyMonogram size={44} />}
                 </div>
 
                 <div className="text-center space-y-2">

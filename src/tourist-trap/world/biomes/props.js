@@ -6,10 +6,6 @@
    InstancedMesh with a subtle per-tree colour variation, so a whole ring of
    scenery costs only a few draw calls.
 
-   Patch 2: a species listed under "foliage" in public/models/manifest.json
-   swaps its procedural geometry for the .glb model (replaceSpecies), keeping
-   every placement, scale and tint.
-
    Patch 3: clouds are soft sprites, not faceted puffs.
    ============================================================================ */
 
@@ -18,8 +14,8 @@ import { TREE_HEIGHTS, treeGeometry, treeMaterial } from './trees.js';
 
 /** Which props dress each biome, with relative weights. */
 export const BIOME_PROPS = {
-  desertDunes: { dune: 3, palm: 2, rock: 1 },
-  redClayPan: { orangeDune: 3, deadTree: 2 },
+  desertDunes: { palm: 2, rock: 1 },
+  redClayPan: { deadTree: 2, rock: 1 },
   savannaGorge: { acacia: 3, bush: 2, rock: 1 },
   limestoneSea: { palm: 2, jungleTree: 2, rock: 1 },
   mossyJungle: { jungleTree: 4, palm: 2, bush: 2 },
@@ -39,7 +35,7 @@ export const BIOME_PROPS = {
   alpineSnow: { snowPine: 4, snowRock: 1 },
   mediterraneanStone: { cypress: 3, olive: 2 },
   // Zone defaults behind airports, corners and special tiles.
-  zone_africa: { palm: 2, dune: 1, acacia: 1 },
+  zone_africa: { palm: 2, acacia: 1 },
   zone_asia: { cherry: 1, jungleTree: 1, pine: 1 },
   zone_oceania: { palm: 3, bush: 1 },
   zone_southAmerica: { jungleTree: 2, palm: 1 },
@@ -96,48 +92,8 @@ export function buildPropInstances(placements) {
     material,
     /** Species present in the ring. */
     species: () => [...new Set(meshes.map((x) => x.userData.type))],
-    /**
-     * Replaces a species with a loaded model: one instanced draw per model mesh,
-     * every placement kept (the model is pre-scaled to the species' natural height).
-     * @param {string} type
-     * @param {{geometry:THREE.BufferGeometry, material:THREE.Material}[]} parts
-     */
-    replaceSpecies(type, parts) {
-      const old = meshes.filter((x) => x.userData.type === type);
-      if (!old.length || !parts.length) return false;
-      const list = old.flatMap((x) => x.userData.placements);
-      for (const x of old) {
-        group.remove(x);
-        x.dispose();
-        meshes.splice(meshes.indexOf(x), 1);
-      }
-      for (const { geometry, material: mat } of parts) {
-        const inst = new THREE.InstancedMesh(geometry, mat, list.length);
-        list.forEach((p, i) => {
-          q.setFromAxisAngle(up, p.ry);
-          s.setScalar(p.s);
-          v.set(p.x, p.y, p.z);
-          m.compose(v, q, s);
-          inst.setMatrixAt(i, m);
-        });
-        inst.castShadow = true;
-        inst.receiveShadow = true;
-        inst.userData.type = type;
-        inst.userData.placements = list;
-        inst.userData.fromModel = true;
-        group.add(inst);
-        meshes.push(inst);
-      }
-      return true;
-    },
     dispose() {
-      for (const x of meshes) {
-        x.dispose();
-        if (x.userData.fromModel) {
-          x.geometry.dispose();
-          x.material.dispose();
-        }
-      }
+      for (const x of meshes) x.dispose();
     },
   };
 }

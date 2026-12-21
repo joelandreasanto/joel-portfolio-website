@@ -47,6 +47,7 @@ export function useTouristTrapGame() {
     botSpeed: 'relaxed',
     muteBots: false,
     ownershipMap: false, // board toolbar: tint owned tiles by owner (2D now; the 3D overview reads it too)
+    ownershipLegendOpen: false, // Patch 4C: the Ownership Map key starts folded to a small chip
     sidebarCollapsed: false, // right panel folded to a slim rail (desktop)
     soundVolume: 0.7,
     soundMuted: false,

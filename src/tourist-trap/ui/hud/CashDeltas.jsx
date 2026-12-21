@@ -6,8 +6,9 @@
    ============================================================================ */
 
 import { useEffect, useState } from 'react';
+import { PACE } from '../../config/pacing.js';
 
-const LIFE_MS = 1800;
+const LIFE_MS = PACE.cashDeltaMs;
 const money = (n) => `$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 
 let nextId = 1;

@@ -178,3 +178,234 @@ export function steamPlume(k, x, y, z, { count = 10, height = 1.2, spread = 0.12
   });
   return sprites;
 }
+
+/* ── Patch 4B pieces ───────────────────────────────────────────────────── */
+
+/** A flat elliptical ring (outer rx/rz, inner rx/rz), h thick, resting on y (seats, cornices, kerbs). */
+export function ellipseRing(k, rxO, rzO, rxI, rzI, h, mat, x, y, z, { seg = 64, a0 = 0, a1 = Math.PI * 2 } = {}) {
+  const full = Math.abs(a1 - a0 - Math.PI * 2) < 1e-6;
+  const shape = new THREE.Shape();
+  if (full) {
+    shape.absellipse(0, 0, rxO, rzO, 0, Math.PI * 2, false, 0);
+    const hole = new THREE.Path();
+    hole.absellipse(0, 0, rxI, rzI, 0, Math.PI * 2, true, 0);
+    shape.holes.push(hole);
+  } else {
+    // An arc of the ring (a broken wall, a partial terrace).
+    for (let i = 0; i <= seg; i += 1) {
+      const a = a0 + ((a1 - a0) * i) / seg;
+      const p = [Math.cos(a) * rxO, Math.sin(a) * rzO];
+      if (i === 0) shape.moveTo(p[0], p[1]);
+      else shape.lineTo(p[0], p[1]);
+    }
+    for (let i = seg; i >= 0; i -= 1) {
+      const a = a0 + ((a1 - a0) * i) / seg;
+      shape.lineTo(Math.cos(a) * rxI, Math.sin(a) * rzI);
+    }
+  }
+  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: seg });
+  // Shape (x, y) → ground (x, z), extruded upwards.
+  g.rotateX(Math.PI / 2);
+  g.translate(0, h, 0);
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(x, y, z);
+  k.root.add(m);
+  return m;
+}
+
+/**
+ * A tapering parabolic spire (Gaudí's towers, minarets): radius r at the foot narrowing
+ * along a parabola to a point h above. `bulge` < 1 keeps the shoulders full for longer.
+ */
+export function parabolicSpire(k, r, h, mat, x, y, z, { bulge = 0.62, seg = 16, tip = 0 } = {}) {
+  const pts = [];
+  const n = 14;
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    pts.push([Math.max(0.0005, r * (1 - t ** (1 / bulge)) ** 0.5 + tip * t), t * h]);
+  }
+  pts.unshift([0.0005, 0]);
+  return k.lathe(pts, mat, x, y, z, { seg });
+}
+
+/**
+ * One storey of a curved elliptical arcade (the Colosseum's outer wall): `bays` arched bays
+ * round the ellipse between angles a0 and a1, each a thin arched wall panel facing outwards.
+ */
+export function ellipticArcade(k, rx, rz, h, t, bays, mat, cx, y, cz, { a0 = 0, a1 = Math.PI * 2, open = 0.58, archH = 0.74, perPanel = 2 } = {}) {
+  const panels = Math.max(1, Math.round(bays / perPanel));
+  for (let i = 0; i < panels; i += 1) {
+    const b0 = a0 + ((a1 - a0) * i) / panels;
+    const b1 = a0 + ((a1 - a0) * (i + 1)) / panels;
+    const x0 = Math.cos(b0) * rx;
+    const z0 = Math.sin(b0) * rz;
+    const x1 = Math.cos(b1) * rx;
+    const z1 = Math.sin(b1) * rz;
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const yaw = Math.atan2(-(z1 - z0), x1 - x0);
+    k.arcade(len * 1.015, h, t, perPanel, mat, cx + (x0 + x1) / 2, y, cz + (z0 + z1) / 2, { ry: yaw, open, archH });
+  }
+}
+
+/**
+ * Patch 5A: a lathe with drapery: the radius ripples in `folds` vertical folds (deeper towards
+ * the hem), and the section is an ellipse (o.sz squeezes front-to-back). Profile: [radius, y].
+ */
+export function drapedLathe(k, profile, mat, x, y, z, o = {}) {
+  const seg = o.seg ?? 48;
+  const folds = o.folds ?? 9;
+  const amp = o.amp ?? 0.06;
+  const sz = o.sz ?? 0.8;
+  const pos = [];
+  const idx = [];
+  const top = profile[profile.length - 1][1] || 1;
+  profile.forEach(([r, py], i) => {
+    const deep = amp * (1 - py / top) ** 1.4;
+    for (let j = 0; j <= seg; j += 1) {
+      const a = (j / seg) * Math.PI * 2;
+      const rr = r * (1 + deep * Math.sin(a * folds + i * 0.35) + deep * 0.5 * Math.sin(a * folds * 2.3 + 1.7));
+      pos.push(Math.cos(a) * rr, py, Math.sin(a) * rr * sz);
+    }
+  });
+  for (let i = 0; i < profile.length - 1; i += 1) {
+    for (let j = 0; j < seg; j += 1) {
+      const p0 = i * (seg + 1) + j;
+      const p1 = p0 + seg + 1;
+      idx.push(p0, p1, p0 + 1, p0 + 1, p1, p1 + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(x, y, z);
+  if (o.ry) m.rotation.y = o.ry;
+  (o.parent || k.root).add(m);
+  return m;
+}
+
+/** Patch 5A: a tapered limb (or strut) from point a to point b, radius r0 at a and r1 at b. */
+export function limb(k, a, b, r0, r1, mat, o = {}) {
+  const va = new THREE.Vector3(...a);
+  const vb = new THREE.Vector3(...b);
+  const len = va.distanceTo(vb);
+  const g = new THREE.CylinderGeometry(r1, r0, len, o.seg ?? 10, 1);
+  g.translate(0, len / 2, 0);
+  const m = new THREE.Mesh(g, mat);
+  m.position.copy(va);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
+  (o.parent || k.root).add(m);
+  if (o.joint !== false) {
+    const j = new THREE.Mesh(new THREE.SphereGeometry(r1 * 1.05, 10, 8), mat);
+    j.position.copy(vb);
+    (o.parent || k.root).add(j);
+  }
+  return m;
+}
+
+/** Patch 5A: a regular star outline (n points) for extruded fortifications. */
+export function starOutline(n, rOuter, rInner, rot = 0) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i += 1) {
+    const a = rot + (i / (n * 2)) * Math.PI * 2;
+    const r = i % 2 ? rInner : rOuter;
+    pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  return pts;
+}
+
+/**
+ * Patch 5A: a lofted rectangular solid through a list of rings [w, d, y] (optionally
+ * [w, d, y, dz] to shift a ring along z): battered walls, hip and Japanese roofs with
+ * flared eaves, temple tiers, tapering towers. A ring of zero depth (or width) closes into
+ * a ridge. Faces are flat (each quad its own vertices); the bottom and top are capped.
+ */
+export function loft(k, rings, mat, x = 0, y = 0, z = 0, o = {}) {
+  const pos = [];
+  const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const corners = ([w, d, yy, dz = 0]) => [
+    [-w / 2, yy, -d / 2 + dz],
+    [w / 2, yy, -d / 2 + dz],
+    [w / 2, yy, d / 2 + dz],
+    [-w / 2, yy, d / 2 + dz],
+  ];
+  const rs = rings.map(corners);
+  for (let i = 0; i < rs.length - 1; i += 1) {
+    const lo = rs[i];
+    const hi = rs[i + 1];
+    for (let s = 0; s < 4; s += 1) {
+      const n = (s + 1) % 4;
+      // Wound so every side faces outwards (counter-clockwise seen from outside).
+      quad(lo[n], lo[s], hi[s], hi[n]);
+    }
+  }
+  const capOf = (r, up) => (up ? quad(r[3], r[2], r[1], r[0]) : quad(r[0], r[1], r[2], r[3]));
+  if (o.bottom !== false) capOf(rs[0], false);
+  const top = rings[rings.length - 1];
+  if (top[0] > 1e-4 && top[1] > 1e-4) capOf(rs[rs.length - 1], true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(x, y, z);
+  if (o.ry) m.rotation.y = o.ry;
+  (o.parent || k.root).add(m);
+  return m;
+}
+
+/** Hip roof over a w × d plan, h high; o.flare (0–1) dips the slope into a curved, lifted eave. */
+export function hipRoof(k, w, d, h, mat, x, y, z, o = {}) {
+  const ov = o.overhang ?? 0;
+  const W = w + ov * 2;
+  const D = d + ov * 2;
+  const ridge = Math.max(0, W - D);
+  const f = o.flare ?? 0;
+  const rings = [[W, D, f * h * 0.12]];
+  if (f > 0) rings.push([W - D * 0.3, D * 0.7, f * h * 0.14 + h * 0.1]);
+  rings.push([ridge + (o.ridgeW ?? 0), 0.0001, h]);
+  return loft(k, rings, mat, x, y, z, o);
+}
+
+/** Gable roof: ridge along x over a w × d plan, h high. */
+export function gableRoof(k, w, d, h, mat, x, y, z, o = {}) {
+  const ov = o.overhang ?? 0;
+  return k.prism(
+    [
+      [-d / 2 - ov, 0],
+      [d / 2 + ov, 0],
+      [0, h],
+    ],
+    w + ov * 2,
+    mat,
+    x,
+    y,
+    z,
+    { ...o, ry: (o.ry ?? 0) + Math.PI / 2 },
+  );
+}
+
+/**
+ * A grid of windows (or any repeated opening) on a façade: cols × rows small boxes in `mat`
+ * standing a hair proud of the wall, centred on x and running along the wall's local x.
+ * o.ry turns the façade, o.ww / o.wh size each opening (fractions of a bay), o.arch tops
+ * each with a round head.
+ */
+export function windowGrid(k, w, h, cols, rows, mat, x, y, z, o = {}) {
+  const g = k.group(x, y, z, { ry: o.ry ?? 0, parent: o.parent });
+  const bw = w / cols;
+  const bh = h / rows;
+  const ww = bw * (o.ww ?? 0.45);
+  const wh = bh * (o.wh ?? 0.55);
+  const t = o.depth ?? Math.min(ww, wh) * 0.25;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      if (o.skip?.(c, r)) continue;
+      const cx = -w / 2 + bw * (c + 0.5);
+      const cy = bh * (r + 0.5) - wh / 2;
+      k.box(ww, wh, t, mat, cx, cy, 0, { parent: g });
+      if (o.arch) k.cyl(ww / 2, t, mat, cx, cy + wh, 0, { parent: g, seg: 10, rx: Math.PI / 2, t0: 0, tl: Math.PI });
+    }
+  }
+  return g;
+}

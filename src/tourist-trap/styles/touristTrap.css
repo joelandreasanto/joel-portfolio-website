@@ -151,7 +151,7 @@
   }
 }
 .tt-pop-in {
-  animation: tt-pop-in 200ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: tt-pop-in 360ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 
 @keyframes tt-fade-in {
@@ -165,7 +165,7 @@
   }
 }
 .tt-fade-in {
-  animation: tt-fade-in 220ms ease-out both;
+  animation: tt-fade-in 380ms ease-out both;
 }
 
 /* ------------------------------------------------------------------ board */
@@ -196,7 +196,7 @@
 .tt-dice-tumble {
   transform-box: fill-box;
   transform-origin: center;
-  animation: tt-dice-tumble 560ms cubic-bezier(0.25, 0.8, 0.35, 1) both;
+  animation: tt-dice-tumble 1000ms cubic-bezier(0.25, 0.8, 0.35, 1) both;
 }
 
 @keyframes tt-token-hop {
@@ -213,7 +213,7 @@
 .tt-token-hop {
   transform-box: fill-box;
   transform-origin: center bottom;
-  animation: tt-token-hop 104ms ease-out;
+  animation: tt-token-hop 330ms ease-in-out;
 }
 
 @keyframes tt-token-land {
@@ -230,7 +230,7 @@
 .tt-token-land {
   transform-box: fill-box;
   transform-origin: center;
-  animation: tt-token-land 340ms cubic-bezier(0.3, 0.7, 0.4, 1);
+  animation: tt-token-land 560ms cubic-bezier(0.3, 0.7, 0.4, 1);
 }
 
 @keyframes tt-token-pulse {
@@ -315,7 +315,7 @@
   }
 }
 .tt-banner-in {
-  animation: tt-banner-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  animation: tt-banner-in 700ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 }
 .tt-banner-in::before {
   content: '';
@@ -323,7 +323,7 @@
   inset: 0;
   background: linear-gradient(100deg, transparent 30%, rgba(253, 230, 138, 0.16) 50%, transparent 70%);
   transform: translateX(-100%);
-  animation: tt-banner-shine 1.6s 0.35s ease-out both;
+  animation: tt-banner-shine 2.4s 0.6s ease-out both;
   pointer-events: none;
 }
 @keyframes tt-banner-shine {
@@ -356,7 +356,7 @@
   }
 }
 .tt-toast-in {
-  animation: tt-toast-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: tt-toast-in 450ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 
 /* ------------------------------------------------------------ cards/stamps */
@@ -377,7 +377,7 @@
   }
 }
 .tt-card-in {
-  animation: tt-card-in 460ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  animation: tt-card-in 800ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 }
 
 @keyframes tt-stamp-in {
@@ -395,7 +395,7 @@
   }
 }
 .tt-stamp-in {
-  animation: tt-stamp-in 380ms cubic-bezier(0.3, 0.8, 0.4, 1) both;
+  animation: tt-stamp-in 620ms cubic-bezier(0.3, 0.8, 0.4, 1) both;
 }
 
 /* -------------------------------------------------------- waiting dots */
@@ -543,7 +543,7 @@
   }
 }
 .tt-card-flip {
-  animation: tt-card-flip 620ms cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
+  animation: tt-card-flip 1100ms cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
 }
 
 @keyframes tt-die-land {
@@ -560,7 +560,7 @@
   }
 }
 .tt-die-land {
-  animation: tt-die-land 420ms cubic-bezier(0.3, 0.8, 0.4, 1.2) both;
+  animation: tt-die-land 750ms cubic-bezier(0.3, 0.8, 0.4, 1.2) both;
 }
 
 /* The big dice tumble over the board after every roll. */
@@ -584,7 +584,7 @@
   }
 }
 .tt-dice-throw {
-  animation: tt-dice-throw 760ms cubic-bezier(0.25, 0.85, 0.35, 1) both;
+  animation: tt-dice-throw 1400ms cubic-bezier(0.25, 0.85, 0.35, 1) both;
 }
 @keyframes tt-dice-exit {
   to {
@@ -593,7 +593,7 @@
   }
 }
 .tt-dice-exit {
-  animation: tt-dice-exit 320ms ease-in both;
+  animation: tt-dice-exit 520ms ease-in both;
 }
 @keyframes tt-dice-shake {
   0%,
@@ -608,7 +608,7 @@
   }
 }
 .tt-dice-shake {
-  animation: tt-dice-shake 120ms linear infinite;
+  animation: tt-dice-shake 170ms linear infinite;
 }
 
 /* Floating cash deltas beside a wallet. */
@@ -630,17 +630,17 @@
   }
 }
 .tt-cash-float {
-  animation: tt-cash-float 1800ms ease-out both;
+  animation: tt-cash-float 2800ms ease-out both;
 }
 
-/* The 2-second action callout banner. */
+/* The action callout banner (its length is set inline, config/pacing.js). */
 @keyframes tt-callout {
   0% {
     opacity: 0;
     transform: translateY(-10px) scale(0.96);
   }
-  10%,
-  88% {
+  8%,
+  90% {
     opacity: 1;
     transform: none;
   }
@@ -650,7 +650,7 @@
   }
 }
 .tt-callout {
-  animation: tt-callout var(--tt-callout-ms, 2000ms) ease-out both;
+  animation: tt-callout var(--tt-callout-ms, 3800ms) ease-out both;
 }
 
 /* Path ahead and the destination of a hand-walked roll; the deck to draw from. */

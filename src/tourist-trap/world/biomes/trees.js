@@ -15,7 +15,6 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TREE_HEIGHTS } from '../models/modelIds.js';
 
 function rng(seed) {
   let s = (seed * 2654435761) >>> 0 || 1;
@@ -303,8 +302,8 @@ const BUILDERS = {
 /** Species whose crowns are leaves (they count as trees for the sightline rules). */
 export const TREE_TYPES = new Set(['palm', 'pine', 'snowPine', 'cypress', 'cherry', 'acacia', 'jungleTree', 'olive', 'deadTree', 'broadleaf', 'bush']);
 
-/** Natural height of each species' geometry (metres): kept in models/modelIds.js (scripts/sync-models.mjs reads it too). */
-export { TREE_HEIGHTS };
+/** Natural height of each species' geometry (metres), for scaling a tree to a wanted height. */
+export const TREE_HEIGHTS = { palm: 6.2, pine: 6.4, snowPine: 6.4, cypress: 4.9, cherry: 4.6, acacia: 3.6, jungleTree: 6.8, olive: 3.6, deadTree: 2.6, broadleaf: 5.2, bush: 0.9, hedge: 0.9 };
 
 const geometryCache = new Map();
 

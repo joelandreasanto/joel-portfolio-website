@@ -19,6 +19,8 @@
    Moon: a sphere with a 1024 px albedo of the real near side and a crater
    height map, bump-shaded in its own shader; lit by its phase with a dim
    earthshine on the dark limb; always turns its near side to the viewer.
+   Patch 4B: half the size (2.5° across), with a recrafted crater field
+   (power-law sizes, soft bowls and rims, no dark polka dots).
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -111,6 +113,8 @@ const MOON_FRAGMENT = /* glsl */ `
 
 const setLinear = (target, rgb) => target.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 const MOON_COLOR = new THREE.Color(0.62, 0.72, 1);
+/** Moon radius at its 300-unit distance: 2.5° across (Patch 2 drew it 5° across). */
+const MOON_RADIUS = 6.5;
 
 /**
  * @param {THREE.Scene} scene
@@ -171,16 +175,19 @@ export function createSky(scene, layout, { shadowMapSize = 4096 } = {}) {
   stars.frustumCulled = false;
   group.add(stars);
 
-  // Moon: cratered, bump-shaded, phase-lit, with a soft halo.
+  // Moon: cratered, bump-shaded, phase-lit, with a soft halo. Patch 4B: about half its old size
+  // (2.5° across instead of 5°, still larger than the real 0.5° so its craters read on screen),
+  // the halo shrunk with it, and gentler bump shading to suit the smaller disc.
   const moonDistance = 300;
+  const moonRadius = MOON_RADIUS;
   const maps = moonMaps();
   const moon = new THREE.Mesh(
-    new THREE.SphereGeometry(13, 96, 48),
+    new THREE.SphereGeometry(moonRadius, 96, 48),
     new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: maps.map },
         uBump: { value: maps.bump },
-        uBumpScale: { value: 2.2 },
+        uBumpScale: { value: 1.35 },
         uLight: { value: new THREE.Vector3(0, 0, 1) },
         uAlpha: { value: 1 },
         uGlow: { value: 1 },
@@ -195,7 +202,7 @@ export function createSky(scene, layout, { shadowMapSize = 4096 } = {}) {
   moon.frustumCulled = false;
   moon.name = 'moon';
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: 0xbfd2ff, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-  halo.scale.setScalar(72);
+  halo.scale.setScalar(moonRadius * 5.2);
   group.add(moon, halo);
 
   // Key light: sun and moon blended by weight.

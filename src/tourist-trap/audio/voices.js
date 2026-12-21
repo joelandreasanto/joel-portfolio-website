@@ -362,12 +362,13 @@ export function templeChime(a, out, t, { level = 1 } = {}) {
 
 /** One wave rising, breaking and washing back over the sand. */
 export function wave(a, out, t, { level = 1 } = {}) {
-  const length = rand(4.5, 6.5);
-  const src = noise(a, 'pink');
-  const lp = filter(a, 'lowpass', 500, 0.6);
-  lp.frequency.setValueAtTime(400, t);
-  lp.frequency.linearRampToValueAtTime(2600, t + length * 0.35);
-  lp.frequency.exponentialRampToValueAtTime(700, t + length);
+  const length = rand(5.5, 8);
+  const src = noise(a, 'brown');
+  // Patch 4C: darker, rounder breakers (the top used to open to 2.6 kHz and hiss).
+  const lp = filter(a, 'lowpass', 400, 0.5);
+  lp.frequency.setValueAtTime(320, t);
+  lp.frequency.linearRampToValueAtTime(1350, t + length * 0.38);
+  lp.frequency.exponentialRampToValueAtTime(420, t + length);
   const env = a.ctx.createGain();
   env.gain.setValueAtTime(0.0001, t);
   env.gain.exponentialRampToValueAtTime(0.3 * level, t + length * 0.35);

@@ -15,12 +15,18 @@
    fitToWedge() keeps every model strictly inside its pie wedge (see
    world/layout.js), in its depth zone, and hands the .glb loader the
    largest footprint radius that still fits there.
+
+   Patch 4B (true proportions, Tier 2): no more vertical stretch for
+   buildings and statues (a model keeps exactly the proportions it was
+   modelled with; natural forms may stretch by a hair), and no more pushing
+   back: every monument's front stands at ZONES.showcase from the board
+   edge, so the ring of monuments reads as one consistent showcase.
    ============================================================================ */
 
 import { WEDGE_MARGIN, ZONES, dirOf, outsideBoard, rayExit } from '../layout.js';
 
-/** Shape kinds: how far a model may be stretched upwards beyond its uniform scale. */
-export const STRETCH = { natural: 1.9, mixed: 1.45, statue: 1.45, rigid: 1.16 };
+/** Shape kinds: how far a model may be stretched upwards beyond its uniform scale (Patch 4B: true proportions). */
+export const STRETCH = { natural: 1.1, mixed: 1, statue: 1, rigid: 1 };
 
 /** Landmark id → [tower factor (height ×), shape kind]. */
 export const TOWER = {
@@ -87,8 +93,8 @@ Object.assign(TOWER, {
 export const SPECIAL_TOWER = [1.7, 'rigid'];
 /** Patch 3: small-prop tiles (cards, fees, taxis, utilities) stay compact in Zone 1. */
 export const PROP_TOWER = [1.25, 'rigid'];
-/** How far (world units) a monument may step back from the front of Zone 2 to find room. */
-export const MAX_PUSH = 24;
+/** Patch 2's push-back allowance (Patch 4B: monuments no longer step back; kept for reference). */
+export const MAX_PUSH = 0;
 
 export function towerOf(tile) {
   if (tile.kind === 'attraction') return TOWER[tile.landmarkId] ?? [2.8, 'mixed'];
@@ -105,7 +111,8 @@ export function zoneOf(site) {
     case 'corner':
       return { front: ZONES.apron, back: ZONES.hubBack, iv: site.wedge, maxPush: 6 };
     default:
-      return { front: ZONES.midFront, back: ZONES.deepBack, iv: site.mid, maxPush: MAX_PUSH };
+      // Patch 4B: one showcase distance for every monument (no push back into the distance).
+      return { front: ZONES.showcase, back: ZONES.deepBack, iv: site.mid, maxPush: 0 };
   }
 }
 

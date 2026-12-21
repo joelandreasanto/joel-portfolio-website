@@ -1,16 +1,18 @@
 /* ============================================================================
    TOURIST TRAP — DICE ROLL OVERLAY (Patch 4A)
-   A punchy tumble over the board (2D and 3D alike) after every roll: the
+   Patch 4C: slower and calmer, the dice settle before any piece moves.
+   A tumble over the board (2D and 3D alike) after every roll: the
    dice rattle in, bounce to rest on the result, show the total (and
    "Doubles!") for a beat and slip away. Never blocks a click.
    ============================================================================ */
 
 import { useEffect, useState } from 'react';
+import { PACE } from '../../config/pacing.js';
 import { playerColorHex } from '../../config/theme.js';
 import DiceTray from './DiceTray.jsx';
 
-const HOLD_MS = 1500;
-const EXIT_MS = 320;
+const HOLD_MS = PACE.diceHoldMs;
+const EXIT_MS = PACE.diceExitMs;
 
 /**
  * @param {object} props

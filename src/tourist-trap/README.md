@@ -111,9 +111,8 @@ world/                     the 3D World Table (plain Three.js, no React)
   biomes/                  the outer world's ground mesh, water ring, organic trees (trees.js),
                            hilltop towns, soft clouds
   landmarks/               47 procedural landmarks (by continent), airports, corners, tile
-                           props; towering.js fits each one inside its tile's pie wedge
-  models/                  modelLoader.js: optional .glb landmarks, trees and props
-                           (public/models/); modelIds.js lists the foliage and prop ids
+                           props; towering.js fits each one inside its tile's pie wedge;
+                           plinths.js the bases and contact shadows (Patch 4B)
   nightLights.js           lanterns, runway lights, beacons, searchlights
   tokens/                  8 brass token models, hops, flights, gondola rides, map pins
   roam.js                  within-tile free roam (WASD, click-to-move, joystick)
@@ -187,8 +186,10 @@ hop-by-hop moves from one shared queue, so a switch mid-move lands on the same t
 built, the 3D table stays loaded with its render loop stopped while 2D is shown, and it
 also pauses while the browser tab is in the background.
 
-- **Cameras.** *Overview* orbits the whole table (drag; scroll or pinch to zoom; right-drag,
-  Shift-drag or two fingers to pan). *3rd Person* stands just behind and above your brass
+- **Cameras.** *Overview* shows the whole table (Patch 4B: drag or one finger to pan,
+  scroll or pinch to zoom, two fingers to rotate and tilt, Shift-drag to orbit, and the
+  rotate / tilt pad at the bottom right). *Globe* (Patch 6) stands on top of the park's
+  atlas globe and looks outward (see Patch 6 below). *3rd Person* stands just behind and above your brass
   token, looking past it at your tile's monument. *1st Person* puts you at the token's eye
   level (the token itself is hidden), so the monuments tower overhead. Both ground views
   follow the token as it hops and turn to each new tile's monument (drag to look around).
@@ -253,76 +254,6 @@ Notes:
 - Dev builds expose the table as `window.__touristTrapWorld` (for example
   `__touristTrapWorld.snapshot({ clockMs: 470000, frames: 2 })` renders the night, and
   `__touristTrapWorld.stats()` shows the draw calls and the current pixel ratio).
-
-### Adding sculpted .glb models
-
-Every landmark and tree is procedural, so the game needs no model files. You can swap in a
-sculpted model for any landmark or tree species without touching code:
-
-1. Put the file in `public/models/landmarks/` (a landmark), `public/models/foliage/` (a
-   tree species) or `public/models/props/` (a small tile prop), named after its id.
-2. Run `npm.cmd run models:sync` (Patch 3, `scripts/sync-models.mjs`). It lists every
-   `.glb` in the three folders in `public/models/manifest.json` under the id its file name
-   matches (case, spaces, `-`, `_` and accents ignored, so `sagrada_familia.glb`,
-   `Sagrada-Familia.glb` and `statue_of_liberty.glb` all match), keeps the
-   `rotationOffsetY` / `targetHeight` / `scale` you set by hand, drops entries whose file
-   is gone, names files that match nothing, and prints which ids are sculpted and which
-   still use the procedural fallback. Add `-- --dry-run` to see the changes first. You
-   can also edit the manifest by hand: a landmark's key is its id in `data/landmarks.js`
-   (`statue-of-liberty`, `giza`, `mt-fuji`, `sagrada_familia`, `stonehenge`, `st-peters`
-   …). A tree's key is a species name: `palm`, `pine`, `snowPine`, `cypress`, `cherry`,
-   `acacia`, `jungleTree`, `olive`, `deadTree`, `broadleaf`, `bush`, `rock`, `redRock`,
-   `snowRock`, `cactus`, `dune`, `orangeDune`. The one prop is `tuk_tuk` (the parked
-   tuk-tuk on both taxi tiles).
-
-   ```json
-   {
-     "landmarks": {
-       "statue-of-liberty": "liberty.glb",
-       "giza": { "file": "giza.glb", "rotationOffsetY": 90, "targetHeight": 14, "scale": 1 }
-     },
-     "foliage": { "palm": "palm.glb" },
-     "props": { "tuk_tuk": "tuk_tuk.glb" }
-   }
-   ```
-
-   A plain string is the file name. The object form adds `rotationOffsetY` (degrees, an
-   extra turn after the model faces the board centre), `targetHeight` (world units; by
-   default the height the procedural landmark was fitted to, or the species' natural tree
-   height) and `scale` (a multiplier on top).
-3. Reload. The table opens with the procedural landmark and swaps in the model when it
-   arrives. A landmark model replaces its whole site (island, water and all; for a natural
-   wonder, its heightmap mountain), capped to the footprint its wedge allows. A tree model
-   replaces every tree of that species in the outer world; the park's corner trees and a
-   landmark's own trees stay procedural. A prop model replaces the procedural prop on every
-   tile that shows it (loaded once, cloned per tile).
-
-What the loader does (`world/models/modelLoader.js`):
-
-- Only the manifest is fetched up front, then only the files it lists for landmarks and
-  species on the current board, so nothing 404s. With an empty manifest the glTF loader
-  code is never downloaded.
-- Draco, Meshopt and WebP textures all work. The Draco decoder ships with three and is
-  bundled by Vite, so there is nothing to copy; the browser fetches it only for a Draco
-  model.
-- Each model is scaled by its bounding box to the target height, centred, set on the
-  ground and set to cast and receive shadows. A landmark's footprint is capped so it
-  can't swallow its neighbours. Then it is turned to face the board centre. glTF models
-  face +Z, so a model that was exported facing another way needs `rotationOffsetY`.
-- If a file fails to load, its procedural landmark stays and the console names the file.
-
-**Shrinking a downloaded model** (Sketchfab, Quaternius, Poly Pizza; check each model's
-licence and credit the author where it asks). The tool is `@gltf-transform/cli`. Run
-`npx.cmd @gltf-transform/cli`, not `npx gltf-transform`: the unscoped npm package named
-`gltf-transform` is an empty security placeholder, not the tool. From the repo root in
-PowerShell:
-
-```powershell
-npx.cmd @gltf-transform/cli optimize in.glb public/models/landmarks/liberty.glb --compress draco --texture-compress webp --texture-size 1024
-```
-
-Without `--compress draco`, `optimize` compresses with Meshopt, which loads just as well
-and usually decodes faster. Aim for a few MB per landmark and under 1 MB per tree.
 
 ### Performance
 
@@ -582,7 +513,7 @@ Patch 1 (gameplay, cards, multiplayer and UI pass):
 - **3D table.** Untouched in this patch; Patch 2 caught it up (Departure Gate text and the
   Ownership Map in 3D).
 
-Patch 2 (3D realism and the .glb pipeline):
+Patch 2 (3D realism; its optional .glb pipeline was removed in Patch 4B):
 
 - **Scale.** Tokens at 50 % of their Phase 4 size; pennants at about 58 % and kiosks at
   about 62 %. Monuments 2.5–3.5 times taller, each with its own factor
@@ -610,9 +541,6 @@ Patch 2 (3D realism and the .glb pipeline):
 - **Ownership Map in 3D.** Overview only (it fades out as the camera goes to street level).
   Owned: owner tint 36 % plus an outline; mortgaged: 16 % and a dashed outline; other
   tiles dimmed, matching the 2D board.
-- **Models.** `public/models/manifest.json` ships empty, so the game is fully procedural
-  until you add models. The Draco decoder is bundled from three instead of being copied
-  into `public/models/`.
 
 Patch 3 (world layout, terrain, audio, mortgage UX):
 
@@ -648,7 +576,7 @@ Patch 3 (world layout, terrain, audio, mortgage UX):
   the garden floor inside the pit wall. Clouds are soft sprites.
 - **Props.** The customs corner is a booth with a hinged boom that lifts 0–75°; the red
   beacon halo that bled over neighbouring tiles is gone and beacon halos are smaller. Taxi
-  tiles show a parked tuk-tuk at the tile edge (`public/models/props/tuk_tuk.glb`).
+  tiles show a parked tuk-tuk at the tile edge.
 - **Cameras and text.** In 3rd and 1st person you can turn round and round past 360°. The
   overview opens framing the board and its monument band and zooms out to the horizon.
   Tile prints switch between the bold Overview layout and the fine Street View layout.
@@ -657,8 +585,6 @@ Patch 3 (world layout, terrain, audio, mortgage UX):
   "Sell VIP tiers first" with a `Sell VIP (+$Z)` button. When a payment is more than your
   cash, the Payment Drawer lists everything you can sell or mortgage under **Raise Cash**,
   one click each.
-- **Models.** `npm.cmd run models:sync` keeps `public/models/manifest.json` in step with the
-  `.glb` files (see "Adding sculpted .glb models").
 
 House-rule readings used by the engine:
 
@@ -714,6 +640,86 @@ House-rule readings used by the engine:
   terminal chime on arriving at an airport.
 - **Tokens.** Sporty Motorcycle, SBB Train Wagon and Alfa Romeo Stelvio Quadrifoglio join
   the brass set; the Classic Vespa is rebuilt in finer detail.
+
+## Patch 4B: smooth stylized 3D, true proportions, lighting and camera
+
+- **No model files.** The optional `.glb` pipeline is gone: no glTF or Draco loader, no
+  `public/models/` manifest, no `models:sync` script. Every landmark, tree and prop is
+  procedural, so the 3D table never fetches anything.
+- **Smooth stylized surfaces.** Painted stone, marble and sandstone are smooth game-style
+  finishes with a light bump (fine canvas detail is kept only on park stone and roofs).
+  Landmarks stay split by continent (`world/landmarks/africa.js`, `asia.js`, `oceania.js`,
+  `americas.js`, `europe.js`, plus `specials.js` for corners, airports and taxis) and are
+  fitted to their wedge at their true proportions: no more stretching or pushing back.
+  Each one stands on a plinth that suits its setting (stone terrace, sand, lawn, shore or
+  rock outcrop) with a soft contact shadow (`world/landmarks/plinths.js`).
+- **Rebuilt landmarks.** Sagrada Família: a Latin cross with pitched nave, aisle and
+  transept roofs, an apse, three stepped portal façades, twelve parabolic apostle spires,
+  the four evangelists, Mary's star and the tall central Jesus spire with its cross.
+  Colosseum: a true ellipse with three arcaded storeys and the attic, the broken outer
+  ring stepping down on one side, the inner ring, cavea terraces, the arena floor and the
+  hypogeum. Golden Gate: Art Deco towers that step in as they rise, parabolic main cables
+  with suspenders, anchorages and a deck that runs along the tile edge. Departure Gate: a
+  sleek terminal with a parabolic arch, curved canopy, pillars, glass hall, departures
+  totem and a paved plaza. Teleférico: slim tubular masts and rounded glass-and-metal
+  cabins. Mountains are smooth radial peaks whose slope is capped at a natural angle
+  (`kit.peak`, cone / concave / horn / dome profiles): the Matterhorn is a true pyramidal
+  horn, Corcovado, Huayna Picchu, Mitre Peak and Otemanu keep their own shapes.
+- **Three distance tiers.** Tier 1 at the tile edge: small props (the parked tuk-tuk, the
+  customs booth with its vertical barrier, crisp runway markings). Tier 2 at one showcase
+  distance behind every tile: all monuments, castles included. Tier 3 in the continent
+  horizons: the big natural icons rise at their real slopes, Mt. Fuji (about 31° near the
+  summit, a concave cone with a snow line) behind the Chureito Pagoda and El Misti behind
+  Arequipa, among the Sahara dunes, Amazon canopy and river, red-rock canyons, the walled
+  hilltop town and the Alps. Biome patches round each site end in crisp edges and the
+  ground carries a little relief and colour mottling.
+- **Night.** No monument glows as a whole any more (Golden Gate, Christ the Redeemer,
+  Luxor, the Golden Temple): only real lights glow (lamps, windows, beacons, candles), and
+  façades get a gentle warm uplight wash.
+- **Board.** Corner tiles lay their text out inside the corner slab's own shape, so the
+  Departure Gate's lines fit. Ownership pennants are 50 % larger, with a swallow-tail
+  banner. Owner Tile Glow (Live Settings, off by default) is a soft owner-coloured tint and
+  a feathered border on owned tiles. Hologram labels (Live Settings) float upright just
+  above each nearby tile's outer edge and face inward, towards the centre park, in 3rd and
+  1st person.
+- **Overview camera without right-click.** Left-drag or one finger pans the table (no
+  longer tied to the globe; you can pan out over the horizon), the wheel and a pinch zoom
+  smoothly, two fingers twist to rotate and slide up or down to tilt, and Shift + drag
+  orbits. A compact pad at the bottom right rotates and tilts (click or hold; Enter and
+  Space work too). A middle- or right-drag still orbits for mouse users who prefer it.
+- **Centre park.** A gravel promenade now circles the hedges with flower borders, clipped
+  topiary in planters where the paths cross it, benches and park lamps, an avenue of
+  broadleaf and cherry trees behind the benches, mixed groves with open glades out to the
+  pit wall and a few cherries inside the hedge ring; all instanced or baked, and all inside
+  the pit wall.
+- **Moon.** Half the old size (about 2.5° across), with a recrafted surface: ragged maria,
+  fine regolith grain and about 1,400 craters with a power-law size spread that read as
+  soft bowls and rims at the terminator instead of dark dots; fresh craters brighten their
+  rims and ejecta, and Tycho, Copernicus, Kepler and Aristarchus keep their rays.
+
+## Patch 6: Globe cameras and view resets
+
+- **Globe view, 3D** (`prefs.camera3d: 'globe'`). The camera is anchored just above the
+  top of the atlas globe in the sunken park and looks outward at the ring of tiles,
+  monuments and horizons. Only the look changes: turn round and round (past 360°, as
+  often as you like), look up or down, rise up the y-axis (up to 9 units above the globe)
+  and zoom (field of view 16°–80°). Drag or one finger turns and looks, the wheel or a
+  pinch zooms, a twist turns. Keys: ← → turn, ↑ ↓ look, Shift + ↑ ↓ (or Page Up / Down)
+  rise and sink, + / − zoom; WASD still strolls your token. A pad at the bottom right
+  does the same (hold to keep going). The view starts facing the side at the top of the
+  overview and glides there from any other camera along a raised path. It keeps the
+  overview's bold tile print and map pins.
+- **Globe view, 2D** (`prefs.camera2d: 'globe'`, next to *Flat* at the top left of the
+  2D board). The same idea on the Tactical Board: you stand on the board centre and look
+  outward, so the very same SVG board tilts away with a little CSS perspective (a real
+  eye position above the centre, `ui/board/useGlobeView2D.js`). Same controls and keys,
+  its own pad; tiles stay clickable. *Flat* is the classic top-down board.
+- **Resets.** Picking the camera that is already showing (Overview, Globe, 3rd Person,
+  1st Person, Flat or Globe in 2D), or the 2D / 3D switch that is already on, sends that
+  view back to its starting pose; the ⟲ buttons do the same. Globe views turn back the
+  short way, so a reset never unwinds the spins.
+- **Hand-walked rolls.** In a Globe view the arrow keys steer the camera, so Space takes
+  a step (Enter still walks the whole way).
 
 ## Balance note
 

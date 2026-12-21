@@ -8,23 +8,32 @@
    The table stays mounted while the 2D board is shown, with its render loop
    stopped, so switching back is instant.
 
-   Patch 2: the world waits for public/models/manifest.json (a tiny file)
-   before it is built, so landmarks listed there start as stand-ins that a
-   .glb replaces; the Ownership Map toggle tints the 3D tiles too.
+   Patch 2: the Ownership Map toggle tints the 3D tiles too.
 
    Patch 4A: the walk path, the glowing deck pedestal (click to draw) and
    the street-view hologram labels are passed through to the world.
+
+   Patch 4B: no model manifest any more (the whole world is procedural, so
+   it builds at once); zero right-click Overview controls with a compact
+   rotate / tilt pad; Live Settings (Owner Tile Glow, Hologram Labels,
+   Shadows) reach the world through setView().
+
+   Patch 6: a Globe camera, anchored on top of the park's atlas globe and
+   looking outward (turn past 360°, look up and down, rise, zoom; drag, the
+   wheel, the arrow keys or its pad). Picking the camera that is already
+   showing again, or the 3D switch while 3D shows (resetSignal), sends that
+   view back to its starting pose.
    ============================================================================ */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createWorld, webglAvailable } from '../../world/createWorld.js';
 import { EMOTE_LABELS, TILE_EMOTES } from '../../world/emotes.js';
-import { loadManifest } from '../../world/models/modelLoader.js';
 import SegmentedControl from '../common/SegmentedControl.jsx';
 import RoamJoystick from './RoamJoystick.jsx';
 
 const CAMERA_MODES = [
-  { id: 'overview', label: 'Overview', hint: 'Drag to orbit · scroll to zoom · right-drag to pan', touchHint: 'Drag to orbit · pinch to zoom · two fingers to pan' },
+  { id: 'overview', label: 'Overview', hint: 'Drag to move · right-drag to rotate and tilt · scroll to zoom · double-click to fly there', touchHint: 'Drag to pan · pinch to zoom · twist to rotate · two-finger slide to tilt' },
+  { id: 'globe', label: 'Globe', hint: 'On top of the globe · drag or ← → to turn · ↑ ↓ to look · Shift+↑ ↓ to rise · scroll or + − to zoom', touchHint: 'On top of the globe · drag to look round · pinch to zoom · pad to rise' },
   { id: 'third', label: '3rd Person', hint: 'Behind your token · drag to look around · WASD, arrows or a click on your tile to stroll', touchHint: 'Behind your token · drag to look · joystick or a tap to stroll' },
   { id: 'first', label: '1st Person', hint: 'At eye level · drag to look up at the monument · WASD or arrows to stroll', touchHint: 'At eye level · drag to look up · joystick to stroll' },
 ];
@@ -47,6 +56,28 @@ const SHADOW_OPTIONS = [
   { id: 'off', label: 'Off', title: 'No shadows: lighter on older devices' },
 ];
 
+/** Patch 4B: the compact rotate / tilt pad (radians per press; holding keeps turning). */
+const VIEW_PAD = [
+  { id: 'left', icon: '↺', label: 'Rotate left', step: { azimuth: -0.2 } },
+  { id: 'up', icon: '⤒', label: 'Tilt up (towards the horizon)', step: { polar: 0.1 } },
+  { id: 'down', icon: '⤓', label: 'Tilt down (top-down)', step: { polar: -0.1 } },
+  { id: 'right', icon: '↻', label: 'Rotate right', step: { azimuth: 0.2 } },
+];
+
+/** Patch 6: the Globe pad: turn, look up / down, rise / sink, zoom (field of view factor). */
+const GLOBE_PAD = [
+  { id: 'left', icon: '↺', label: 'Turn left', step: { yaw: 0.22 } },
+  { id: 'right', icon: '↻', label: 'Turn right', step: { yaw: -0.22 } },
+  { id: 'lookUp', icon: '⤒', label: 'Look up', step: { pitch: 0.07 } },
+  { id: 'lookDown', icon: '⤓', label: 'Look down', step: { pitch: -0.07 } },
+  { id: 'rise', icon: '▲', label: 'Rise (up the y-axis)', step: { height: 0.6 } },
+  { id: 'sink', icon: '▼', label: 'Sink back towards the globe', step: { height: -0.6 } },
+  { id: 'zoomIn', icon: '+', label: 'Zoom in', step: { zoom: 1 / 1.12 } },
+  { id: 'zoomOut', icon: '−', label: 'Zoom out', step: { zoom: 1.12 } },
+];
+/** A held pad button repeats a third of its step every 50 ms (zoom as a factor). */
+const holdStep = (step) => Object.fromEntries(Object.entries(step).map(([k, v]) => [k, k === 'zoom' ? v ** 0.3 : v * 0.3]));
+
 const coarsePointer = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 
 /**
@@ -59,7 +90,8 @@ const coarsePointer = () => typeof window !== 'undefined' && Boolean(window.matc
  * @param {(index:number)=>void} props.onSelectTile
  * @param {number} props.gateBonus current Departure Gate allowance
  * @param {boolean} props.active whether the 3D table is on screen
- * @param {'overview'|'third'|'first'} props.cameraMode
+ * @param {'overview'|'globe'|'third'|'first'} props.cameraMode
+ * @param {number} [props.resetSignal] bumps when the current view should go back to its starting pose
  * @param {boolean} [props.ownershipMap] tint owned tiles in their owner's colour (Overview)
  * @param {boolean} props.shadows
  * @param {(mode:string)=>void} props.onSetCamera
@@ -91,6 +123,7 @@ export default function Board3D({
   drawDeck = null,
   onDeckClick,
   holoLabels = true,
+  resetSignal = 0,
 }) {
   const hostRef = useRef(null);
   const worldRef = useRef(null);
@@ -101,9 +134,8 @@ export default function Board3D({
   const [contextLost, setContextLost] = useState(false);
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
   const [touch] = useState(coarsePointer);
-  const [manifest, setManifest] = useState(null);
   const [skyInfo, setSkyInfo] = useState(null);
-  // The latest props, for the moment the world is built (after the manifest arrives).
+  // The latest props, for the moment the world is built.
   const latest = useRef(null);
 
   useEffect(() => {
@@ -116,18 +148,8 @@ export default function Board3D({
     latest.current = { game, display, viewerId, followId, selectedTile, gateBonus, cameraMode, shadows, ownershipMap, path, drawDeck, holoLabels, run: active && visible && !contextLost };
   });
 
-  // The model manifest first (one small request; a missing file means "no models").
-  useEffect(() => {
-    let live = true;
-    loadManifest().then((m) => live && setManifest(m));
-    return () => {
-      live = false;
-    };
-  }, []);
-
   // Build the world once per game; tear everything down on unmount.
   useEffect(() => {
-    if (!manifest) return undefined;
     if (!webglAvailable()) {
       unavailableRef.current?.('This browser can’t draw WebGL, so the 3D table is off.');
       return undefined;
@@ -143,7 +165,6 @@ export default function Board3D({
           onError: () => unavailableRef.current?.('The 3D table hit a graphics error on this device.'),
           onSky: setSkyInfo,
         },
-        { manifest },
       );
     } catch (err) {
       console.error('[tourist-trap] 3D world failed to start', err);
@@ -151,7 +172,7 @@ export default function Board3D({
       return undefined;
     }
     worldRef.current = built;
-    // Catch up with everything that changed while the manifest loaded.
+    // Start from the latest props (Live Settings included).
     const now = latest.current;
     if (now) {
       built.update(now.game, { display: now.display, viewerId: now.viewerId, followId: now.followId, selected: now.selectedTile, gateBonus: now.gateBonus, path: now.path, drawDeck: now.drawDeck });
@@ -175,7 +196,7 @@ export default function Board3D({
       worldRef.current = null;
       if (import.meta.env.DEV) delete window.__touristTrapWorld;
     };
-  }, [manifest]);
+  }, []);
 
   // Pause the render loop while the tab is in the background.
   useEffect(() => {
@@ -196,7 +217,38 @@ export default function Board3D({
     worldRef.current?.setView({ camera: modeOf(cameraMode), shadows, ownershipMap, holoLabels });
   }, [cameraMode, shadows, ownershipMap, holoLabels]);
 
+  // Patch 4B: the rotate / tilt pad (click to nudge, hold to keep turning).
+  const holdRef = useRef(null);
+  const stopHold = useCallback(() => {
+    if (holdRef.current) clearInterval(holdRef.current);
+    holdRef.current = null;
+  }, []);
+  const startHold = useCallback(
+    (step) => {
+      stopHold();
+      worldRef.current?.nudge(step);
+      const repeat = holdStep(step);
+      holdRef.current = setInterval(() => worldRef.current?.nudge(repeat), 50);
+    },
+    [stopHold],
+  );
+  useEffect(() => stopHold, [stopHold]);
+
+  // Patch 6: the 3D switch picked again while 3D shows resets the current view.
+  const resetSeen = useRef(resetSignal);
+  useEffect(() => {
+    if (resetSignal === resetSeen.current) return;
+    resetSeen.current = resetSignal;
+    worldRef.current?.resetView();
+  }, [resetSignal]);
+
   const mode = CAMERA_MODES.find((m) => m.id === modeOf(cameraMode)) ?? CAMERA_MODES[0];
+  // Picking the camera already showing sends it back to its starting pose.
+  const pickCamera = (id) => {
+    if (id === mode.id) worldRef.current?.resetView();
+    else onSetCamera(id);
+  };
+  const pad = mode.id === 'overview' ? VIEW_PAD : mode.id === 'globe' ? GLOBE_PAD : null;
   const canRoam = Boolean(viewerId) && game.status === 'playing';
 
   return (
@@ -207,7 +259,7 @@ export default function Board3D({
 
       <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1.5">
         <div className="pointer-events-auto">
-          <SegmentedControl label="Camera" options={CAMERA_MODES} value={mode.id} onChange={onSetCamera} />
+          <SegmentedControl label="Camera" options={CAMERA_MODES} value={mode.id} onChange={pickCamera} />
         </div>
         <span className="hidden rounded-md bg-[#0B0D11]/70 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#94A3B8] sm:block">
           {touch ? mode.touchHint : mode.hint}
@@ -224,17 +276,51 @@ export default function Board3D({
         )}
       </div>
 
-      <div className="absolute bottom-2 right-2 flex items-center gap-1">
-        <SegmentedControl label="Shadows" prefix="Shadows" options={SHADOW_OPTIONS} value={shadows ? 'high' : 'off'} onChange={(id) => onSetShadows(id === 'high')} />
-        <button
-          type="button"
-          onClick={() => worldRef.current?.resetView()}
-          aria-label="Reset view"
-          title="Reset view"
-          className="h-8 w-8 rounded-lg border border-[#2A303B] bg-[#181C22]/90 text-sm text-[#CBD5E1] backdrop-blur hover:border-[#5EEAD4]/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]/70"
-        >
-          ⟲
-        </button>
+      <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1">
+        {pad && (
+          <div
+            role="group"
+            aria-label={mode.id === 'globe' ? 'Turn, tilt, rise and zoom the globe view' : 'Rotate and tilt the view'}
+            className="flex items-center gap-0.5 rounded-lg border border-[#2A303B] bg-[#181C22]/90 p-0.5 backdrop-blur"
+          >
+            {pad.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                aria-label={b.label}
+                title={b.label}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  startHold(b.step);
+                }}
+                onPointerUp={stopHold}
+                onPointerLeave={stopHold}
+                onPointerCancel={stopHold}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    worldRef.current?.nudge(b.step);
+                  }
+                }}
+                className="h-7 w-7 rounded-md text-sm text-[#CBD5E1] hover:bg-[#1E2229] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]/70"
+              >
+                <span aria-hidden="true">{b.icon}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center gap-1">
+          <SegmentedControl label="Shadows" prefix="Shadows" options={SHADOW_OPTIONS} value={shadows ? 'high' : 'off'} onChange={(id) => onSetShadows(id === 'high')} />
+          <button
+            type="button"
+            onClick={() => worldRef.current?.resetView()}
+            aria-label="Reset view"
+            title="Reset view (or pick the camera again)"
+            className="h-8 w-8 rounded-lg border border-[#2A303B] bg-[#181C22]/90 text-sm text-[#CBD5E1] backdrop-blur hover:border-[#5EEAD4]/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]/70"
+          >
+            ⟲
+          </button>
+        </div>
       </div>
 
       {onEmote && (

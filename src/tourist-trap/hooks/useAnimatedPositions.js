@@ -5,16 +5,19 @@
    other move (flight, gondola, jail, swap, fast-travel …) lands in one beat.
    When the queue runs dry the display settles on the true positions, which
    covers loaded games, swaps and anything skipped.
+   Patch 4C: slower, board-game hops (config/pacing.js), and a piece only
+   starts to move once the dice have settled.
    ============================================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PACE } from '../config/pacing.js';
 import { HOP_MS } from './botPacing.js';
 
 /** Move kinds that walk the track tile by tile. */
 export const STEP_KINDS = new Set(['walk', 'back', 'bus', 'taxi']);
 
 /** Pause after a one-beat move (flight, gondola, teleport …). */
-export const JUMP_MS = 460;
+export const JUMP_MS = PACE.jumpMs;
 
 /**
  * @param {object} game engine state
@@ -30,6 +33,8 @@ export function useAnimatedPositions(game) {
   const queue = useRef([]);
   const timer = useRef(null);
   const lastSeq = useRef(game.moves.length ? game.moves[game.moves.length - 1].seq : 0);
+  // When the newest roll was first seen: moves wait until its dice have settled.
+  const roll = useRef({ seq: game.lastRoll?.seq ?? 0, at: 0 });
   const actualRef = useRef(actual);
   useEffect(() => {
     actualRef.current = actual;
@@ -59,6 +64,8 @@ export function useAnimatedPositions(game) {
   }, []);
 
   useEffect(() => {
+    const rollSeq = game.lastRoll?.seq ?? 0;
+    if (rollSeq > roll.current.seq) roll.current = { seq: rollSeq, at: Date.now() };
     const fresh = game.moves.filter((m) => m.seq > lastSeq.current);
     if (fresh.length) {
       lastSeq.current = fresh[fresh.length - 1].seq;
@@ -67,8 +74,11 @@ export function useAnimatedPositions(game) {
         else queue.current.push({ playerId: m.playerId, index: m.path[m.path.length - 1], kind: m.kind });
       }
     }
-    if (!timer.current) pump();
-  }, [game.moves, actual, pump]);
+    if (timer.current) return;
+    const settle = roll.current.at + PACE.diceSettleMs - Date.now();
+    if (fresh.length && settle > 0) timer.current = setTimeout(pump, settle);
+    else pump();
+  }, [game.moves, game.lastRoll, actual, pump]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
   return display;

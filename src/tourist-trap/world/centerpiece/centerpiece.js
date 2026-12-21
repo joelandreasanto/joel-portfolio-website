@@ -12,6 +12,10 @@
      • lit bollards along the paths and lanterns at the foot of the steps,
      • cypress and olive clusters in the pit's corners, on the garden floor
        strictly inside the pit wall (Patch 3),
+     • Patch 4B: a gravel promenade round the hedges with flower borders,
+       clipped topiary, benches and park lamps, an avenue of broadleaf and
+       cherry trees behind it and mixed groves with open glades on the outer
+       lawn, all on the garden floor inside the pit wall,
      • the Boarding Pass and Travel Diary decks on turned stone pedestals
        (Patch 4A: the deck to draw from glows and takes the click)
        (each stack is as tall as the cards left to draw).
@@ -146,6 +150,12 @@ function turned(points, material, segments = 32) {
   return new THREE.Mesh(geo, material);
 }
 
+const GLOBE_PLINTH = 0.58 + 1.3;
+const GLOBE_R = 3.1;
+const GLOBE_LEG = 1.25;
+/** Patch 6: the top of the atlas globe above the garden floor (the Globe camera sits just above it). */
+export const GLOBE_TOP = 0.02 + GLOBE_PLINTH + GLOBE_LEG + GLOBE_R * 2;
+
 /** The antique atlas globe on a sculpted plinth: stepped base, fluted drum, brass collar and claw legs. */
 function globe() {
   const g = new THREE.Group();
@@ -179,10 +189,10 @@ function globe() {
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 0.58 + 1.12;
   g.add(collar);
-  const top = 0.58 + 1.3;
+  const top = GLOBE_PLINTH;
   // Three curved claw legs up to the horizon ring.
-  const R = 3.1;
-  const legH = 1.25;
+  const R = GLOBE_R;
+  const legH = GLOBE_LEG;
   const centerY = top + legH + R;
   for (let i = 0; i < 3; i += 1) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
@@ -295,6 +305,28 @@ function lantern() {
   return g;
 }
 
+/** Patch 4B: a slim park lamp post with a frosted globe (the glow material is shared). */
+function parkLamp(x, z, glow) {
+  const g = new THREE.Group();
+  const iron = darkBrass();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.26, 10), iron);
+  base.position.y = 0.13;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.05, 8), iron);
+  post.position.y = 1.28;
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.1, 10), iron);
+  collar.position.y = 2.33;
+  const globeLamp = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), glow);
+  globeLamp.position.y = 2.55;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.12, 10), iron);
+  cap.position.y = 2.78;
+  g.add(base, post, collar, globeLamp, cap);
+  g.position.set(x, FLOOR_Y, z);
+  g.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
+  return g;
+}
+
 /** Clipped hedge height and thickness (world units). */
 const HEDGE_H = 0.62;
 const HEDGE_W = 0.62;
@@ -359,9 +391,6 @@ function scatterFlowers(beds, rand) {
 /**
  * @param {ReturnType<import('../layout.js').buildLayout>} layout
  */
-/**
- * @param {ReturnType<import('../layout.js').buildLayout>} layout
- */
 export function createCenterpiece(layout) {
   const group = new THREE.Group();
   group.name = 'pit';
@@ -402,6 +431,8 @@ export function createCenterpiece(layout) {
   group.add(lawn);
 
   const mosaicR = Math.min(4.8, floorApothem * 0.34);
+  /** The deck pedestals stand on two paths, either side of the globe. */
+  const pedR = mosaicR + 1.6;
   const floorMat = new THREE.MeshStandardMaterial({ map: paintMosaic(), roughness: 0.85 });
   const mosaicGeo = new THREE.CircleGeometry(mosaicR, 64);
   mosaicGeo.rotateX(-Math.PI / 2);
@@ -461,10 +492,6 @@ export function createCenterpiece(layout) {
       group.add(b);
     }
   }
-  const flowers = scatterFlowers(beds, rand);
-  flowers.position.y = FLOOR_Y;
-  group.add(flowers);
-
   // Bollards line every path; lanterns stand at the foot of the steps at each pit corner.
   const glow = nightGlow(0x3a2a14, { peak: 2.4, color: 0xffc06a });
   for (const a of pathAngles) {
@@ -522,6 +549,150 @@ export function createCenterpiece(layout) {
       if (insideFloor(x, z, crown)) rimPlacements.push({ type, x, y: FLOOR_Y - 0.02, z, s, ry: rand() * Math.PI * 2 });
     }
   }
+  // Patch 4B: the park comes back to life. Phase 4–4A left a wide bare lawn between the hedge ring
+  // and the pit wall; now a gravel promenade circles the hedges, lined with flower borders, topiary,
+  // benches and park lamps, and an avenue and groves of trees fill the outer lawn. Everything stays
+  // on the garden floor inside the pit wall, clear of the paths, the corner clusters and the decks.
+  const pathClear = (x, z) => {
+    const r = Math.hypot(x, z);
+    const t = Math.atan2(x, z);
+    let best = Infinity;
+    for (const a of pathAngles) {
+      const d = t - a;
+      if (Math.cos(d) > 0) best = Math.min(best, r * Math.abs(Math.sin(d)));
+    }
+    return best;
+  };
+  const deckClear = (x, z) => Math.min(Math.hypot(x - pedR, z), Math.hypot(x + pedR, z));
+  const ringR = hedgeR + HEDGE_W / 2 + 2.1;
+  const promenade = new THREE.Mesh(new THREE.RingGeometry(ringR - 0.6, ringR + 0.6, 160, 1).rotateX(-Math.PI / 2), parkStone([198, 180, 150]));
+  promenade.position.y = FLOOR_Y + 0.016;
+  promenade.receiveShadow = true;
+  group.add(promenade);
+  // A thin stone edging on both sides of the promenade.
+  for (const r of [ringR - 0.62, ringR + 0.62]) {
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 4, 160), parkStone([160, 142, 116]));
+    edge.rotation.x = Math.PI / 2;
+    edge.position.y = FLOOR_Y + 0.03;
+    group.add(edge);
+  }
+  const around = (r, step, fn) => {
+    const count = Math.max(8, Math.round((Math.PI * 2 * r) / step));
+    for (let i = 0; i < count; i += 1) {
+      const a = ((i + 0.5) / count) * Math.PI * 2;
+      fn(Math.sin(a) * r, Math.cos(a) * r, a);
+    }
+  };
+  // Flower borders between the hedges and the promenade (soil ellipses along the arc).
+  const borderR = (hedgeR + HEDGE_W / 2 + ringR - 0.6) / 2;
+  around(borderR, 2.7, (x, z, a) => {
+    if (pathClear(x, z) < 2.1) return;
+    const bed = { x, z, rx: 1.05, rz: 0.42, yaw: a };
+    beds.push(bed);
+    const soil = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), soilMat);
+    soil.scale.set(bed.rx, 1, bed.rz);
+    soil.rotation.y = a;
+    soil.position.set(x, FLOOR_Y + 0.025, z);
+    soil.receiveShadow = true;
+    group.add(soil);
+  });
+  // Clipped topiary in stone planters: cones where every path crosses the promenade, spheres
+  // where it meets the mosaic (except beside the deck pedestals).
+  const planterMat = parkStone([206, 188, 160]);
+  const topiaryMat = foliage(0x2c5526);
+  const topiary = (x, z, cone) => {
+    const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.34, 14), planterMat);
+    planter.position.set(x, FLOOR_Y + 0.17, z);
+    const crown = cone ? new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.25, 16), topiaryMat) : new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 2), topiaryMat);
+    crown.position.set(x, FLOOR_Y + (cone ? 0.34 + 0.62 : 0.34 + 0.32), z);
+    for (const m of [planter, crown]) {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    }
+  };
+  for (const a of pathAngles) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    for (const side of [-1, 1]) {
+      for (const r of [ringR - 0.95, ringR + 0.95]) topiary(s * r + c * 0.95 * side, c * r - s * 0.95 * side, true);
+      const r = mosaicR + 0.9;
+      const x = s * r + c * 0.95 * side;
+      const z = c * r - s * 0.95 * side;
+      if (deckClear(x, z) > 1.9) topiary(x, z, false);
+    }
+  }
+  // Benches along the promenade's outer edge, backs to the avenue, facing the globe.
+  const benchSpots = [];
+  around(ringR + 1.05, 7.5, (x, z, a) => {
+    if (pathClear(x, z) < 2.6) return;
+    const b = bench();
+    b.position.set(x, FLOOR_Y, z);
+    b.rotation.y = a + Math.PI;
+    group.add(b);
+    benchSpots.push({ x, z });
+  });
+  // Park lamps along the promenade's inner edge (one shared glow material, baked together).
+  const lampGlow = nightGlow(0x3a2a14, { peak: 2.4, color: 0xffc27a });
+  around(ringR - 0.95, 6.2, (x, z) => {
+    if (pathClear(x, z) < 1.8) return;
+    group.add(parkLamp(x, z, lampGlow));
+  });
+  // An avenue of broadleaf trees and cherries behind the benches.
+  const taken = [...rimPlacements.map((p) => ({ x: p.x, z: p.z, r: p.type === 'olive' ? 1.6 * p.s : 0.7 })), ...benchSpots.map((b) => ({ x: b.x, z: b.z, r: 0.6 }))];
+  const free = (x, z, r) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > t.r + r);
+  let alt = 0;
+  around(ringR + 2.5, 3.6, (x, z) => {
+    const type = alt % 3 === 2 ? 'cherry' : 'broadleaf';
+    alt += 1;
+    const s = 0.5 + rand() * 0.12;
+    const crown = type === 'cherry' ? 0.95 : 1.05;
+    if (pathClear(x, z) < crown + 0.9 || !insideFloor(x, z, crown + 0.4) || !free(x, z, crown * 0.6)) return;
+    rimPlacements.push({ type, x, y: FLOOR_Y - 0.02, z, s, ry: rand() * Math.PI * 2 });
+    taken.push({ x, z, r: crown });
+  });
+  // Groves on the outer lawn: seeded dart-throwing, mixed species, glades left open.
+  const GROVE = [['broadleaf', 0.38, 1.1], ['cypress', 0.22, 0.45], ['olive', 0.2, 0.95], ['cherry', 0.2, 1.0]];
+  const reach = floorApothem / Math.cos(Math.PI / n);
+  const target = Math.round(((reach * reach) / 10) * (n === 4 ? 0.7 : 1));
+  for (let tries = 0, placed = 0; tries < target * 30 && placed < target; tries += 1) {
+    const a = rand() * Math.PI * 2;
+    const r = ringR + 4.2 + rand() * (reach - ringR - 4.2);
+    const x = Math.sin(a) * r;
+    const z = Math.cos(a) * r;
+    // Glades: a low-frequency mask keeps a few open meadows between the groves.
+    if (Math.sin(a * 3 + 1.3) * Math.cos(r * 0.21) > 0.45) continue;
+    let pick = rand();
+    let spec = GROVE[0];
+    for (const g of GROVE) {
+      spec = g;
+      pick -= g[1];
+      if (pick <= 0) break;
+    }
+    const [type, , crown0] = spec;
+    const s = 0.42 + rand() * 0.24;
+    const crown = crown0 * (s / 0.5);
+    if (pathClear(x, z) < crown + 0.8 || !insideFloor(x, z, crown + 0.45) || !free(x, z, crown * 0.75)) continue;
+    rimPlacements.push({ type, x, y: FLOOR_Y - 0.02, z, s, ry: rand() * Math.PI * 2 });
+    taken.push({ x, z, r: crown });
+    placed += 1;
+  }
+  // A few cherries in the lawn inside the hedge ring, between the inner beds and the benches.
+  for (let i = 0; i < pathCount; i += 1) {
+    const span = (Math.PI * 2) / pathCount;
+    for (const f of [0.3, 0.7]) {
+      const a = pathAngles[i] + span * f;
+      const r = mosaicR + (hedgeR - mosaicR) * 0.74;
+      const x = Math.sin(a) * r;
+      const z = Math.cos(a) * r;
+      if (pathClear(x, z) < 1.9 || deckClear(x, z) < 2.4) continue;
+      rimPlacements.push({ type: 'cherry', x, y: FLOOR_Y - 0.02, z, s: 0.4 + rand() * 0.06, ry: rand() * Math.PI * 2 });
+    }
+  }
+  const flowers = scatterFlowers(beds, rand);
+  flowers.position.y = FLOOR_Y;
+  group.add(flowers);
+
   const rimTrees = buildPropInstances(rimPlacements);
   group.add(rimTrees.group);
 
@@ -532,7 +703,6 @@ export function createCenterpiece(layout) {
   // Deck pedestals on two of the paths, either side of the globe.
   const decks = {};
   const deckFaces = [];
-  const pedR = mosaicR + 1.6;
   for (const [deck, sign] of [['boardingPass', -1], ['travelDiary', 1]]) {
     const ped = new THREE.Group();
     const column = turned(

@@ -6,6 +6,12 @@
    Labels fade in with the ground camera and with distance, never render in
    the Overview, and repaint only when what they say changes. Built lazily
    the first time they show; switched with the Live Settings toggle.
+
+   Patch 4B: sleek, crisp panels instead of camera-facing sprites: each one
+   hovers above its tile's outer edge, upright and facing inward towards
+   the centre park, so a traveler standing on the board reads it squarely
+   (and the oversized floor print never has to be read at eye level). A
+   finer 1024 px print, a thin teal rim and a soft translucent glass body.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -14,62 +20,65 @@ import { tilePreview, tileTitle } from '../../engine/previews.js';
 import { TILE_TOP } from '../layout.js';
 import { makeCanvas } from '../textures.js';
 
-const W = 512;
-const H = 168;
-const HEIGHT = 1.55; // above the tile top, clear of tokens and kiosks
+const W = 1024;
+const H = 300;
+const HEIGHT = 0.95; // above the tile top at its outer edge, clear of tokens and kiosks
 const NEAR = 9; // fully visible within this distance of the camera
 const FAR = 24; // gone beyond this
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
 
 function paintLabel(ctx, { title, line, ownerColor }) {
   ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.scale(2, 300 / 168);
   const r = 26;
   ctx.beginPath();
   ctx.moveTo(r, 8);
-  ctx.arcTo(W - 8, 8, W - 8, H - 8, r);
-  ctx.arcTo(W - 8, H - 8, 8, H - 8, r);
-  ctx.arcTo(8, H - 8, 8, 8, r);
-  ctx.arcTo(8, 8, W - 8, 8, r);
+  ctx.arcTo(504, 8, 504, 160, r);
+  ctx.arcTo(504, 160, 8, 160, r);
+  ctx.arcTo(8, 160, 8, 8, r);
+  ctx.arcTo(8, 8, 504, 8, r);
   ctx.closePath();
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, 'rgba(10, 40, 44, 0.78)');
-  bg.addColorStop(1, 'rgba(6, 22, 28, 0.7)');
+  const bg = ctx.createLinearGradient(0, 0, 0, 168);
+  bg.addColorStop(0, 'rgba(10, 40, 44, 0.6)');
+  bg.addColorStop(1, 'rgba(6, 22, 28, 0.5)');
   ctx.fillStyle = bg;
   ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(94, 234, 212, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.9)';
   ctx.stroke();
   // scanlines: the hologram look
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = 'rgba(94, 234, 212, 0.06)';
-  for (let y = 10; y < H; y += 6) ctx.fillRect(0, y, W, 2);
+  ctx.fillStyle = 'rgba(94, 234, 212, 0.05)';
+  for (let y = 10; y < 168; y += 6) ctx.fillRect(0, y, 512, 1);
   ctx.restore();
   if (ownerColor) {
     ctx.fillStyle = ownerColor;
-    ctx.fillRect(30, H - 34, 14, 14);
+    ctx.fillRect(30, 134, 14, 14);
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#E6FFFB';
   let size = 50;
   ctx.font = `700 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
-  while (ctx.measureText(title).width > W - 60 && size > 26) {
+  while (ctx.measureText(title).width > 452 && size > 26) {
     size -= 2;
     ctx.font = `700 ${size}px system-ui, -apple-system, Segoe UI, sans-serif`;
   }
   ctx.shadowColor = 'rgba(94, 234, 212, 0.9)';
   ctx.shadowBlur = 12;
-  ctx.fillText(title, W / 2, 62);
+  ctx.fillText(title, 256, 62);
   ctx.shadowBlur = 0;
   size = 32;
   ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-  while (ctx.measureText(line).width > W - 90 && size > 18) {
+  while (ctx.measureText(line).width > 422 && size > 18) {
     size -= 2;
     ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   }
   ctx.fillStyle = '#99F6E4';
-  ctx.fillText(line, W / 2 + (ownerColor ? 10 : 0), 122);
+  ctx.fillText(line, 256 + (ownerColor ? 10 : 0), 122);
+  ctx.restore();
 }
 
 /**
@@ -91,12 +100,13 @@ export function createHoloLabels(layout) {
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
-      const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, fog: false, toneMapped: false, opacity: 0 });
-      const sprite = new THREE.Sprite(material);
-      const width = Math.min(3, Math.max(1.8, tile.width * 0.62));
-      sprite.scale.set(width, (width * H) / W, 1);
-      // A little toward the tile's outer edge, so the token in front stays clear.
-      sprite.position.set(tile.center.x + tile.outward.x * tile.depth * 0.18, TILE_TOP + HEIGHT, tile.center.z + tile.outward.z * tile.depth * 0.18);
+      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, fog: false, toneMapped: false, opacity: 0, side: THREE.FrontSide });
+      const width = Math.min(3.4, Math.max(1.6, tile.width * 0.8));
+      const sprite = new THREE.Mesh(new THREE.PlaneGeometry(width, (width * H) / W), material);
+      // Over the tile's outer edge, upright, facing inward towards the centre park.
+      const edge = tile.depth * 0.46;
+      sprite.position.set(tile.center.x + tile.outward.x * edge, TILE_TOP + HEIGHT + (width * H) / W / 2, tile.center.z + tile.outward.z * edge);
+      sprite.rotation.y = Math.atan2(-tile.outward.x, -tile.outward.z);
       sprite.renderOrder = 10;
       group.add(sprite);
       return { sprite, ctx, texture, key: '' };
@@ -148,6 +158,7 @@ export function createHoloLabels(layout) {
       if (!built) return;
       for (const entry of built) {
         entry.texture.dispose();
+        entry.sprite.geometry.dispose();
         entry.sprite.material.dispose();
       }
       group.clear();

@@ -10,8 +10,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { playerColorHex } from '../../config/theme.js';
+import { PACE } from '../../config/pacing.js';
 
-const SHOW_MS = 4500;
+const SHOW_MS = PACE.incomeToastMs;
 const MAX_TOASTS = 3;
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 

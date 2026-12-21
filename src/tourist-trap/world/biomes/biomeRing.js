@@ -27,7 +27,8 @@ import { ground } from '../materials.js';
 import { BIOME_TINTS, WATER_LEVEL, biomeOf } from '../terrain/ground.js';
 import { fbm2 } from '../terrain/noise.js';
 import { BIOME_PROPS, CLOUD_OPACITY, buildClouds, buildPropInstances } from './props.js';
-import { disposeTrees } from './trees.js';
+import { TREE_HEIGHTS, disposeTrees } from './trees.js';
+import { TREE_METRES, worldHeight } from '../scale.js';
 
 export { BIOME_TINTS, biomeOf };
 
@@ -85,6 +86,8 @@ function pickWeighted(weights, rand, treesOnly) {
 function ringOffsets(farEnd) {
   const list = [0, 0.25, 0.7, 1.4, 2.4, 3.6, 5, 6.5, 8.5, 11, 14];
   let o = 14;
+  // Patch 4B: rings every 2 units through the monument zone, so the pads' outer edge stays crisp.
+  while (o < ZONES.deepFront) list.push((o += 2));
   while (o < ZONES.horizon) list.push((o += 4));
   while (o < farEnd) list.push((o += 5));
   return list;
@@ -353,7 +356,12 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
         // Nothing grows on a natural wonder's base (its own trees are planted separately).
         const r = Math.hypot(x, z);
         if (inWedge(s.iv, x, z) && r > s.front - crown - 1) return false;
-      } else if (Math.hypot(x - s.anchor.x, z - s.anchor.z) < s.radius + crown + 0.8) return false;
+      }
+    }
+    // Patch 5A: monuments are packed freely round the board, so check every footprint.
+    for (const s of sites) {
+      if (!s?.circles) continue;
+      for (const c of s.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + crown + 0.8) return false;
     }
     return true;
   };
@@ -361,13 +369,16 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
   // ---- Foliage: near trees cast shadows, the horizon's do not (the shadow box never reaches them).
   const placements = [];
   const horizonPlacements = [];
-  const place = (type, x, z, s, ry, list = placements) => list.push({ type, x, y: groundAt(x, z) - 0.05, z, s, ry });
+  // Patch 5A: every tree at its species' real height on the world scale (scale.js).
+  const realScale = (type) => worldHeight(TREE_METRES[type] ?? 12) / (TREE_HEIGHTS[type] ?? 5);
+  const place = (type, x, z, s, ry, list = placements) => list.push({ type, x, y: groundAt(x, z) - 0.05, z, s: s * (TREE_LIKE.has(type) || type === 'bush' ? realScale(type) : 1), ry });
 
   // (1) Groves in Zones 2–3, each tree inside its owner's wedge, clear of sightlines and footprints.
   const randG = rng(board.size * 977 + layout.sides * 13);
-  const spacing = detail >= 1 ? 3.4 : 4.6;
+  // Patch 5A: real-sized trees, so many more of them, packed into dense woods.
+  const spacing = detail >= 1 ? 2.1 : 3.2;
   const outerR = layout.apothem + ZONES.deepBack;
-  const budget = Math.round(760 * detail);
+  const budget = Math.round(2600 * detail);
   let grown = 0;
   for (let gx = -outerR; gx <= outerR && grown < budget; gx += spacing) {
     for (let gz = -outerR; gz <= outerR && grown < budget; gz += spacing) {
@@ -380,7 +391,7 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
       }
       // Groves, not an even carpet: thicker further back.
       const mask = fbm2(x, z, 26, { seed: 71, octaves: 3 });
-      const want = THREE.MathUtils.smoothstep(mask, 0.42, 0.62) * (0.35 + 0.65 * THREE.MathUtils.smoothstep(o, ZONES.midFront, ZONES.deepFront + 20));
+      const want = THREE.MathUtils.smoothstep(mask, 0.46, 0.56) * (0.45 + 0.55 * THREE.MathUtils.smoothstep(o, ZONES.midFront, ZONES.deepFront + 20));
       if (randG() > want) continue;
       const { i } = ownerOf(x, z, o);
       const weights = BIOME_PROPS[biomeAt(i)] || BIOME_PROPS.zone_europe;
@@ -398,7 +409,7 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
 
   // (3) The horizon: each continent's woods on its own hills (Zone 4).
   const randH = rng(board.size * 131 + layout.sides);
-  const horizonBudget = Math.round(420 * detail);
+  const horizonBudget = Math.round(3200 * detail);
   const sideOf = (x, z) => {
     let best = 0;
     let bestD = -Infinity;
@@ -412,7 +423,7 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
     return best;
   };
   const midR = layout.apothem + ZONES.horizon + 40;
-  const tries = Math.round(((2 * Math.PI * midR) / 2.2) * detail);
+  const tries = Math.round(((2 * Math.PI * midR) / 0.22) * detail);
   let planted = 0;
   for (let k = 0; k < tries && planted < horizonBudget; k += 1) {
     const a = randH() * Math.PI * 2;
@@ -427,17 +438,20 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
     const z = dz * r;
     const zone = terrain.zones[side];
     const density = HORIZON_DENSITY[zone] ?? 0.5;
-    if (randH() > density * THREE.MathUtils.smoothstep(fbm2(x, z, 30, { seed: 73 }), 0.35, 0.6)) continue;
+    // Patch 5A: woods, not a sprinkle: dense where the forest mask is high, none elsewhere.
+    if (randH() > density * THREE.MathUtils.smoothstep(fbm2(x, z, 34, { seed: 73 }), 0.47, 0.55)) continue;
     const y = groundAt(x, z);
     if (y < WATER_LEVEL + 0.35) continue;
     // Not on cliffs or above the tree line, and never inside a town.
     const slope = Math.hypot(groundAt(x + 1, z) - y, groundAt(x, z + 1) - y);
-    if (slope > 0.75 || y > 15) continue;
+    // Patch 5A: a real tree line, and never on a horizon icon's cone.
+    if (slope > 0.6 || y > 24) continue;
+    if (terrain.iconWeight(x, z) > 0.02) continue;
     if (terrain.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 17)) continue;
     if (outsideBoard(layout, x, z) < ZONES.deepBack + 2) continue;
     const type = pickWeighted(HORIZON_PROPS[zone] || HORIZON_PROPS.europe, randH, true);
     if (!type) continue;
-    place(type, x, z, 1.4 + randH() * 0.8, randH() * Math.PI * 2, horizonPlacements);
+    place(type, x, z, 0.85 + randH() * 0.4, randH() * Math.PI * 2, horizonPlacements);
     planted += 1;
   }
   const nearProps = buildPropInstances(placements);
@@ -446,17 +460,8 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
     o.castShadow = false;
   });
   group.add(nearProps.group, farProps.group);
-  /** Both sets behave as one for .glb foliage swaps (world/models/modelLoader.js). */
   const props = {
     species: () => [...new Set([...nearProps.species(), ...farProps.species()])],
-    replaceSpecies(type, parts) {
-      const a = nearProps.replaceSpecies(type, parts);
-      const b = farProps.replaceSpecies(type, parts);
-      farProps.group.traverse((o) => {
-        o.castShadow = false;
-      });
-      return a || b;
-    },
     dispose() {
       nearProps.dispose();
       farProps.dispose();
@@ -478,7 +483,6 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
     groundAt,
     /** Radius of the monument band (the camera's shadow focus uses it). */
     bandOuter: layout.apothem + ZONES.hubBack,
-    /** For a .glb foliage model: swap a species (see world/models/modelLoader.js). */
     props,
     /** True where a tree may grow (outside every sightline corridor, footprint and wedge margin). */
     isClear,

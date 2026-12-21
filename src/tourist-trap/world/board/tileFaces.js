@@ -23,6 +23,10 @@
    Both atlases share one cell grid, so the tile geometry's UVs fit either
    one; corners repaint in the layout of the current mode. Every texture is
    sampled with the renderer's full anisotropy.
+
+   Patch 4B: corner prints are laid out inside each corner slab's real shape
+   (the hexagon's corners are kites, not squares), so the Departure Gate's
+   name and both amounts always fit inside the tile and never run off it.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -209,8 +213,61 @@ function paintStreetTile(ctx, tile, x, y, w, h, setColor) {
   ctx.restore();
 }
 
+/**
+ * Patch 4B: where a corner tile's print actually shows. Corner slabs are not squares (on the
+ * hexagon they are kites), and the square canvas is stretched over their bounding box, so text
+ * laid out for a square bled off the tile's edge. This maps the slab polygon into canvas space
+ * (0..1 both ways, y down) and answers how wide the slab is at any height.
+ * @returns {{chord:(y0:number, y1:number)=>{c:number, w:number}, top:number, bottom:number}}
+ */
+function cornerFrame(tile) {
+  const right = { x: tile.outward.z, z: -tile.outward.x };
+  const out = tile.outward;
+  let aMax = 0;
+  let bMax = 0;
+  for (const p of tile.face) {
+    aMax = Math.max(aMax, Math.abs((p.x - tile.center.x) * right.x + (p.z - tile.center.z) * right.z));
+    bMax = Math.max(bMax, Math.abs((p.x - tile.center.x) * out.x + (p.z - tile.center.z) * out.z));
+  }
+  // Same mapping as the slab's UVs (boardMesh.js): canvas x = xc, canvas y = yc.
+  const poly = tile.face.map((p) => ({
+    x: 0.5 + ((p.x - tile.center.x) * right.x + (p.z - tile.center.z) * right.z) / (2 * aMax),
+    y: 0.5 + ((p.x - tile.center.x) * out.x + (p.z - tile.center.z) * out.z) / (2 * bMax),
+  }));
+  const span = (y) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < poly.length; i += 1) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      if ((a.y - y) * (b.y - y) > 0 || a.y === b.y) continue;
+      const x = a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x);
+      lo = Math.min(lo, x);
+      hi = Math.max(hi, x);
+    }
+    return hi > lo ? { lo, hi } : { lo: 0.5, hi: 0.5 };
+  };
+  const chord = (y0, y1) => {
+    let lo = -Infinity;
+    let hi = Infinity;
+    for (let i = 0; i <= 6; i += 1) {
+      const sp = span(Math.min(0.999, Math.max(0.001, y0 + ((y1 - y0) * i) / 6)));
+      lo = Math.max(lo, sp.lo);
+      hi = Math.min(hi, sp.hi);
+    }
+    return { c: (lo + hi) / 2, w: Math.max(0.05, hi - lo) };
+  };
+  let widest = 0;
+  for (let i = 1; i < 50; i += 1) widest = Math.max(widest, span(i / 50).hi - span(i / 50).lo);
+  let top = 0;
+  let bottom = 1;
+  for (let i = 1; i < 50 && span(i / 50).hi - span(i / 50).lo < widest * 0.55; i += 1) top = i / 50;
+  for (let i = 49; i > 0 && span(i / 50).hi - span(i / 50).lo < widest * 0.55; i -= 1) bottom = i / 50;
+  return { chord, top, bottom, poly };
+}
+
 /** Paints a corner tile onto its own square canvas (street: finer type, double rule). */
-function paintCorner(canvas, tile, loungePool, gateBonus, mode = 'overview') {
+function paintCorner(canvas, tile, loungePool, gateBonus, mode = 'overview', frame = null) {
   const street = mode === 'street';
   const s = canvas.width;
   const ctx = canvas.getContext('2d');
@@ -218,35 +275,61 @@ function paintCorner(canvas, tile, loungePool, gateBonus, mode = 'overview') {
   ctx.fillStyle = PAPER_CORNER;
   ctx.fillRect(0, 0, s, s);
   const px = s / 256;
-  ctx.strokeStyle = 'rgba(30,36,48,0.4)';
-  ctx.lineWidth = (street ? 2 : 3) * px;
-  ctx.strokeRect(8 * px, 8 * px, s - 16 * px, s - 16 * px);
-  if (street) {
+  // Patch 4B: lay the print out inside the slab's real shape (see cornerFrame).
+  const top = frame ? frame.top + 0.04 : 0.1;
+  const bottom = frame ? frame.bottom - 0.03 : 0.92;
+  const span = Math.max(0.3, bottom - top);
+  const Y = (f) => top + ((f - 0.12) / 0.8) * span; // the square layout's 0.12 … 0.92 band → the slab's
+  const k0 = Math.min(1, span / 0.8);
+  /** Centre and usable width (px) for text from y (fraction) down `h` (fraction). */
+  const room = (y, h, cap) => {
+    const c = frame ? frame.chord(y, y + h) : { c: 0.5, w: 1 };
+    return { cx: c.c * s, w: Math.min(cap * s, c.w * s * 0.84) };
+  };
+  if (!frame) {
+    ctx.strokeStyle = 'rgba(30,36,48,0.4)';
+    ctx.lineWidth = (street ? 2 : 3) * px;
+    ctx.strokeRect(8 * px, 8 * px, s - 16 * px, s - 16 * px);
+  }
+  if (frame) {
+    // The print's border follows the slab's own outline, just inside its edge.
+    const inset = frame.poly.map((p) => ({ x: 0.5 + (p.x - 0.5) * 0.94, y: 0.5 + (p.y - 0.5) * 0.94 }));
+    ctx.strokeStyle = 'rgba(30,36,48,0.4)';
+    ctx.lineWidth = (street ? 2 : 3) * px;
+    ctx.beginPath();
+    inset.forEach((p, i) => (i ? ctx.lineTo(p.x * s, p.y * s) : ctx.moveTo(p.x * s, p.y * s)));
+    ctx.closePath();
+    ctx.stroke();
+  }
+  if (street && !frame) {
     ctx.strokeStyle = 'rgba(30,36,48,0.25)';
     ctx.lineWidth = 1 * px;
     ctx.strokeRect(13 * px, 13 * px, s - 26 * px, s - 26 * px);
   }
+  const g = room(Y(0.36) - 0.1 * k0, 0.2 * k0, 0.6);
+  const glyphR = Math.min(s * 0.22 * k0, g.w * 0.45);
   ctx.fillStyle = accent;
   ctx.globalAlpha = 0.18;
   ctx.beginPath();
-  ctx.arc(s / 2, s * 0.36, s * 0.22, 0, Math.PI * 2);
+  ctx.arc(g.cx, Y(0.36) * s, glyphR, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
-  drawGlyph(ctx, tile.glyph, s / 2, s * 0.36, s * (street ? 0.24 : 0.3), inkOf(accent), street ? 1.2 : 1.9);
-  drawText(ctx, tile.short, s / 2, s * 0.58, s * 0.84, s * (street ? 0.085 : 0.13), { weight: street ? 650 : 850, spacing: street ? 2 * px : 0 });
-  const k = street ? 0.75 : 1.1;
+  drawGlyph(ctx, tile.glyph, g.cx, Y(0.36) * s, glyphR * (street ? 1.1 : 1.36), inkOf(accent), street ? 1.2 : 1.9);
+  const nameSize = s * (street ? 0.085 : 0.13) * k0;
+  const n = room(Y(0.58), (nameSize * 2.2) / s, 0.84);
+  drawText(ctx, tile.short, n.cx, Y(0.58) * s, n.w, nameSize, { weight: street ? 650 : 850, spacing: street ? 2 * px : 0 });
+  const k = (street ? 0.75 : 1.1) * k0;
+  const opts = { weight: street ? 600 : 750, family: MONO, color: inkOf(accent) };
   if (tile.kind === 'departureGate') {
     // Both amounts on their own lines: the allowance for passing, double for an exact landing.
-    const opts = { weight: street ? 600 : 750, family: MONO, color: inkOf(accent) };
-    drawText(ctx, `Pass $${gateBonus}`, s / 2, s * 0.73, s * 0.84, s * 0.08 * k, opts);
-    drawText(ctx, `Land exactly $${gateBonus * DEPARTURE_EXACT_MULTIPLIER}`, s / 2, s * 0.83, s * 0.86, s * 0.07 * k, opts);
+    const a = room(Y(0.73), (s * 0.08 * k * 1.2) / s, 0.84);
+    drawText(ctx, `Pass $${gateBonus}`, a.cx, Y(0.73) * s, a.w, s * 0.08 * k, opts);
+    const b = room(Y(0.83), (s * 0.07 * k * 1.2) / s, 0.86);
+    drawText(ctx, `Land exactly $${gateBonus * DEPARTURE_EXACT_MULTIPLIER}`, b.cx, Y(0.83) * s, b.w, s * 0.07 * k, opts);
     return;
   }
-  drawText(ctx, cornerSubtitle(tile, loungePool, gateBonus), s / 2, s * 0.75, s * 0.84, s * 0.085 * k, {
-    weight: street ? 600 : 750,
-    family: MONO,
-    color: inkOf(accent),
-  });
+  const r = room(Y(0.75), (s * 0.085 * k * 2.2) / s, 0.84);
+  drawText(ctx, cornerSubtitle(tile, loungePool, gateBonus), r.cx, Y(0.75) * s, r.w, s * 0.085 * k, opts);
 }
 
 /** Pixel budget of one atlas (keeps the street print within GPU memory on the biggest boards). */
@@ -306,7 +389,7 @@ export function createTileFaces(board, layout, { cell = 512, streetCell = 1024, 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAnisotropy();
-    corners.set(tile.index, { tile, canvas, texture: tex, key: '' });
+    corners.set(tile.index, { tile, canvas, texture: tex, key: '', frame: layout.tiles[tile.index] ? cornerFrame(layout.tiles[tile.index]) : null });
   }
   let mode = 'overview';
 
@@ -332,7 +415,7 @@ export function createTileFaces(board, layout, { cell = 512, streetCell = 1024, 
         const key = `${mode}|${cornerSubtitle(c.tile, loungePool, gateBonus)}`;
         if (key === c.key) continue;
         c.key = key;
-        paintCorner(c.canvas, c.tile, loungePool, gateBonus, mode);
+        paintCorner(c.canvas, c.tile, loungePool, gateBonus, mode, c.frame);
         c.texture.needsUpdate = true;
       }
     },

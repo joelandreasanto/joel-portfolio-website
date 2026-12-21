@@ -20,6 +20,12 @@
    Patch 4A: the Owner Tile Glow (the Ownership Map switch) tints owned
    tiles at street level too, a little softer than from above; the path of a
    roll walked by hand glows teal and its destination pulses gold.
+
+   Patch 4B: ownership flags are big swallow-tailed banners on tall brass
+   poles, unmistakable from the Overview and at eye level; the Owner Tile
+   Glow is a clean, soft owner-coloured glow: a feathered border fading in
+   from the tile's edge over a light tint, with a fine crisp rim, and the
+   unowned tiles only gently dimmed.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -31,8 +37,8 @@ import { makeCanvas } from '../textures.js';
 import { createTileFaces } from './tileFaces.js';
 
 const SLAB = 0.12;
-/** Patch 2: ownership props at street-level scale (tokens are half size now). */
-const FLAG_SCALE = 0.58;
+/** Patch 2: ownership props at street-level scale (tokens are half size now). Patch 4B: flags 2.6× bigger. */
+const FLAG_SCALE = 1.5;
 const KIOSK_SCALE = 0.62;
 
 /** Local tile frame: right (as seen from outside) and outward. */
@@ -115,15 +121,31 @@ function buildPlinth(layout) {
 
 /* ── Ownership props ────────────────────────────────────────────────────── */
 
+/** Patch 4B: a gently rippled swallow-tailed banner, 0.5 × 0.32, hanging from its top-left corner. */
+function bannerGeometry() {
+  const w = 0.5;
+  const h = 0.32;
+  const g = new THREE.PlaneGeometry(w, h, 12, 4);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i) + w / 2; // 0 at the pole
+    const y = pos.getY(i);
+    // The swallow tail: the fly end is cut back towards the middle.
+    const cut = x > w * 0.72 ? (1 - Math.abs(y) / (h / 2)) * (x - w * 0.72) * 0.9 : 0;
+    pos.setXYZ(i, x - cut, y - h / 2, Math.sin(x * 9) * 0.03 * (x / w));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 function pennant(colorHex) {
   const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.9, 6), brass());
-  pole.position.y = 0.45;
-  const flagShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.42, -0.13), new THREE.Vector2(0, -0.27)]);
-  const flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape), enamelTwoSided(colorHex));
-  flag.position.set(0.02, 0.88, 0);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), gold());
-  knob.position.y = 0.92;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 1.0, 8), brass());
+  pole.position.y = 0.5;
+  const flag = new THREE.Mesh(bannerGeometry(), enamelTwoSided(colorHex));
+  flag.position.set(0.015, 0.97, 0);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), gold());
+  knob.position.y = 1.02;
   g.add(pole, flag, knob);
   g.traverse((o) => {
     o.castShadow = true;
@@ -258,6 +280,28 @@ export function createBoard(board, layout, faceOptions) {
     return geo;
   };
   /** A flat band just inside the tile's edge (WebGL lines are 1 px, so the outline is geometry). */
+  /**
+   * Patch 4B: a feathered border: opaque at the tile's edge, fading to nothing `width` inside
+   * (vertex alpha), so the Owner Tile Glow reads as a soft glow, not a hard painted frame.
+   */
+  const softRingGeometry = (poly, width, y) => {
+    const inner = insetPolygon(poly, width);
+    const pos = [];
+    const col = [];
+    const n = poly.length;
+    for (let i = 0; i < n; i += 1) {
+      const a = poly[i];
+      const b = poly[(i + 1) % n];
+      const ia = inner[i];
+      const ib = inner[(i + 1) % n];
+      pos.push(a.x, y, a.z, ia.x, y, ia.z, b.x, y, b.z, b.x, y, b.z, ia.x, y, ia.z, ib.x, y, ib.z);
+      col.push(1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    return geo;
+  };
   const ringGeometry = (poly, width, y, dashed) => {
     const inner = insetPolygon(poly, width);
     const pos = [];
@@ -292,7 +336,7 @@ export function createBoard(board, layout, faceOptions) {
     mapGroup.clear();
     mapMaterials.forEach((m) => m.dispose());
     mapMaterials.length = 0;
-    const dim = overlayMat(0x0b0d11, 0.45);
+    const dim = overlayMat(0x0b0d11, 0.22);
     const dimGeos = [];
     const byColor = new Map();
     for (const tile of layout.tiles) {
@@ -304,10 +348,11 @@ export function createBoard(board, layout, faceOptions) {
       }
       const color = playerColorHex(owner.color);
       const k = `${color}|${own.mortgaged ? 1 : 0}`;
-      if (!byColor.has(k)) byColor.set(k, { color, mortgaged: Boolean(own.mortgaged), fills: [], rings: [] });
+      if (!byColor.has(k)) byColor.set(k, { color, mortgaged: Boolean(own.mortgaged), fills: [], glows: [], rings: [] });
       const entry = byColor.get(k);
       entry.fills.push(fillGeometry(tile.face, TILE_TOP + 0.006));
-      entry.rings.push(ringGeometry(tile.face, Math.min(0.11, tile.width * 0.06), TILE_TOP + 0.009, Boolean(own.mortgaged)));
+      entry.glows.push(softRingGeometry(tile.face, Math.min(0.9, Math.min(tile.width, tile.depth) * 0.2), TILE_TOP + 0.008));
+      entry.rings.push(ringGeometry(tile.face, Math.min(0.05, tile.width * 0.025), TILE_TOP + 0.009, Boolean(own.mortgaged)));
     }
     const add = (geos, mat) => {
       if (!geos.length) return;
@@ -318,8 +363,11 @@ export function createBoard(board, layout, faceOptions) {
     };
     add(dimGeos, dim);
     for (const e of byColor.values()) {
-      add(e.fills, overlayMat(e.color, e.mortgaged ? 0.16 : 0.36));
-      add(e.rings, overlayMat(e.color, e.mortgaged ? 0.7 : 0.95));
+      add(e.fills, overlayMat(e.color, e.mortgaged ? 0.08 : 0.16));
+      const glow = overlayMat(e.color, e.mortgaged ? 0.4 : 0.85);
+      glow.vertexColors = true;
+      add(e.glows, glow);
+      add(e.rings, overlayMat(e.color, e.mortgaged ? 0.55 : 0.9));
     }
   }
 

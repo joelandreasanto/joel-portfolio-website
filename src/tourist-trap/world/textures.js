@@ -523,24 +523,39 @@ export const softDot = () =>
   );
 
 /*
- * Moon (Patch 2): 1024 × 512 equirectangular maps of the near side, centred
- * on u = 0.25 (the face the sky turns towards the camera): the dark maria
- * roughly where they really are (Procellarum, Imbrium, Serenitatis,
- * Tranquillitatis, Crisium …), a few hundred craters with raised rims and
- * Tycho's rays. The height map drives the shader's bump shading.
+ * Moon (Patch 2, recrafted in Patch 4B): 1024 × 512 equirectangular maps of
+ * the near side, centred on u = 0.25 (the face the sky turns towards the
+ * camera): the dark maria roughly where they really are (Procellarum,
+ * Imbrium, Serenitatis, Tranquillitatis, Crisium …), fine regolith grain and
+ * about 1,400 craters with a power-law size spread (many small, few large),
+ * uniform over the sphere. Craters live mostly in the height map (soft bowls,
+ * raised rims) so they read by their shading at the terminator, not as dark
+ * spots; only fresh ones brighten their rims and ejecta, and only large old
+ * ones have slightly darker flooded floors. Tycho, Copernicus, Kepler and
+ * Aristarchus keep their bright rays.
  */
 const MARIA = [
   [-57, 18, 30, 0.58], [-16, 33, 15, 0.6], [17, 28, 9, 0.6], [31, 8, 11, 0.6], [59, 17, 7, 0.58], [51, -8, 8, 0.64],
   [35, -15, 6, 0.64], [-17, -21, 9, 0.66], [-39, -24, 6, 0.64], [5, 56, 14, 0.7], [-28, 3, 10, 0.62], [12, 10, 6, 0.66],
 ];
+const CRATER_MIN = 0.3;
+const CRATER_MAX = 8;
+const CRATER_SLOPE = 1.8;
 const CRATERS = (() => {
+  // [longitude, latitude, radius (degrees), rays, age (0 fresh … 1 worn)]
   const list = [
-    [-11, -43, 2.8, 1], // Tycho, rayed
-    [-20, 10, 3.0, 0.6], // Copernicus
-    [-38, 8, 1.6, 0.6], // Kepler
-    [-47, 24, 1.2, 0.7], // Aristarchus
+    [-11, -43, 2.8, 1, 0], // Tycho, rayed
+    [-20, 10, 3.0, 0.6, 0.05], // Copernicus
+    [-38, 8, 1.6, 0.6, 0.05], // Kepler
+    [-47, 24, 1.2, 0.7, 0], // Aristarchus
   ];
-  for (let i = 0; i < 260; i += 1) list.push([hash2(i, 1, 91) * 360 - 180, (hash2(i, 2, 91) - 0.5) * 160, 0.25 + hash2(i, 3, 91) ** 3 * 4, 0]);
+  const tail = 1 - (CRATER_MIN / CRATER_MAX) ** CRATER_SLOPE;
+  for (let i = 0; i < 1400; i += 1) {
+    // Truncated Pareto: N(> r) falls off as r^-1.8 between the smallest and largest crater.
+    const r = CRATER_MIN * (1 - hash2(i, 3, 91) * tail) ** (-1 / CRATER_SLOPE);
+    const lat = (Math.asin(hash2(i, 2, 91) * 2 - 1) * 180) / Math.PI;
+    list.push([hash2(i, 1, 91) * 360 - 180, lat, r, 0, hash2(i, 4, 91)]);
+  }
   return list;
 })();
 
@@ -548,7 +563,7 @@ function* paintMoon(W, set) {
   const H = W / 2;
   const albedo = new Float32Array(W * H);
   const height = new Float32Array(W * H);
-  // Highlands, maria and fine regolith noise.
+  // Highlands, maria and fine regolith grain.
   for (let y = 0; y < H; y += 1) {
     const lat = 90 - ((y + 0.5) / H) * 180;
     const cl = Math.cos((lat * Math.PI) / 180);
@@ -556,22 +571,34 @@ function* paintMoon(W, set) {
       const u = x / W;
       const v = y / H;
       const lon = (u - 0.25) * 360;
+      // Patch 4B: the maria's outlines are warped by noise into ragged, merging plains instead of discs.
+      const wLon = lon + (fbm(u, v, { base: 10, octaves: 3, seed: 101 }) - 0.5) * 16;
+      const wLat = lat + (fbm(u, v, { base: 10, octaves: 3, seed: 102 }) - 0.5) * 12;
+      const ragged = (fbm(u, v, { base: 28, octaves: 2, seed: 103 }) - 0.5) * 0.45;
       let mare = 0;
-      for (const [mx, my, r] of MARIA) {
-        const d = Math.hypot(((((lon - mx + 540) % 360) - 180) * cl) / r, (lat - my) / r);
-        if (d < 1.15) mare = Math.max(mare, 1 - THREE.MathUtils.smoothstep(d, 0.65, 1.15));
+      for (const [mx, my, r0] of MARIA) {
+        const r = r0 * 1.15;
+        const d = Math.hypot(((((wLon - mx + 540) % 360) - 180) * cl) / r, (wLat - my) / r) + ragged;
+        if (d < 1.3) mare = Math.max(mare, 1 - THREE.MathUtils.smoothstep(d, 0.6, 1.25));
       }
       const n = fbm(u, v, { base: 8, octaves: 4, seed: 97 });
+      const grain = fbm(u, v, { base: 48, octaves: 2, seed: 99 }) - 0.5;
       const i = y * W + x;
-      albedo[i] = 0.8 + n * 0.16 - mare * 0.32 + (fbm(u, v, { base: 3, octaves: 2, seed: 98 }) - 0.5) * 0.1;
-      height[i] = 0.5 + (n - 0.5) * 0.25 - mare * 0.12;
+      albedo[i] = 0.8 + n * 0.14 - mare * 0.32 + (fbm(u, v, { base: 3, octaves: 2, seed: 98 }) - 0.5) * 0.1 + grain * 0.035;
+      height[i] = 0.5 + (n - 0.5) * 0.22 + grain * 0.03 - mare * 0.1;
     }
     if (y % 6 === 5) yield;
   }
-  // Craters: bowl, raised rim, and rays for the young ones; each touches only its own patch of pixels.
+  // Craters: each touches only its own patch of pixels.
   const pxPerDeg = W / 360;
-  for (const [cx, cy, r, rays] of CRATERS) {
-    const reach = rays ? r * 14 : r * 1.4;
+  let painted = 0;
+  for (const [cx, cy, r, rays, age] of CRATERS) {
+    const fresh = Math.max(0, 1 - age / 0.09);
+    const reach = rays ? r * 14 : r * (fresh > 0 ? 2.6 : 1.5);
+    // Shallower and softer with age; small craters a little shallower so they don't pepper the face.
+    const depth = (0.2 - 0.12 * age) * Math.min(1, Math.sqrt(r / 1.6));
+    const rim = (0.1 - 0.07 * age) * Math.min(1, Math.sqrt(r / 1.2));
+    const flooded = r > 3 && age > 0.55 ? 0.07 * (age - 0.55) / 0.45 : 0;
     const y0 = Math.max(0, Math.floor(((90 - (cy + reach)) / 180) * H));
     const y1 = Math.min(H - 1, Math.ceil(((90 - (cy - reach)) / 180) * H));
     for (let y = y0; y <= y1; y += 1) {
@@ -584,14 +611,21 @@ function* paintMoon(W, set) {
         const lon = (x / W - 0.25) * 360;
         const dLon = (((lon - cx + 540) % 360) - 180) * cl;
         const d = Math.hypot(dLon, lat - cy) / r;
+        if (d > reach / r) continue;
         const i = y * W + x;
-        const depth = Math.min(1, r);
+        // A smooth bowl (zero slope at the centre and at the rim) …
         if (d < 1) {
-          height[i] -= (1 - d * d) * 0.22 * depth;
-          albedo[i] *= 0.9 + d * 0.08;
-        } else if (d < 1.35) {
-          height[i] += (1 - Math.abs(d - 1.15) / 0.2) * 0.12 * depth;
-          albedo[i] *= 1.06;
+          const t = 1 - d * d;
+          height[i] -= t * t * depth;
+          if (flooded) albedo[i] -= flooded * THREE.MathUtils.smoothstep(1 - d, 0.05, 0.35);
+        }
+        // … a raised rim that falls away outside it …
+        const rd = (d - 1) / (d < 1 ? 0.12 : 0.28);
+        height[i] += Math.exp(-rd * rd) * rim;
+        // … and, for young craters, bright walls and a soft ejecta blanket.
+        if (fresh > 0) {
+          const e = (d - 0.8) / 0.85;
+          albedo[i] += fresh * 0.08 * Math.exp(-e * e);
         }
         if (rays && d < 14) {
           const a = Math.atan2(lat - cy, dLon);
@@ -600,7 +634,8 @@ function* paintMoon(W, set) {
         }
       }
     }
-    yield;
+    painted += 1;
+    if (painted % 24 === 0) yield;
   }
   const toCanvas = (field, k, blue = 1) => {
     const c = makeCanvas(W, H);

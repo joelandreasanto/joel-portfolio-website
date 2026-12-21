@@ -8,8 +8,9 @@
 
 import { useEffect, useState } from 'react';
 import { activeEvent } from '../../engine/selectors.js';
+import { PACE } from '../../config/pacing.js';
 
-const SHOW_MS = 5600;
+const SHOW_MS = PACE.seasonalBannerMs;
 
 export default function SeasonalBanner({ game }) {
   const ev = activeEvent(game);

@@ -2,9 +2,15 @@
    TOURIST TRAP — AUTOMATIC NIGHT ILLUMINATION
    Everything that switches on smoothly at dusk: warm lanterns along the
    board's edge, airport runway lights chasing towards the threshold, tower
-   beacons, the Foreign Jail searchlight sweeping the yard, and a soft glow
-   halo over each lit landmark. Lit windows, torches and St. Peter's rooftop
-   candles live in their own materials and ramp with the same `lights` value.
+   beacons, the Foreign Jail searchlight sweeping the yard. Lit windows,
+   torches and St. Peter's rooftop candles live in their own materials and
+   ramp with the same `lights` value.
+
+   Patch 4B (realistic night): glow comes only from real light sources —
+   lanterns, windows, runway lights, small lamps (the Golden Gate's deck
+   lamps) and subtle beacon tips (aviation red on tall towers). Monuments
+   no longer glow as a whole; each gets a very gentle warm floodlit wash
+   from two low uplights at its foot, so its silhouette stays readable.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -39,7 +45,7 @@ function glowPoints(positions, colorHex, size) {
 export function createNightLights(board, layout, landmarks) {
   const group = new THREE.Group();
   group.name = 'night-lights';
-  const { runways, beacons } = landmarks.anchors;
+  const { runways, beacons, lamps = [], uplights = [] } = landmarks.anchors;
 
   // Lanterns along the board's outer edge, one at every other tile boundary.
   const lanternTops = [];
@@ -77,6 +83,12 @@ export function createNightLights(board, layout, landmarks) {
   // Patch 3: small, tight halos, so a beacon never spills over a neighbouring tile.
   const beaconGlow = beacons.length ? glowPoints(beacons.map((b) => b.position), 0xffffff, 0.5) : null;
   if (beaconGlow) group.add(beaconGlow);
+
+  // Patch 4B: small warm lamps (bridge deck lamps …) and the soft uplight wash at monument feet.
+  const lampGlow = lamps.length ? glowPoints(lamps.map((l) => l.position), 0xffd9a0, 0.45) : null;
+  if (lampGlow) group.add(lampGlow);
+  const upGlow = uplights.length ? glowPoints(uplights.map((u) => u.position), 0xffc489, uplights.reduce((s, u) => s + u.size, 0) / uplights.length) : null;
+  if (upGlow) group.add(upGlow);
 
   // Searchlight beams (Foreign Jail).
   const beams = beacons
@@ -126,6 +138,17 @@ export function createNightLights(board, layout, landmarks) {
           bc.setXYZ(i, tmp.r, tmp.g, tmp.b);
         });
         bc.needsUpdate = true;
+      }
+      if (lampGlow) {
+        const c = lampGlow.geometry.attributes.color;
+        for (let i = 0; i < c.count; i += 1) c.setXYZ(i, on * 0.95, on * 0.82, on * 0.6);
+        c.needsUpdate = true;
+      }
+      if (upGlow) {
+        // A faint, steady wash: a fifth of a lantern's glow.
+        const c = upGlow.geometry.attributes.color;
+        for (let i = 0; i < c.count; i += 1) c.setXYZ(i, on * 0.2, on * 0.15, on * 0.09);
+        c.needsUpdate = true;
       }
       beams.forEach((beam, i) => {
         beam.rotation.y = time * 0.5 + i;

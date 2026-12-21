@@ -16,11 +16,10 @@
      landmarks/       47 procedural landmarks + airports, corner buildings and tile props
      nightLights.js   lanterns, runway lights, windows and candles after dusk
      tokens/          brass tokens and their hop / flight / gondola animations
-     camera.js        Overview orbit, 3rd-person and 1st-person views
+     camera.js        Overview orbit, Globe view, 3rd-person and 1st-person views
      roam.js          within-tile free roam (WASD, click-to-move, joystick)
      emotes.js        floating tile emotes
      batching.js      bakes everything static into a few merged draws
-     models/          optional .glb landmarks, trees and props (public/models/manifest.json)
 
    Performance (Phase 5): the sun's shadow map is redrawn every frame only
    while a token moves, otherwise a dozen times a second (the sun creeps);
@@ -34,13 +33,21 @@
    brass and the globe never go black at night; one key light gliding from
    sun to moon; soft PCF shadows (4096 px on desktops) in a tight frustum
    that follows the camera's focus; textures at the renderer's full
-   anisotropy; the Ownership Map overlay; and .glb models from the manifest.
+   anisotropy; the Ownership Map overlay.
 
    Patch 4A: the Owner Tile Glow shows in every camera mode (softer at street
    level), the path of a hand-walked roll glows (board/boardMesh.js), the
    deck to draw from glows on its pedestal and takes the click
    (onDeckClick), and street-view hologram labels float above nearby tiles
    (board/holoLabels.js). Landmarks, terrain and the camera are untouched.
+
+   Patch 4B: one cohesive procedural world: the optional .glb pipeline is
+   gone (no loaders, no manifest, no fetches). Landmarks are modelled per
+   continent at true proportions and stand at one consistent showcase
+   distance; the big natural icons sit in the continent horizons; night
+   glow comes only from real light sources; the Overview camera needs no
+   right click (nudge() feeds the on-screen rotate / tilt pad); Live
+   Settings reach the world through setView().
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -54,8 +61,6 @@ import { createLandmarks } from './landmarks/landmarks.js';
 import { buildLayout } from './layout.js';
 import { applyNightLights, disposeMaterials } from './materials.js';
 import { createNightLights } from './nightLights.js';
-import { TREE_HEIGHTS } from './biomes/trees.js';
-import { applyModels, hasModels } from './models/modelLoader.js';
 import { createRoam } from './roam.js';
 import { dayCycle } from './sky/dayCycle.js';
 import { createEnvironment } from './sky/env.js';
@@ -97,9 +102,8 @@ export function webglAvailable() {
  * @param {HTMLElement} container
  * @param {object} game initial engine state
  * @param {{onTileClick?:(index:number)=>void, onDeckClick?:(deck:string)=>void, onError?:(error:Error)=>void, onSky?:(sky:{stage:string, moonPhaseName:string, moonIllumination:number})=>void}} callbacks
- * @param {{manifest?:{landmarks:object, foliage:object}}} [options] .glb models to load (world/models/modelLoader.js)
  */
-export function createWorld(container, game, callbacks = {}, { manifest = null } = {}) {
+export function createWorld(container, game, callbacks = {}) {
   const coarse = window.matchMedia?.('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: !coarse || window.devicePixelRatio < 2, powerPreference: 'high-performance' });
   const maxRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
@@ -136,11 +140,8 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
   const sky = createSky(scene, layout, { shadowMapSize: coarse ? 2048 : 4096 });
   // Patch 3: the terrain comes first: natural wonders, trees and towns all stand on its ground.
   const terrain = createTerrain(game.board, layout);
-  const landmarks = createLandmarks(game.board, layout, {
-    models: new Set(Object.keys(manifest?.landmarks ?? {})),
-    props: new Set(Object.keys(manifest?.props ?? {})),
-    groundAt: terrain.groundAt,
-  });
+  const landmarks = createLandmarks(game.board, layout, { groundAt: terrain.groundAt, flatten: terrain.flatten, colorAt: terrain.colorAt });
+  terrain.setSites(landmarks.sites);
   const ring = createBiomeRing(game.board, layout, landmarks.sites, terrain, { detail: coarse ? 0.55 : 1 });
   // Patch 3: a bold overview print and a finer 1024 px street print (512 on touch devices).
   const maxTextureSize = renderer.capabilities.maxTextureSize;
@@ -333,23 +334,6 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     renderer.render(scene, camera);
   }
 
-  // .glb models from the manifest swap in as they arrive; the procedural world shows meanwhile.
-  const modelsReady = hasModels(manifest)
-    ? applyModels(manifest, {
-        renderer,
-        landmarks,
-        props: ring.props,
-        treeHeights: TREE_HEIGHTS,
-        isDisposed: () => state.disposed,
-        onChange: () => {
-          renderer.shadowMap.needsUpdate = true;
-        },
-      }).catch((err) => {
-        console.warn('[tourist-trap] .glb models could not be loaded', err);
-        return { loaded: 0, failed: 0 };
-      })
-    : Promise.resolve({ loaded: 0, failed: 0 });
-
   // The loop runs only while the table is wanted (active) and actually on screen.
   let onScreen = true;
   let looping = false;
@@ -375,6 +359,7 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     if (on === state.active) return;
     state.active = on;
     roam.setEnabled(on);
+    rig.setKeysEnabled(on);
     applyLoop();
   }
 
@@ -383,6 +368,8 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     renderer,
     scene,
     camera,
+    /** Dev tools: the built parts, for the render tests. */
+    parts: { landmarks, terrain, ring, board, sky },
     /** Feeds the latest engine state and the animated display positions. */
     update(nextGame, { display, viewerId, followId, selected, gateBonus, path = [], drawDeck = null }) {
       if (nextGame.world.clockMs !== state.clock.value) state.clock = { value: nextGame.world.clockMs, at: performance.now() };
@@ -444,8 +431,8 @@ export function createWorld(container, game, callbacks = {}, { manifest = null }
     },
     /** Live render figures (dev tools and the performance test). */
     stats: () => ({ pixelRatio, maxRatio, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, looping, shadowMap: sky.key.shadow.mapSize.x, stage: skyStage }),
-    /** Resolves once every listed .glb has loaded (or failed back to its procedural stand-in). */
-    models: modelsReady,
+    /** Patch 4B: the on-screen rotate / tilt pad. */
+    nudge: (step) => rig.nudge(step),
     setJoystick: (x, y) => roam.setJoystick(x, y),
     resetView: () => rig.resetView(),
     getMode: () => rig.mode,

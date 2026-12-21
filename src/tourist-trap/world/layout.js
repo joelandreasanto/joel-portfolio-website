@@ -20,6 +20,12 @@
        2  architectural monuments (from 6)
        3  deep natural wonders on heightmap terrain (30 → 118)
        4  the 360° continent horizon ring (from 128)
+
+   Patch 4B (3-tier distances): Tier 1 compact tile props at the tile edge
+   (Zone 1); Tier 2 every architectural monument, castles included, at one
+   consistent showcase distance (ZONES.showcase) right outside its tile;
+   Tier 3 the massive natural icons (Mt. Fuji) rise in the continent
+   horizon itself (terrain/ground.js, HORIZON_ICONS).
    • Shared back-space: a small-prop tile (cards, fees, taxis, utilities)
      only uses Zone 1, so the wedge behind it is split 50/50 down its
      centreline between its left and right neighbours, hard-clamped at that
@@ -46,6 +52,11 @@ export const ZONES = {
   propBack: 5.5,
   /** Zone 2: monuments start here … */
   midFront: 6,
+  /**
+   * Patch 4B: … and every architectural monument stands exactly here (the
+   * consistent showcase distance right outside its tile), never pushed back.
+   */
+  showcase: 3.4,
   /** … airports and corner buildings end here (they never reach Zone 3). */
   hubBack: 27,
   /** Zone 3: natural wonders rise between these two. */

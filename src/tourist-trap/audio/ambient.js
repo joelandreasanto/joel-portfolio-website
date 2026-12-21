@@ -4,17 +4,19 @@
    traveler stands on. Moving to a tile of another family crossfades gently;
    night thins the birds out and brings crickets and frogs.
 
-   Patch 4A: no constant wind any more (only a subtle sea breeze on the
-   coast) and every family clearly audible:
-     coastal     waves breaking, gulls and a light sea breeze
-     rainforest  birds over rushing water, insects
-     desert      the still desert: a low resonance, insects, a far bird
-     alpine      a mountain stream and birdsong
-     historic    a murmuring plaza and a clear church bell
-     temple      a gong, wind chimes and hushed voices
-     traffic     the street on Tuk-Tuk / taxi tiles: cars, horns, tuk-tuks
-   plus the airport terminal (a murmuring hall and the announcement chime)
-   and the savanna (insects and birds) for sides without a site soundscape.
+   Patch 4C: calm. No soundscape keeps a constant noise bed any more (the
+   filtered-noise "wind", stream and murmur beds read as a scratchy hiss);
+   only the coast keeps a low, soft surf under its waves. Everything else
+   is single sounds with quiet in between:
+     coastal     soft surf, slow waves breaking on the sand, a few gulls
+     rainforest  birdsong; frogs and crickets at night
+     desert      quiet: a far bird now and then, crickets at night
+     alpine      birdsong and far cowbells
+     historic    a few quiet voices, café cups, pigeons, a church bell
+     temple      a low gong, wind chimes, birds
+     traffic     the street on Tuk-Tuk / taxi tiles: a car now and then
+   plus the airport terminal (a quiet hall and the announcement chime)
+   and the savanna (birds, crickets) for sides without a site soundscape.
    Named sites map explicitly (SITE_SOUNDSCAPE); every other landmark goes
    by its `ambience`.
 
@@ -46,152 +48,110 @@ const NIGHT_FADE_S = 4;
  *        the waterfalls is allowed a touch more, as ears hear it less).
  */
 export const SOUNDSCAPES = {
-  // Waves breaking with gulls overhead and the only (subtle) wind left in the game
+  // Patch 4C: the only bed left in the game. Low, soft surf that rises and falls
+  // with slow waves breaking on the sand and a few gulls; no wind, no hiss
   // (Bora Bora, Ha Long Bay, the Twelve Apostles, the Golden Gate, Rapa Nui …).
   coastal: {
-    label: 'Waves and gulls',
-    level: 0.42,
+    label: 'Waves on the shore',
+    level: 0.5,
     beds: [
-      { color: 'brown', filters: [['lowpass', 460, 0.6]], gain: 0.5, pan: -0.45, swell: [[0.083, 0.3], [0.131, 0.12]] },
-      { color: 'brown', filters: [['lowpass', 520, 0.6]], gain: 0.45, pan: 0.45, swell: [[0.071, 0.28], [0.117, 0.1]] },
-      { color: 'pink', filters: [['bandpass', 1500, 0.5]], gain: 0.07, swell: [[0.079, 0.06]] },
-      { color: 'white', filters: [['highpass', 5500, 0.5]], gain: 0.012, swell: [[0.09, 0.01]] },
-      // Patch 4A: a light sea breeze, only here.
-      { color: 'pink', filters: [['bandpass', 640, 1.6]], gain: 0.03, night: 0.8, pan: 0.3, swell: [[0.07, 0.015]], sweep: [0.05, 160] },
+      { color: 'brown', filters: [['lowpass', 320, 0.5]], gain: 0.34, pan: -0.4, swell: [[0.071, 0.24], [0.113, 0.08]] },
+      { color: 'brown', filters: [['lowpass', 360, 0.5]], gain: 0.3, pan: 0.4, swell: [[0.063, 0.22], [0.097, 0.07]] },
     ],
     events: [
-      { play: wave, every: [3.5, 7], when: 'any', level: 1 },
-      { play: gull, every: [9, 22], when: 'day', level: 3.2 },
+      { play: wave, every: [5, 9], when: 'any', level: 0.85 },
+      { play: gull, every: [16, 34], when: 'day', level: 2.2 },
     ],
   },
-  // Birds over rushing water and insects (Angkor, Machu Picchu, Iguazú, Angel Falls, Victoria Falls …).
+  // Birdsong in the canopy, frogs and crickets at night (Angkor, Machu Picchu, Iguazú, Angel Falls …).
   rainforest: {
-    label: 'Rainforest birds and water',
+    label: 'Rainforest birds',
     level: 0.85,
-    beds: [
-      { color: 'pink', filters: [['lowpass', 1100, 0.6]], gain: 0.1, night: 0.85, swell: [[0.09, 0.04], [0.031, 0.025]] },
-      { color: 'pink', filters: [['lowpass', 2300, 0.6]], gain: 0.11, pan: -0.5, swell: [[0.2, 0.012]] },
-      { color: 'pink', filters: [['lowpass', 2100, 0.6]], gain: 0.11, pan: 0.5, swell: [[0.17, 0.012]] },
-      { color: 'brown', filters: [['lowpass', 200, 0.7]], gain: 0.18, swell: [[0.07, 0.03]] },
-      // Patch 4A: the water rushes and splashes clearly.
-      { color: 'pink', filters: [['bandpass', 1700, 0.7]], gain: 0.09, pan: -0.25, swell: [[1.1, 0.025], [2.3, 0.015]] },
-      { color: 'white', filters: [['bandpass', 3800, 1.1]], gain: 0.02, pan: 0.3, swell: [[1.6, 0.008]] },
-    ],
-    crickets: [{ freq: 4700, gain: 0.016, pan: -0.4 }, { freq: 4250, gain: 0.012, pan: 0.5 }],
+    crickets: [{ freq: 4700, gain: 0.012, pan: -0.4 }, { freq: 4250, gain: 0.009, pan: 0.5 }],
     events: [
-      { play: bird, every: [0.7, 2.6], when: 'day', level: 2.6 },
-      { play: bird, every: [2.5, 6], when: 'day', level: 2.4, options: { kinds: ['coo', 'whistle'] } },
-      { play: cicada, every: [9, 20], when: 'day', level: 1.2 },
-      { play: frog, every: [1.5, 5], when: 'night' },
+      { play: bird, every: [1.6, 4.5], when: 'day', level: 2.2 },
+      { play: bird, every: [4, 9], when: 'day', level: 2, options: { kinds: ['coo', 'whistle'] } },
+      { play: cicada, every: [18, 40], when: 'day', level: 0.7 },
+      { play: frog, every: [2.5, 7], when: 'night', level: 0.8 },
     ],
   },
-  // Patch 4A: the still open desert, no wind: a low warm resonance, insects and a far bird (Deadvlei, Uluru, the Grand Canyon).
+  // The quiet open desert: a far bird now and then, crickets at night (Deadvlei, Uluru, the Grand Canyon).
   desert: {
-    label: 'Still desert',
-    level: 1.3,
-    beds: [{ color: 'brown', filters: [['lowpass', 180, 0.7]], gain: 0.05 }],
-    drones: [
-      { freq: 98, gain: 0.03, detune: 0.6, swell: 0.05 },
-      { freq: 147, gain: 0.015, detune: 0.9, swell: 0.037 },
-      { freq: 196, gain: 0.007, detune: 1.2, swell: 0.029 },
-    ],
-    crickets: [{ freq: 4300, gain: 0.014, pan: 0.4 }],
+    label: 'Quiet desert',
+    level: 1.1,
+    crickets: [{ freq: 4300, gain: 0.01, pan: 0.4 }],
     events: [
-      { play: cicada, every: [10, 22], when: 'day', level: 1.4 },
-      { play: bird, every: [12, 26], when: 'day', level: 2, options: { kinds: ['whistle'] } },
-      { play: frog, every: [14, 30], when: 'night', level: 0.4 },
+      { play: bird, every: [14, 30], when: 'day', level: 1.6, options: { kinds: ['whistle'] } },
+      { play: cicada, every: [24, 50], when: 'day', level: 0.6 },
+      { play: frog, every: [18, 36], when: 'night', level: 0.35 },
     ],
   },
-  // Patch 4A: a mountain stream and birdsong, no wind (the Matterhorn, Lake Louise, Fuji, Fitz Roy, Milford Sound …).
+  // Birdsong and far cowbells in the mountains (the Matterhorn, Lake Louise, Fuji, Fitz Roy, Milford Sound …).
   alpine: {
-    label: 'Mountain stream',
+    label: 'Mountain birds and cowbells',
     level: 0.95,
-    beds: [
-      { color: 'pink', filters: [['bandpass', 2600, 0.8]], gain: 0.08, pan: -0.35, swell: [[0.9, 0.02], [1.7, 0.014]] },
-      { color: 'white', filters: [['bandpass', 4200, 1.2]], gain: 0.02, pan: 0.35, swell: [[1.3, 0.009], [2.3, 0.006]] },
-      { color: 'pink', filters: [['bandpass', 1200, 0.9]], gain: 0.05, pan: 0.1, swell: [[0.7, 0.015]] },
-      { color: 'brown', filters: [['lowpass', 300, 0.7]], gain: 0.1, swell: [[0.4, 0.02]] },
-    ],
-    crickets: [{ freq: 4100, gain: 0.008, pan: -0.3 }],
+    crickets: [{ freq: 4100, gain: 0.007, pan: -0.3 }],
     events: [
-      { play: bird, every: [5, 14], when: 'day', level: 2, options: { kinds: ['whistle', 'chirps'] } },
-      { play: bell, every: [40, 90], when: 'day', level: 0.5 },
+      { play: bird, every: [4, 11], when: 'day', level: 1.8, options: { kinds: ['whistle', 'chirps'] } },
+      { play: bell, every: [22, 48], when: 'day', level: 0.4 },
     ],
   },
-  // A murmuring square with a clear church bell (the Colosseum, St. Peter's, Ponte Vecchio, the Acropolis …).
+  // A calm square: a few quiet voices, café cups, pigeons and a church bell (the Colosseum, St. Peter's …).
   historic: {
     label: 'Plaza and bells',
-    level: 1.9,
-    beds: [
-      { color: 'pink', filters: [['bandpass', 620, 0.7]], gain: 0.045, night: 0.6, swell: [[0.05, 0.013]] },
-      { color: 'brown', filters: [['lowpass', 220, 0.7]], gain: 0.075, night: 0.8 },
-    ],
-    talkers: { count: 4, nightCount: 2, level: 0.5, brightness: 1800, pause: [0.6, 3.2] },
-    crickets: [{ freq: 4500, gain: 0.006, pan: 0.6 }],
+    level: 1.5,
+    talkers: { count: 2, nightCount: 1, level: 0.32, brightness: 1150, pause: [2.5, 7] },
+    crickets: [{ freq: 4500, gain: 0.005, pan: 0.6 }],
     events: [
-      { play: pigeons, every: [14, 30], when: 'day', level: 3 },
-      { play: cafeClink, every: [5, 13], when: 'any', level: 3 },
-      { play: bell, every: [16, 36], when: 'any', level: 1.6 },
+      { play: pigeons, every: [18, 38], when: 'day', level: 2.2 },
+      { play: cafeClink, every: [7, 16], when: 'any', level: 2.4 },
+      { play: bell, every: [24, 50], when: 'any', level: 1.3 },
     ],
   },
-  // Patch 4A: a temple court: a low gong, wind chimes and a few hushed voices (Giza, Luxor, Petra, Baalbek, the Golden Temple …).
+  // A temple court: a low gong, wind chimes and birds (Giza, Luxor, Petra, Baalbek, the Golden Temple …).
   temple: {
     label: 'Temple gong and chimes',
-    level: 1.7,
+    level: 1.5,
     hall: 0.35,
-    beds: [{ color: 'brown', filters: [['lowpass', 200, 0.7]], gain: 0.05 }],
-    drones: [
-      { freq: 110, gain: 0.02, detune: 0.5, swell: 0.04 },
-      { freq: 165, gain: 0.01, detune: 0.8, swell: 0.031 },
-    ],
-    talkers: { count: 2, nightCount: 1, level: 0.32, brightness: 1500, pause: [1.5, 5] },
-    crickets: [{ freq: 4400, gain: 0.01, pan: -0.4 }],
+    talkers: { count: 1, nightCount: 0, level: 0.22, brightness: 1050, pause: [4, 10] },
+    crickets: [{ freq: 4400, gain: 0.008, pan: -0.4 }],
     events: [
-      { play: gong, every: [14, 30], when: 'any', level: 1.3 },
-      { play: templeChime, every: [6, 16], when: 'any', level: 1.4 },
-      { play: bird, every: [8, 18], when: 'day', level: 1.6, options: { kinds: ['coo', 'chirps'] } },
+      { play: gong, every: [20, 40], when: 'any', level: 1.1 },
+      { play: templeChime, every: [8, 20], when: 'any', level: 1.2 },
+      { play: bird, every: [8, 18], when: 'day', level: 1.4, options: { kinds: ['coo', 'chirps'] } },
     ],
   },
-  // Patch 4A: the street for the Tuk-Tuk and taxi tiles: traffic wash, cars passing, horns and tuk-tuks.
+  // The street on Tuk-Tuk and taxi tiles: a car or tuk-tuk passing now and then, a rare far horn.
   traffic: {
-    label: 'Street traffic',
-    level: 1.25,
-    beds: [
-      { color: 'brown', filters: [['lowpass', 180, 0.7]], gain: 0.16, swell: [[0.05, 0.04]] },
-      { color: 'pink', filters: [['bandpass', 750, 0.7]], gain: 0.045, swell: [[0.13, 0.02], [0.041, 0.012]] },
-    ],
-    talkers: { count: 3, nightCount: 1, level: 0.45, brightness: 1600, pause: [0.8, 3.5] },
+    label: 'Quiet street',
+    level: 1,
+    talkers: { count: 1, nightCount: 0, level: 0.28, brightness: 1100, pause: [3, 8] },
     events: [
-      { play: carPass, every: [2.5, 6], when: 'any', level: 1 },
-      { play: tukTuk, every: [7, 16], when: 'day', level: 1 },
-      { play: horn, every: [5, 13], when: 'any', level: 1.2 },
+      { play: carPass, every: [6, 12], when: 'any', level: 0.75 },
+      { play: tukTuk, every: [14, 28], when: 'day', level: 0.7 },
+      { play: horn, every: [20, 45], when: 'any', level: 0.6 },
     ],
   },
-  // A murmuring hall with the announcement chime (airports and the terminal tiles).
+  // A quiet hall: a few voices, a suitcase rolling by and the announcement chime (airports, terminal tiles).
   terminal: {
     label: 'Airport terminal',
-    level: 1.5,
-    hall: 0.55,
-    beds: [
-      { color: 'brown', filters: [['lowpass', 240, 0.7]], gain: 0.13 },
-      { color: 'pink', filters: [['bandpass', 520, 0.6]], gain: 0.032, swell: [[0.04, 0.01]] },
-    ],
-    talkers: { count: 5, nightCount: 3, level: 0.5, brightness: 1400, pause: [0.5, 2.6] },
+    level: 1.3,
+    hall: 0.5,
+    talkers: { count: 2, nightCount: 1, level: 0.3, brightness: 1100, pause: [2.5, 6] },
     events: [
-      { play: suitcase, every: [8, 20], when: 'any', level: 3 },
-      { play: chime, every: [16, 34], when: 'any', level: 1.6 },
+      { play: suitcase, every: [12, 26], when: 'any', level: 2.2 },
+      { play: chime, every: [24, 48], when: 'any', level: 1.3 },
     ],
   },
-  // Open grassland, no breeze: insects and birds (Kilimanjaro, Yellowstone, sides without a site soundscape).
+  // Open grassland: birds by day, crickets and frogs by night (Kilimanjaro, Yellowstone, sides without a site soundscape).
   savanna: {
-    label: 'Savanna insects and birds',
-    level: 1.3,
-    beds: [{ color: 'brown', filters: [['lowpass', 260, 0.7]], gain: 0.05 }],
-    crickets: [{ freq: 4400, gain: 0.016, pan: -0.5 }, { freq: 3900, gain: 0.012, pan: 0.3 }],
+    label: 'Savanna birds',
+    level: 1.2,
+    crickets: [{ freq: 4400, gain: 0.012, pan: -0.5 }, { freq: 3900, gain: 0.009, pan: 0.3 }],
     events: [
-      { play: cicada, every: [6, 14], when: 'day', level: 1.6 },
-      { play: bird, every: [2.5, 7], when: 'day', level: 2.2, options: { kinds: ['coo', 'chirps', 'whistle'] } },
-      { play: frog, every: [8, 18], when: 'night', level: 0.5 },
+      { play: bird, every: [3.5, 9], when: 'day', level: 1.9, options: { kinds: ['coo', 'chirps', 'whistle'] } },
+      { play: cicada, every: [16, 34], when: 'day', level: 0.7 },
+      { play: frog, every: [10, 22], when: 'night', level: 0.45 },
     ],
   },
 };
@@ -372,7 +332,7 @@ export function createSoundscape(a, key, night) {
   }
   const sources = [];
   const oscillators = [];
-  const levels = recipe.beds.map((spec) => makeBed(a, out, spec, night, sources, oscillators));
+  const levels = (recipe.beds ?? []).map((spec) => makeBed(a, out, spec, night, sources, oscillators));
   for (const spec of recipe.crickets ?? []) levels.push(makeCricket(a, out, spec, night, oscillators));
   for (const spec of recipe.drones ?? []) levels.push(makeDrone(a, out, spec, night, oscillators));
 

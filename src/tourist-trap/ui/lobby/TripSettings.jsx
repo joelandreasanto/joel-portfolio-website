@@ -27,7 +27,7 @@ import BillTray from '../wallet/BillTray.jsx';
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 const RULE_TOGGLES = [
-  { key: 'flightDie', label: 'Brass Flight Die (d8)', hint: 'A third die: +1 to +3 steps, ✈️ fly to the next unowned attraction or 🚕 hop to the next hub or card tile.' },
+  { key: 'flightDie', label: 'Brass Flight Die (d8)', hint: 'A third die: +1 to +3 steps, ✈️ flies you on to the next unowned attraction, 🚕 takes you on to the next hub or card tile (no choice, like a card).' },
   { key: 'seasonalEvents', label: 'Seasonal Global Events', hint: `World headlines every ${SEASONAL_EVERY_ROUNDS} rounds or ${CYCLE_LENGTH_MS / 60000} minutes, whichever comes first.` },
   {
     key: 'liveAuctions',

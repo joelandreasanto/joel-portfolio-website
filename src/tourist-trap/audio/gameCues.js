@@ -24,6 +24,7 @@
    useGameAudio), so the clinks land exactly with each hop.
    ============================================================================ */
 
+import { PACE } from '../config/pacing.js';
 import { HOP_MS } from '../hooks/botPacing.js';
 import { JUMP_MS, STEP_KINDS } from '../hooks/useAnimatedPositions.js';
 
@@ -116,7 +117,9 @@ export function cuesFor(game, prev, isMine) {
   const cur = game.players[game.turn.current];
   if (game.status === 'playing' && cur && !cur.bankrupt && cur.id !== prev.current && isMine(cur)) afterMove.push(['turn']);
 
-  const delayMs = fresh.reduce((sum, m) => sum + (STEP_KINDS.has(m.kind) ? m.path.length * HOP_MS : JUMP_MS), 0);
+  const rolled = Boolean(game.lastRoll && game.lastRoll.seq > prev.roll);
+  const walk = fresh.reduce((sum, m) => sum + (STEP_KINDS.has(m.kind) ? m.path.length * HOP_MS : JUMP_MS), 0);
+  const delayMs = walk + (rolled && fresh.length ? PACE.diceSettleMs : 0);
   return { now: dedupe(now), afterMove: dedupe(afterMove), delayMs, myRoll };
 }
 

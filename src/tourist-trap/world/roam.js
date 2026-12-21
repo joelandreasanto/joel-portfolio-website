@@ -31,6 +31,8 @@ export function createRoam({ rig, tokens, layout }) {
 
   function onKeyDown(e) {
     if (!enabled || !KEYS[e.code] || typing(document.activeElement) || e.metaKey || e.ctrlKey || e.altKey) return;
+    // Patch 6: in the Globe view the arrow keys steer the camera; WASD still strolls.
+    if (rig.mode === 'globe' && e.code.startsWith('Arrow')) return;
     held.add(e.code);
     target = null;
     if (e.code.startsWith('Arrow')) e.preventDefault();

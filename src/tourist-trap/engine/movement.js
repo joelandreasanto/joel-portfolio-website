@@ -9,11 +9,11 @@
    Shortcuts (gondola, Fast-Travel, teleports) never pay the allowance.
    Patch 4A: a dice move can be walked by hand, tile by tile (STEP actions,
    the 'moving' phase); Auto-Move and bots still walk it in one go.
+   Patch 4C: the Flight Die faces move the traveler without asking.
    ============================================================================ */
 
 import { DEPARTURE_EXACT_MULTIPLIER } from '../config/rules.js';
 import { credit, getPlayer } from './banking.js';
-import { pushDecision } from './decisions.js';
 import { log, bumpStat, nextSeq, fmt } from './ledger.js';
 import { departureBonus, nextIndexWhere, ownerOf, tileAt } from './selectors.js';
 import { resolveTile } from './tileEffects.js';
@@ -141,14 +141,24 @@ export function taxiTarget(g, from) {
   return nextIndexWhere(g, from, (t) => t.kind === 'airport' || t.kind === 'card');
 }
 
-/** Arrival after a dice move: offer the Flight Die option first, then resolve the tile. */
+/**
+ * Arrival after a dice move. Patch 4C: the Brass Flight Die's ✈️ / 🚕 face is
+ * an order, like a card in a real board game: the traveler hops on to its
+ * target at once and that tile resolves (no "go or stay" choice any more).
+ * A saved trip may still hold an old 'flightDie' decision; reducer.js keeps
+ * answering it.
+ */
 export function land(g, playerId, ctx) {
   const player = getPlayer(g, playerId);
   const face = ctx.face?.id;
   if (ctx.arrivedBy === 'dice' && (face === 'flight' || face === 'taxi')) {
     const target = face === 'flight' ? flightTarget(g, playerId, player.position) : taxiTarget(g, player.position);
     if (target !== null && target !== player.position) {
-      pushDecision(g, { type: 'flightDie', playerId, face, target, from: player.position, diceTotal: ctx.diceTotal });
+      const flight = face === 'flight';
+      advanceTo(g, playerId, target, { kind: flight ? 'flight' : 'taxi', collectStart: true });
+      if (flight) bumpStat(g, playerId, 'airportFlights');
+      log(g, `${flight ? '✈️' : '🚕'} The Flight Die sends ${player.name} on to ${tileAt(g, target).name}.`, { playerId, tone: 'move' });
+      resolveTile(g, playerId, { arrivedBy: 'flightDie', diceTotal: ctx.diceTotal });
       return;
     }
   }

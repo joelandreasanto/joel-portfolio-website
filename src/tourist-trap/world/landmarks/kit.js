@@ -6,6 +6,11 @@
    The kit offers primitives (boxes, cylinders, domes, lathes, extrusions),
    compound pieces (colonnades, arcades, stepped tiers, jagged peaks, water,
    waterfalls) and hooks for animation and night lighting.
+
+   Patch 4B: peak() models natural slope profiles (cone, concave volcano,
+   pyramidal horn, granite dome) with the summit held to a natural angle,
+   rocks are smooth and sculpted, and plinth() / contactShadow() ground
+   every landmark on a neat base pad.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -13,7 +18,28 @@ import { bakeStatic } from '../batching.js';
 import { TREE_HEIGHTS, treeGeometry, treeMaterial } from '../biomes/trees.js';
 import { fbm, waterNormals, waterRipples } from '../textures.js';
 
+/**
+ * Patch 4B: mountain profiles: height fraction at normalised distance u from the summit
+ * (0 = summit, 1 = foot).
+ */
+const PROFILES = {
+  cone: (u) => Math.max(0, 1 - u) ** 1.12,
+  concave: (u) => Math.max(0, 1 - u) ** 1.85,
+  horn: (u) => {
+    const t = Math.max(0, 1 - u);
+    // Steep upper faces over shallower glacier-cut shoulders.
+    return 0.62 * t ** 1.05 + 0.38 * Math.max(0, 1 - u / 0.55) ** 1.1;
+  },
+  dome: (u) => Math.max(0, 1 - u ** 2.6) ** 0.8,
+};
+
 let waterMat = null;
+let landformMat = null;
+/** Patch 5A: vertex-coloured finish for local landforms (cliffs, karsts, islands). */
+export function terrainMaterial() {
+  if (!landformMat) landformMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  return landformMat;
+}
 let fallsMat = null;
 let fallsTex = null;
 
@@ -109,6 +135,8 @@ export function disposeKitMaterials() {
   waterMat = null;
   fallsMat = null;
   fallsTex = null;
+  landformMat?.dispose();
+  landformMat = null;
 }
 
 /**
@@ -224,53 +252,136 @@ export function createKit(root, seed = 1) {
       });
       return yy;
     },
-    /** Jagged mountain peak: a noisy cone with an optional snow cap. */
+    /**
+     * Patch 4B: a natural mountain with a real slope profile instead of a stretched, jagged cone.
+     * A smooth radial mesh (rings from the summit out to the foot) whose height follows
+     * o.profile: 'cone' (straight flanks, a touch concave), 'concave' (a volcano: steep summit,
+     * long gentle skirt), 'horn' (steep pyramidal faces, o.seg 4 for the four ridges) or 'dome'
+     * (a rounded granite plug). The summit never runs steeper than o.maxSlope (degrees, default
+     * 50): a peak asked to be too tall for its base is lowered to that slope, never stretched.
+     * o.snow covers the top fraction with a smooth snow cap (o.snowMat).
+     */
     peak(r, h, mat, x = 0, z = 0, o = {}) {
-      const seg = o.seg ?? 9;
-      const rings = o.rings ?? 6;
-      const g = new THREE.ConeGeometry(r, h, seg, rings);
-      g.translate(0, h / 2, 0);
-      const pos = g.attributes.position;
+      const profile = PROFILES[o.profile ?? 'cone'] ?? PROFILES.cone;
+      const ridges = o.seg && o.seg <= 6 ? o.seg : 0;
+      const seg = 40;
+      const rings = o.rings && o.rings > 12 ? o.rings : 18;
+      // Steepest flank of the profile (normalised), to hold the summit to a natural angle.
+      let steep = 0;
+      for (let i = 0; i < 40; i += 1) steep = Math.max(steep, (profile((i + 0.5) / 40 - 0.0125) - profile((i + 0.5) / 40 + 0.0125)) / 0.025);
+      const maxTan = Math.tan(THREE.MathUtils.degToRad(o.maxSlope ?? 50));
+      const H = Math.min(h, (maxTan * r * Math.min(o.sx ?? 1, o.sz ?? 1)) / Math.max(0.5, steep));
       const s = seed + (o.seed ?? 0);
-      for (let i = 0; i < pos.count; i += 1) {
-        const px = pos.getX(i);
-        const py = pos.getY(i);
-        const pz = pos.getZ(i);
-        if (py > h * 0.98) continue;
-        const a = Math.atan2(pz, px);
-        const n = fbm((a / (Math.PI * 2) + 1) % 1, py / h, { base: 3, octaves: 3, seed: s });
-        const jag = 1 + (n - 0.5) * (o.jag ?? 0.5);
-        pos.setXYZ(i, px * jag * (o.sx ?? 1), py * (1 + (n - 0.5) * 0.12), pz * jag * (o.sz ?? 1));
-      }
-      g.computeVertexNormals();
-      const m = place(new THREE.Mesh(g, mat), x, o.y ?? 0, z, o);
-      if (o.snow) {
-        const capH = h * o.snow;
-        const capG = new THREE.ConeGeometry(r * o.snow * 1.04, capH, seg, 2);
-        capG.translate(0, h - capH / 2 + 0.002, 0);
-        const cp = capG.attributes.position;
-        for (let i = 0; i < cp.count; i += 1) {
-          const py = cp.getY(i);
-          if (py > h - 0.01) continue;
-          const a = Math.atan2(cp.getZ(i), cp.getX(i));
-          const n = fbm((a / (Math.PI * 2) + 1) % 1, py / h, { base: 3, octaves: 3, seed: s });
-          const jag = 1 + (n - 0.5) * (o.jag ?? 0.5);
-          cp.setXYZ(i, cp.getX(i) * jag * (o.sx ?? 1) * 1.02, py * (1 + (n - 0.5) * 0.12), cp.getZ(i) * jag * (o.sz ?? 1) * 1.02);
+      const jag = (o.jag ?? 0.3) * 0.4;
+      const build = (u0, lift) => {
+        const pos = [];
+        const idx = [];
+        for (let i = 0; i <= rings; i += 1) {
+          const u = u0 * (i / rings) ** 1.3;
+          for (let j = 0; j <= seg; j += 1) {
+            const a = (j / seg) * Math.PI * 2;
+            // Ridges (a horn's four arêtes) bulge the flanks along their lines.
+            const ridge = ridges ? 1 + 0.12 * Math.cos(a * ridges) : 1;
+            const n = fbm((a / (Math.PI * 2) + 1) % 1, u * 0.6, { base: 3, octaves: 2, seed: s });
+            const rr = u * r * ridge * (1 + (n - 0.5) * jag);
+            const y = profile(u) * H * (1 + (n - 0.5) * jag * 0.25 * u);
+            pos.push(Math.cos(a) * rr * (o.sx ?? 1), y + lift, Math.sin(a) * rr * (o.sz ?? 1));
+          }
         }
-        capG.computeVertexNormals();
-        place(new THREE.Mesh(capG, o.snowMat), x, o.y ?? 0, z, o);
+        for (let i = 0; i < rings; i += 1) {
+          for (let j = 0; j < seg; j += 1) {
+            const p0 = i * (seg + 1) + j;
+            const p1 = p0 + seg + 1;
+            idx.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1);
+          }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      };
+      // Squash (sx / sz) is already in the geometry: place without scaling again.
+      const po = { ...o, sx: undefined, sy: undefined, sz: undefined, s: undefined };
+      const m = place(new THREE.Mesh(build(1, 0), mat), x, o.y ?? 0, z, po);
+      m.userData.peakHeight = H;
+      if (o.snow) {
+        // The cap reaches down to where the profile has fallen by the snow fraction.
+        let us = 0;
+        while (us < 1 && profile(us) > 1 - o.snow) us += 0.01;
+        const cap = place(new THREE.Mesh(build(us, H * 0.006), o.snowMat), x, o.y ?? 0, z, po);
+        cap.scale.multiplyScalar(1.006);
       }
       return m;
     },
+    /**
+     * Patch 5A: a local heightmap landform (cliffs, karsts, islands, fjord walls, tepuis) in
+     * site units: w across (x), d deep (z), centred on (x, z). `height(u, v)` gives the height
+     * in site units at normalised u, v ∈ [−1, 1] (u across, v away from the board); `color(h,
+     * slope, u, v, target)` paints it (vertex colours on the shared ground finish). The edge
+     * always falls to y = 0 so it sits on the world's ground. o.res: grid cells across (96).
+     */
+    terrain(w, d, height, color, x = 0, z = 0, o = {}) {
+      const res = o.res ?? 96;
+      const cols = res;
+      const rows = Math.max(8, Math.round(res * (d / w)));
+      const pos = new Float32Array((cols + 1) * (rows + 1) * 3);
+      const hs = new Float32Array((cols + 1) * (rows + 1));
+      for (let i = 0; i <= rows; i += 1) {
+        for (let j = 0; j <= cols; j += 1) {
+          const u = (j / cols) * 2 - 1;
+          const v = (i / rows) * 2 - 1;
+          const edge = Math.min(1 - Math.abs(u), 1 - Math.abs(v));
+          // Patch 5A: low ground (aprons, talus, shores) slopes down to the world's ground over a
+          // wide band, so no raised square shows round the landform; high ground keeps a short fade.
+          const rawH = height(u, v);
+          const lowness = 1 - THREE.MathUtils.smoothstep(rawH, 0.04, 0.14);
+          const fade = o.noFade ? 1 : THREE.MathUtils.smoothstep(edge, 0, 0.06 + 0.18 * lowness);
+          // Patch 5A: the rim (and any flat ground) sinks just under the world's ground, so the
+          // landform grows out of the terrain with no visible square edge.
+          const raw = Math.max(o.floor ?? -1, rawH);
+          const sink = o.sink ?? -0.012;
+          const h = raw < 0.004 && raw >= 0 ? sink : raw * fade + sink * (1 - fade);
+          const q = i * (cols + 1) + j;
+          hs[q] = h;
+          pos.set([(u * w) / 2, h, (v * d) / 2], q * 3);
+        }
+      }
+      const idx = [];
+      for (let i = 0; i < rows; i += 1) {
+        for (let j = 0; j < cols; j += 1) {
+          const a = i * (cols + 1) + j;
+          idx.push(a, a + cols + 1, a + 1, a + 1, a + cols + 1, a + cols + 2);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const nrm = g.attributes.normal;
+      const cols3 = new Float32Array(pos.length);
+      const c = new THREE.Color();
+      for (let q = 0; q < hs.length; q += 1) {
+        const u = (pos[q * 3] / w) * 2;
+        const v = (pos[q * 3 + 2] / d) * 2;
+        color(hs[q], 1 - nrm.getY(q), u, v, c);
+        cols3.set([c.r, c.g, c.b], q * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cols3, 3));
+      const mesh = place(new THREE.Mesh(g, terrainMaterial()), x, o.y ?? 0, z, o);
+      mesh.userData.landform = true;
+      return mesh;
+    },
     /** Rounded rock / hill (flattened, noisy icosahedron) resting on y. */
     rock(r, mat, x = 0, y = 0, z = 0, o = {}) {
-      const g = new THREE.IcosahedronGeometry(r, o.detail ?? 1);
+      // Patch 4B: smoother (detail 2) and gentler (jag 0.22) by default: sculpted, not noisy.
+      const g = new THREE.IcosahedronGeometry(r, o.detail ?? 2);
       const pos = g.attributes.position;
       const s = seed + (o.seed ?? 3);
       for (let i = 0; i < pos.count; i += 1) {
         const v = new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
         const n = fbm((Math.atan2(v.z, v.x) / (Math.PI * 2) + 1) % 1, (v.y / r + 1) / 2, { base: 3, octaves: 2, seed: s });
-        v.multiplyScalar(1 + (n - 0.5) * (o.jag ?? 0.35));
+        v.multiplyScalar(1 + (n - 0.5) * (o.jag ?? 0.22));
         pos.setXYZ(i, v.x * (o.sx ?? 1), Math.max(-r * 0.15, v.y) * (o.sy ?? 1), v.z * (o.sz ?? 1));
       }
       g.computeVertexNormals();
@@ -319,6 +430,7 @@ export function createKit(root, seed = 1) {
       const s = h / (TREE_HEIGHTS[type] ?? 5);
       mesh.userData.tree = true;
       mesh.userData.treeScale = s;
+      mesh.userData.treeType = type;
       return place(mesh, x, o.y ?? 0, z, { ...o, sx: s, sy: s, sz: s });
     },
     /** Keeps a mesh out of the static merge (it moves or blinks). */

@@ -11,9 +11,15 @@
    Patch 4A: a roll walked by hand lights its path (numbered steps) and
    pulses the destination; clicking one of those tiles walks there. The
    deck to draw from pulses in the centre and takes the click.
+   Patch 6: two 2D cameras, Flat (the classic top-down board, pan and zoom)
+   and Globe (ui/board/useGlobeView2D.js): you stand on the board centre and
+   look outward, the same board tilted away with a little perspective; turn
+   past 360°, look up and down, rise and zoom. Picking the camera already
+   showing, or the 2D switch while 2D shows (resetSignal), resets that view.
    ============================================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import SegmentedControl from '../common/SegmentedControl.jsx';
 import { PALETTE, playerColorHex } from '../../config/theme.js';
 import { computeBoardGeometry } from '../../engine/geometry.js';
 import { departureBonus } from '../../engine/selectors.js';
@@ -24,11 +30,29 @@ import { GlyphPaths } from './LandmarkGlyph.jsx';
 import MapPin from './MapPin.jsx';
 import { pinOffsets } from './pinLayout.js';
 import Tile2D from './Tile2D.jsx';
+import { globeLayout, useGlobeView2D } from './useGlobeView2D.js';
+
+const CAMERAS_2D = [
+  { id: 'flat', label: 'Flat', title: 'The classic top-down board: scroll or pinch to zoom, drag to pan' },
+  { id: 'globe', label: 'Globe', title: 'Stand on the board centre and look outward: drag or arrows to turn, scroll to zoom' },
+];
+/** Patch 6: the Globe pad (radians, degrees, half-boards, zoom factor). */
+const GLOBE_PAD_2D = [
+  { id: 'left', icon: '↺', label: 'Turn left', step: { yaw: 0.22 } },
+  { id: 'right', icon: '↻', label: 'Turn right', step: { yaw: -0.22 } },
+  { id: 'lookUp', icon: '⤒', label: 'Look up', step: { pitch: -4 } },
+  { id: 'lookDown', icon: '⤓', label: 'Look down', step: { pitch: 4 } },
+  { id: 'rise', icon: '▲', label: 'Rise', step: { height: 0.08 } },
+  { id: 'sink', icon: '▼', label: 'Sink', step: { height: -0.08 } },
+  { id: 'zoomIn', icon: '+', label: 'Zoom in', step: { zoom: 1.15 } },
+  { id: 'zoomOut', icon: '−', label: 'Zoom out', step: { zoom: 1 / 1.15 } },
+];
+const GLOBE_EASE = 'transform 120ms ease-out, perspective 120ms ease-out, top 120ms ease-out';
 
 const S = 500; // normalized geometry → SVG user units
 const MARGIN = 26;
 
-function usePanZoom(baseBox) {
+function usePanZoom(baseBox, enabled = true) {
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
   const pointers = useRef(new Map());
   const pinch = useRef(null);
@@ -79,14 +103,14 @@ function usePanZoom(baseBox) {
 
   useEffect(() => {
     const el = svgRef.current;
-    if (!el) return undefined;
+    if (!el || !enabled) return undefined;
     const onWheel = (e) => {
       e.preventDefault();
       zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [zoomAt]);
+  }, [zoomAt, enabled]);
 
   const handlers = {
     onPointerDown: (e) => {
@@ -145,8 +169,25 @@ function usePanZoom(baseBox) {
  * @param {number[]} [props.path] tiles still ahead of a hand-walked roll (last = destination)
  * @param {'boardingPass'|'travelDiary'|null} [props.drawDeck] the deck waiting to be drawn from
  * @param {(deck:string)=>void} [props.onDeckClick]
+ * @param {'flat'|'globe'} [props.cameraMode] Patch 6: the 2D camera
+ * @param {(mode:string)=>void} [props.onSetCamera]
+ * @param {boolean} [props.active] the 2D board is on screen (the arrow keys steer the Globe view only then)
+ * @param {number} [props.resetSignal] bumps when the current view should go back to its starting pose
  */
-export default function Board2D({ game, display, selectedTile, onSelectTile, ownershipMap = false, path = [], drawDeck = null, onDeckClick }) {
+export default function Board2D({
+  game,
+  display,
+  selectedTile,
+  onSelectTile,
+  ownershipMap = false,
+  path = [],
+  drawDeck = null,
+  onDeckClick,
+  cameraMode = 'flat',
+  onSetCamera,
+  active = true,
+  resetSignal = 0,
+}) {
   const { board } = game;
   const geometry = useMemo(() => computeBoardGeometry(board.sides, board.tilesPerSide), [board.sides, board.tilesPerSide]);
 
@@ -172,7 +213,33 @@ export default function Board2D({ game, display, selectedTile, onSelectTile, own
     return { w, h, cx: ((minX + maxX) / 2) * S, cy: ((minY + maxY) / 2) * S };
   }, [geometry]);
 
-  const { svgRef, box, view, handlers, zoomAt, reset, wasDrag } = usePanZoom(baseBox);
+  const globeOn = cameraMode === 'globe';
+  const { svgRef, box, view, handlers, zoomAt, reset, wasDrag } = usePanZoom(baseBox, !globeOn);
+  const globe = useGlobeView2D({ enabled: globeOn, keysActive: active });
+  const globeDrag = globe.wasDrag;
+
+  // The board area's size, for the Globe view's perspective.
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = globe.areaRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => setArea({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [globe.areaRef]);
+
+  const resetCurrent = globeOn ? globe.reset : reset;
+  // The 2D switch picked again while 2D shows resets the current view.
+  const resetSeen = useRef(resetSignal);
+  useEffect(() => {
+    if (resetSignal === resetSeen.current) return;
+    resetSeen.current = resetSignal;
+    resetCurrent();
+  }, [resetSignal, resetCurrent]);
+  const pickCamera = (id) => {
+    if (id === cameraMode) resetCurrent();
+    else onSetCamera?.(id);
+  };
 
   const outerPoints = geometry.outer.map(([x, y]) => `${x * S * 1.025},${y * S * 1.025}`).join(' ');
   const innerPolygon = geometry.inner.map(([x, y]) => [x * S, y * S]);
@@ -205,23 +272,25 @@ export default function Board2D({ game, display, selectedTile, onSelectTile, own
   const stations = board.stations;
   const handleSelect = useCallback(
     (index) => {
-      if (wasDrag()) return;
+      if (globeOn ? globeDrag() : wasDrag()) return;
       onSelectTile?.(index);
     },
-    [onSelectTile, wasDrag],
+    [onSelectTile, wasDrag, globeOn, globeDrag],
   );
+  const g = globeOn && area.w > 0 ? globeLayout(globe.pose, area.w, area.h) : null;
+  // The Globe view always shows the whole board (the flat view's pan and zoom stay for later).
+  const viewBox = globeOn ? { x: baseBox.cx - baseBox.w / 2, y: baseBox.cy - baseBox.h / 2, w: baseBox.w, h: baseBox.h } : box;
 
-  return (
-    <div className="tt-board relative h-full w-full select-none">
+  const svg = (
       <svg
         ref={svgRef}
-        viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
-        className={`h-full w-full ${view.k > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
-        style={{ touchAction: view.k > 1 ? 'none' : 'pan-y' }}
+        viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
+        className={`h-full w-full ${!globeOn && view.k > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        style={{ touchAction: globeOn || view.k > 1 ? 'none' : 'pan-y' }}
         preserveAspectRatio="xMidYMid meet"
-        {...handlers}
+        {...(globeOn ? {} : handlers)}
         role="img"
-        aria-label="Tourist Trap board"
+        aria-label={globeOn ? 'Tourist Trap board, seen from the centre looking outward' : 'Tourist Trap board'}
       >
         <polygon points={outerPoints} fill="#0F1217" stroke="#232833" strokeWidth="2" />
         <BoardCenter game={game} innerApothem={innerApothem} innerPolygon={innerPolygon} drawDeck={drawDeck} onDeckClick={onDeckClick} />
@@ -290,7 +359,7 @@ export default function Board2D({ game, display, selectedTile, onSelectTile, own
               key={p.id}
               style={{
                 transform: `translate(${x}px, ${y}px)`,
-                transition: `transform ${hop ? HOP_MS * 0.9 : 420}ms cubic-bezier(.3,.7,.4,1)`,
+                transition: `transform ${hop ? HOP_MS * 0.9 : 760}ms cubic-bezier(.45,.05,.35,1)`,
                 pointerEvents: 'none',
               }}
             >
@@ -301,27 +370,81 @@ export default function Board2D({ game, display, selectedTile, onSelectTile, own
           );
         })}
       </svg>
+  );
 
-      <div className="absolute bottom-2 right-2 flex flex-col gap-1">
-        {[
-          ['+', () => zoomAt(1.3), 'Zoom in'],
-          ['−', () => zoomAt(1 / 1.3), 'Zoom out'],
-          ['⟲', reset, 'Reset view'],
-        ].map(([label, fn, aria]) => (
-          <button
-            key={aria}
-            type="button"
-            onClick={fn}
-            aria-label={aria}
-            className="h-8 w-8 rounded-lg border border-[#2A303B] bg-[#181C22]/90 text-sm text-[#CBD5E1] backdrop-blur hover:border-[#5EEAD4]/60 hover:text-white"
-          >
-            {label}
+  const padButton = 'h-8 w-8 rounded-lg border border-[#2A303B] bg-[#181C22]/90 text-sm text-[#CBD5E1] backdrop-blur hover:border-[#5EEAD4]/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]/70';
+
+  return (
+    <div
+      ref={globe.areaRef}
+      className={`tt-board relative h-full w-full select-none ${globeOn ? 'overflow-hidden' : ''}`}
+      style={globeOn ? { touchAction: 'none', background: 'radial-gradient(120% 70% at 50% 0%, #141A24 0%, #0B0D11 70%)' } : undefined}
+      {...(globeOn ? globe.handlers : {})}
+    >
+      {!globeOn && svg}
+      {g && (
+        // zoom (focal length) → perspective (the eye) → tilt (the board plane) → turn (yaw).
+        <div className="absolute inset-0" style={{ transform: `scale(${g.zoom})`, transformOrigin: `${g.ox}px ${g.oy}px`, transition: GLOBE_EASE }}>
+          <div className="absolute inset-0" style={{ perspective: `${g.perspective}px`, perspectiveOrigin: `${g.ox}px ${g.oy}px`, transition: GLOBE_EASE }}>
+            <div
+              className="absolute"
+              style={{
+                left: g.cx - g.half,
+                top: g.cy - g.half,
+                width: g.size,
+                height: g.size,
+                transform: `rotateX(${g.tilt}rad)`,
+                clipPath: `polygon(-60% -60%, 160% -60%, 160% ${g.keep}px, -60% ${g.keep}px)`,
+                transition: GLOBE_EASE,
+              }}
+            >
+              <div className="h-full w-full" style={{ transform: `rotateZ(${g.yaw}rad)`, transition: GLOBE_EASE }}>
+                {svg}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {globeOn ? (
+        <div
+          role="group"
+          aria-label="Turn, tilt, rise and zoom the globe view"
+          className="absolute bottom-2 right-2 grid grid-cols-2 gap-1"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {GLOBE_PAD_2D.map((b) => (
+            <button key={b.id} type="button" onClick={() => globe.nudge(b.step)} aria-label={b.label} title={b.label} className={padButton}>
+              <span aria-hidden="true">{b.icon}</span>
+            </button>
+          ))}
+          <button type="button" onClick={globe.reset} aria-label="Reset view" title="Reset view (or pick Globe again)" className={`${padButton} col-span-2 w-auto`}>
+            ⟲
           </button>
-        ))}
+        </div>
+      ) : (
+        <div className="absolute bottom-2 right-2 flex flex-col gap-1">
+          {[
+            ['+', () => zoomAt(1.3), 'Zoom in'],
+            ['−', () => zoomAt(1 / 1.3), 'Zoom out'],
+            ['⟲', reset, 'Reset view'],
+          ].map(([label, fn, aria]) => (
+            <button key={aria} type="button" onClick={fn} aria-label={aria} className={padButton}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1.5">
+        {onSetCamera && (
+          <div className="pointer-events-auto" onPointerDown={(e) => e.stopPropagation()}>
+            <SegmentedControl label="2D camera" options={CAMERAS_2D} value={globeOn ? 'globe' : 'flat'} onChange={pickCamera} />
+          </div>
+        )}
+        <span className="hidden rounded-md bg-[#0B0D11]/70 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] sm:block" style={{ color: PALETTE.textDim }}>
+          {globeOn ? 'Drag or ← → to turn · ↑ ↓ to look · Shift+↑ ↓ to rise · scroll to zoom' : `${board.size} tiles · scroll / pinch to zoom`}
+        </span>
       </div>
-      <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-[#0B0D11]/70 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-[#64748B]" style={{ color: PALETTE.textDim }}>
-        {board.size} tiles · scroll / pinch to zoom
-      </span>
     </div>
   );
 }

@@ -48,16 +48,16 @@ function diceTick(a, out, t, amp, pitch) {
 function diceShake(a, t0, dice) {
   const out = panner(a, rand(-0.2, 0.2));
   out.connect(a.sfx);
-  const shakes = 3;
+  const shakes = 6; // Patch 4C: a longer, calmer shake in the hand
   for (let k = 0; k < shakes; k += 1) {
-    const at = t0 + k * 0.1;
+    const at = t0 + k * 0.15;
     for (let d = 0; d < dice * 2; d += 1) {
-      const hit = at + rand(0, 0.06);
+      const hit = at + rand(0, 0.08);
       burst(a, out, hit, { type: 'bandpass', freq: rand(3800, 5200), Q: 2.6, attack: 0.001, decay: 0.012, peak: 0.55 });
       tone(a, out, hit, { type: 'triangle', freq: rand(1700, 2300), attack: 0.001, decay: 0.018, peak: 0.16 });
     }
   }
-  return shakes * 0.1 + 0.04;
+  return shakes * 0.15 + 0.12;
 }
 
 /** Two (or three) dice rattled, thrown and bouncing to rest on a wooden table. */
@@ -69,7 +69,7 @@ export function diceClatter(a, { dice = 2 } = {}) {
     out.connect(a.sfx);
     const pitch = rand(0.95, 1.18) + d * 0.07;
     let t = t0 + d * 0.022 + rand(0, 0.02);
-    let gap = rand(0.07, 0.1);
+    let gap = rand(0.11, 0.15);
     let amp = 1.1;
     const hits = 6 + Math.floor(Math.random() * 3);
     for (let i = 0; i < hits; i += 1) {
@@ -77,7 +77,7 @@ export function diceClatter(a, { dice = 2 } = {}) {
       // Patch 4A: a crisp click of the corners on each bounce
       burst(a, out, t, { type: 'highpass', freq: 6500, Q: 0.7, attack: 0.0005, decay: 0.006, peak: 0.5 * amp });
       t += gap;
-      gap *= rand(0.72, 0.84);
+      gap *= rand(0.76, 0.86);
       amp *= rand(0.62, 0.76);
     }
   }

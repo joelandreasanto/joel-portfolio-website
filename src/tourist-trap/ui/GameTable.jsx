@@ -190,7 +190,6 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
   const myWalk = Boolean(walker) && isMine(walker) && !game.pending.length;
   const pathAhead = useMemo(() => (moving ? motionPath(game) : []), [moving, game]);
   const walk = useCallback((step) => walker && act({ type: 'STEP', by: walker.id, ...step }), [walker, act]);
-  useStepKeys(myWalk && !settingsOpen, () => walk({}), () => walk({ all: true }));
   // Auto-Move switched on halfway through a walk finishes it.
   const setAutoMove = (on) => {
     onSetPref('autoMove', on);
@@ -219,8 +218,19 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
   const boardView = worldOff ? '2d' : (prefs.boardView ?? defaultBoardView());
   // Once built, the 3D table stays mounted (paused) so switching back is instant.
   if (boardView === '3d' && !worldLoaded) setWorldLoaded(true);
-  // Patch 2: three camera modes; prefs saved as 'street' (Phase 4) open in 3rd person.
-  const cameraMode = prefs.camera3d === 'first' ? 'first' : prefs.camera3d === 'third' || prefs.camera3d === 'street' ? 'third' : 'overview';
+  // Patch 2: three camera modes; prefs saved as 'street' (Phase 4) open in 3rd person. Patch 6 adds Globe.
+  const cameraMode = ['first', 'third', 'globe'].includes(prefs.camera3d) ? prefs.camera3d : prefs.camera3d === 'street' ? 'third' : 'overview';
+  // Patch 6: the 2D board's cameras (Flat / Globe).
+  const camera2d = prefs.camera2d === 'globe' ? 'globe' : 'flat';
+  const globeView = boardView === '3d' ? cameraMode === 'globe' : camera2d === 'globe';
+  // In a Globe view the arrow keys steer the camera, so a hand-walked roll steps with Space only.
+  useStepKeys(myWalk && !settingsOpen, () => walk({}), () => walk({ all: true }), { arrows: !globeView });
+  // Patch 6: picking the board view already showing (2D or 3D) resets its camera.
+  const [viewReset, setViewReset] = useState({ '2d': 0, '3d': 0 });
+  const onChangeView = (id) => {
+    if (id === boardView) setViewReset((r) => ({ ...r, [id]: r[id] + 1 }));
+    else onSetPref('boardView', id);
+  };
   const shadows = prefs.shadows ? prefs.shadows === 'high' : defaultShadows();
   const ownershipMap = Boolean(prefs.ownershipMap);
   const collapsed = Boolean(prefs.sidebarCollapsed) && wide;
@@ -337,6 +347,10 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
               path={pathAhead}
               drawDeck={drawDeck}
               onDeckClick={onDeckClick}
+              cameraMode={camera2d}
+              onSetCamera={(mode) => onSetPref('camera2d', mode)}
+              active={boardView === '2d'}
+              resetSignal={viewReset['2d']}
             />
           </div>
           {worldLoaded && !worldOff && (
@@ -357,6 +371,7 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
                     holoLabels={prefs.holoLabels !== false}
                     active={boardView === '3d'}
                     cameraMode={cameraMode}
+                    resetSignal={viewReset['3d']}
                     shadows={shadows}
                     onSetCamera={(mode) => onSetPref('camera3d', mode)}
                     onSetShadows={(on) => onSetPref('shadows', on ? 'high' : 'off')}
@@ -375,10 +390,10 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
                 onToggleOwnership={(on) => onSetPref('ownershipMap', on)}
                 viewOptions={viewOptions}
                 boardView={boardView}
-                onChangeView={(id) => onSetPref('boardView', id)}
+                onChangeView={onChangeView}
               />
             </div>
-            {ownershipMap && <OwnershipLegend game={game} viewerId={viewerId} />}
+            {ownershipMap && <OwnershipLegend game={game} viewerId={viewerId} open={Boolean(prefs.ownershipLegendOpen)} onToggle={(open) => onSetPref('ownershipLegendOpen', open)} />}
           </div>
           <SeasonalBanner game={game} />
           <ActionCallout game={game} />
@@ -388,7 +403,7 @@ export default function GameTable({ game, prefs, dispatch, onSetPref, onExit, on
               playerId={activeId}
               index={activeIndex}
               onInspect={setSelectedTile}
-              className={boardView === '3d' ? 'left-2 top-[7.25rem]' : 'left-2 top-9'}
+              className={boardView === '3d' ? 'left-2 top-[7.25rem]' : 'left-2 top-11 sm:top-[4.25rem]'}
             />
           )}
           <IncomeToasts game={game} isMine={isMine} namedOwner={localSeats > 1} />

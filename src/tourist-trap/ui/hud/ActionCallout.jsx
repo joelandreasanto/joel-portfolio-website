@@ -1,20 +1,22 @@
 /* ============================================================================
    TOURIST TRAP — ACTION CALLOUTS (Patch 4A)
-   A clean 2-second banner over the board whenever a traveler or bot acts:
+   A calm banner (about 4 seconds, Patch 4C) over the board whenever a traveler or bot acts:
    "Nomad Nia paid $80 to jojoooo at Petra", "Ada draws “Lost Passport”",
    "Bot 2 acquires Petra". Reads new entries of the trip log, so it works
    the same for bots, pass-and-play and online rooms. Rolls are left to the
-   dice overlay and turn markers to the turn panel. A burst of actions is
+   dice overlay. Patch 4C: the dice passing to the next traveler gets a
+   banner of its own, like a turn changing hands at a real table. A burst of actions is
    queued and shown a little faster so the banner never falls behind.
    ============================================================================ */
 
 import { useEffect, useState } from 'react';
+import { PACE } from '../../config/pacing.js';
 import { playerColorHex } from '../../config/theme.js';
 
-const SHOW_MS = 2000;
-const QUICK_MS = 1200;
-const MAX_QUEUE = 4;
-const SKIP_KINDS = new Set(['turn', 'roll']);
+const SHOW_MS = PACE.calloutMs;
+const QUICK_MS = PACE.calloutQueuedMs;
+const MAX_QUEUE = 5;
+const SKIP_KINDS = new Set(['roll']);
 
 const lastSeq = (log) => (log.length ? log[log.length - 1].seq : 0);
 
@@ -56,7 +58,7 @@ export default function ActionCallout({ game }) {
         style={{ '--tt-callout-ms': `${ms}ms` }}
       >
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 8px ${color}` }} aria-hidden="true" />
-        <span>{head.text}</span>
+        <span>{head.kind === 'turn' ? `🎲 ${head.text}` : head.text}</span>
       </div>
     </div>
   );

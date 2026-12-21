@@ -1,0 +1,424 @@
+# CLAUDE.md: joelsanto.ch context
+
+Context for any AI session (Claude, Gemini, Antigravity) working on Joel Santo's website repo,
+its copy, the CV or the Tourist Trap game. Merged on 2026-12-21 from Claude's project notes and
+Joel's Gemini notebook exports (Website & Projects, Studium Admin, content fixes).
+
+**This repository is PUBLIC.** Never commit a street address, phone number, personal email,
+date of birth, grades or GPA, salary expectations, application trackers, family or partner
+details, passwords or API secrets: not in this file, not in code, not in commit messages.
+
+When facts conflict, the order of trust is: Joel's latest word > this file > the live code >
+older CV drafts (the `.docx` CVs still contain Gemini errors, listed in section 2.6).
+
+Private details (contact data, grades, personal notes) live in `CLAUDE.local.md` next to this
+file. It is gitignored and exists only on Joel's PC: read it when present, never commit it,
+never copy its content into tracked files.
+
+---
+
+## 1. Who Joel is and what the site is for
+
+- **Joel Santo**, Zurich area, Switzerland. GitHub `joelandreasanto`. Write his name as
+  **Joel** (never "Joël").
+- Second-year BSc Informatics student at the University of Zurich (UZH), guest student at
+  ETH Zurich. Brings several years of Swiss business, banking-compliance and research
+  digitization work alongside the degree.
+- **Primary purpose of joelsanto.ch:** an employer-facing portfolio and interactive CV.
+  It also hosts creative work (photography, drone video, travels), projects (Tourist Trap) and
+  a protected private area.
+- **Current goal:** a project-based **Summer 2027 tech internship** (Software Engineering, Data
+  or AI), Zurich / Zug area or remote within Switzerland. Also looking for side jobs /
+  working-student roles at 10-50 % (preferably 20-30 %) from January 2027.
+  - It fulfils the mandatory UZH Informatics internship (IfI): at least **12 consecutive weeks
+    at 100 %** (target 12-14 weeks, about 7 June to mid-September 2027, at most 1 week overlap
+    with the fall semester), a defined project scope with milestones, a company supervisor, a
+    short final report (max 3 pages) plus a UZH presentation, and an official work reference
+    (*Arbeitszeugnis*).
+  - Areas of interest, in order: Full-Stack, Frontend, Cybersecurity, AI/Data, Web/Mobile,
+    Systems Engineering. Pure backend is least preferred.
+- **Long-term:** finish the BSc (Summer 2028), then a specialised Master's, with interest in the
+  ETH Zurich / EPFL Joint Master in Cyber Security (or related CS / AI tracks).
+- Swiss citizen.
+
+### How to position him
+- Emphasise connective, lateral thinking, fast ramp-up into unfamiliar problems, structured
+  workflow and process design, composure in high-pressure regulated environments, and the
+  bridge between real business operations and software.
+- Never frame him as a senior engineer, never inflate university assignments into production
+  systems, never use generic AI buzzwords.
+
+---
+
+## 2. Verified CV facts (ground truth)
+
+### 2.1 Education
+- **University of Zurich (UZH) & ETH Zurich (guest)**, `09/2025 - present`: BSc Informatics,
+  **Major Software Systems, Minor Neuroinformatics**, expected Summer 2028. (Year 1 had a
+  different minor, Computational Science. Always show Software Systems + Neuroinformatics.)
+  - Core coursework: Software Construction, Algorithms & Data Structures (C++), Computer
+    Networks & Distributed Systems, Theoretical Computer Science, Neuroinformatics,
+    Neuromorphic Engineering (ETH), Foundations of Computing I & II, Informatics I (Python),
+    Mathematics I & II, Statistics & Probability, People-Oriented Computing, Business
+    Administration I & II, Informatics & Economics.
+  - Spring 2027 (before the internship): Software Engineering (+ Lab), Database Systems,
+    Introduction to AI. Foundations of Cybersecurity is part of the updated Software Systems
+    curriculum.
+- **Kantonale Maturitätsschule für Erwachsene (KME), Zurich**, `08/2022 - 07/2024`: Swiss
+  Matura (adult Matura), focus Physics & Applied Mathematics.
+- **KV Zürich Business School**, `08/2019 - 07/2020`: Federal Vocational Baccalaureate (BM2),
+  Economics.
+- **Kaufmann EFZ (E-Profil, MEM industry)**: see Schmiedewerk Stooss below.
+
+### 2.2 Experience
+- **UBS Switzerland AG, Zurich**, `10/2024 - 08/2025`: Client Manager Private Clients
+  (Credit Suisse Integration, 100 %). Client advisory by phone and in branches, cross-team
+  interface coordination during the CS-UBS migration, complex operational cases under strict
+  quality, risk and compliance standards, onboarding and advising new team members.
+- **ETH Zurich, Entomological Collection**, `03-06/2021 & 02-05/2022`: Digitization & 3D
+  Imaging Assistant (civil service). Database transcription, data quality checks and
+  georeferencing of historical specimen archives (2021 and 2022). Set up and operated the
+  DISC3D optical 3D scanner **in the 2022 stint only**. In English never list it as just
+  "Civil Servant".
+- **SVA Zürich (via Job Impuls AG)**, `10/2021 - 02/2022`: Claims Processing Clerk, income
+  supplements (100 %, temporary). Analysed, verified and processed statutory benefit claims.
+- **Schmiedewerk Stooss AG, Hedingen**, `08/2015 - 07/2019`: Commercial Apprentice
+  (Kaufmann EFZ, E-Profil, MEM) after a 1-year pre-apprenticeship. Rotations through **Sales,
+  Accounting, Logistics, Archive and Reception** in an international industrial company. Daily
+  order management, master-data upkeep, hands-on SAP Business One. **Never mention HR /
+  Personal / Human Resources.**
+- **Other stations (short side notes, no bullets):** Rekrutenschule, Swiss Armed Forces
+  (`07/2020 - 11/2020`), **shown** on the site and CV. Denner Partner Dottikon, retail
+  (`08/2021 - 09/2021`): a one-line side note at most under "Other stations" / "Weitere
+  Stationen", never as a full experience entry.
+
+### 2.3 University project (keep it modest)
+- **Software Construction: Team Project (3-person team)**, UZH, `09/2026 - present`.
+  One bullet only: coordinated the 3-person team and managed GitLab repository setup,
+  branching and merge workflows across the semester assignments. Do **not** claim the
+  interpreter, testing framework or Python/Java stack VM work. List it below or less
+  prominently than real employment (UBS, ETH, SVA).
+
+### 2.4 Skills
+- **Programming:** Python (primary), C++ (basic coursework). **No Java** (barely touched, not
+  interview-defensible).
+- **Tools:** Git & GitLab (branching, merge requests, repo management), VS Code,
+  SAP Business One, Microsoft 365, Adobe Lightroom / Photoshop / Premiere Pro.
+- **CS concepts:** OOP, algorithms & data structures, networking (TCP/IP), testing & debugging.
+- **Never list** React, HTML, CSS, TypeScript, Tailwind, Next.js or SQL as his skills: the
+  website was AI-built from his design direction, and Database Systems is only in Spring 2027.
+- **Languages:** German (native), English (fluent, C2), French (B1-B2), Italian (A2).
+- **Interests:** chess, photography & videography (incl. drone), tennis, volleyball, alpine
+  hiking, music (large library, prog rock / prog metal), travel.
+
+### 2.5 Public contact and links
+- Website `joelsanto.ch`, `linkedin.com/in/joel-andrea-santo`, `github.com/joelandreasanto`.
+- **Contact email is undecided.** `hello@joelsanto.ch` (used on the site now) is a
+  **placeholder that is not connected** to any inbox. Joel has not decided between showing his
+  real address, a new dedicated address, or keeping `hello@` as a front forwarded via
+  Infomaniak. Do not change it, and do not put his real address in tracked files, until he
+  decides.
+- The site's CV view hides the street address, mobile number and date of birth and shows only
+  "Zurich Area", the email, LinkedIn and GitHub.
+
+### 2.6 Known errors in the `.docx` CV drafts (do not copy them)
+- Java listed as a skill (EN and DE). Remove it.
+- C++ "algorithms" wording: use "C++ (basic coursework)" / "C++ (Grundlagen im Studium)".
+- Software Construction overhyped (interpreter, OOP/testing system, stack VM). Use 2.3.
+- Stooss rotations include "HR" / "Personal". Wrong: Sales, Accounting, Logistics, Archive,
+  Reception.
+- DISC3D scanner implied for both ETH stints. It was 2022 only.
+- Denner and the Rekrutenschule belong only in the short "Other stations" side note (2.2).
+
+---
+
+## 3. Writing rules for any copy on the site
+
+1. **Bilingual parity:** every content change goes into both `EN` and `DE`.
+2. **Swiss German:** always `ss`, never `ß` (gross, Strasse, Grüsse). Modern, clean Swiss
+   engineering German, nothing stiff ("aufmerksam geworden", "Knobeln", "bin ich es gewohnt").
+3. **No em-dashes (`—`) and no semicolons** in body copy and bullets. Plain ASCII hyphens
+   only, never non-breaking hyphens (`U+2011`), which broke PDFs and copy-paste before.
+4. **Short and scannable.** Joel dislikes walls of text.
+5. **No AI fluff**, buzzwords or superlatives ("passionate innovator" etc.). Grounded, direct.
+6. **Zero fabricated skills or achievements.** Keep dates, titles and stack claims consistent
+   with section 2.
+7. Avoid semester numbers that go stale: "2nd-year BSc Computer Science student" /
+   "Informatikstudent im 2. Studienjahr".
+8. Upcoming or applied events (hackathons) must be visibly marked "Planned / Applied" /
+   "Geplant / Beworben".
+
+---
+
+## 4. Working with Joel
+
+- Windows 11, VS Code, PowerShell. **Always `npm.cmd` / `npx.cmd`**, never `npm` / `npx`.
+- **Every shell command in its own code block** so he can copy-paste one at a time.
+- Be literal about UI steps: name the exact button and menu, in the language the UI shows
+  (his Firebase console is German). Vague directions frustrate him.
+- Values clean modular code, high visual polish (especially 3D), zero guesswork. When he must
+  edit by hand, give complete self-contained replacements.
+- Big work goes in phases or patches; show the planned file structure and decisions. No
+  placeholder TODOs for the current step.
+- He usually wants work finished end to end. Commit and push only when he asks.
+- He checks visuals himself; skip headless screenshots unless asked.
+- Mindful of Claude usage limits: keep edits scoped, avoid needless full-file rewrites,
+  verify builds.
+- He uses Gemini (Pro) too. Treat Gemini tips as input and check them (example: `npx
+  gltf-transform` is an empty placeholder; the real CLI is `@gltf-transform/cli`).
+- Ask him when facts conflict or are missing instead of guessing.
+
+---
+
+## 5. Repo, stack and deployment
+
+| What | Value |
+|---|---|
+| Local repo | `C:\Users\joela\Desktop\Work and School\Projects\Sites\joel-portfolio` |
+| GitHub | `joelandreasanto/joel-portfolio-website` (public), branch `main` |
+| Live site | `https://joelsanto.ch` (`www` redirects); game at `/#tourist-trap` |
+| Hosting | Vercel (free tier), project `joel-portfolio-website`, preset Vite, auto-deploy on push to `main` |
+| Domain / DNS | Infomaniak: `A @ -> 216.198.79.1`, `CNAME www -> cname.vercel-dns.com` |
+
+- **Stack:** React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite` in `vite.config.js`,
+  `@import "tailwindcss";` in `src/index.css`), oxlint, plain JS/JSX (no TypeScript).
+  Inline SVG icons, no icon library.
+- **npm dependencies added by the game:** `firebase@^13.5.1`, `three@^0.187.0` (both lazy
+  chunks). The portfolio itself loads Three.js r128 from a CDN (`window.THREE`); a "Multiple
+  instances of Three.js" warning is harmless.
+- **Scripts:** `npm.cmd run dev` (localhost:5173), `npm.cmd run build`, `npm.cmd run lint`,
+  `npm.cmd run preview`.
+- The Board3D chunk (~700 kB) triggers Vite's 500 kB warning. Expected; leave
+  `vite.config.js` alone.
+- `git status` often shows `src/FamilyTree.jsx` (and others) as modified from CRLF line
+  endings only; `git diff --ignore-cr-at-eol` is empty, nothing to commit.
+- `node_modules` has Windows-only native bindings (rolldown): a Linux VM that mounts the folder
+  cannot run `vite build`. Build on the PC or in a separate clone.
+- `.env.local` (repo root, gitignored by `*.local`) holds the Firebase web config. The same five
+  `VITE_FIREBASE_*` variables are set in Vercel (Production + Preview); changing them there
+  needs a redeploy.
+- The root `README.md` is still the Vite template. Game docs:
+  `src/tourist-trap/README.md` (~50 KB).
+
+---
+
+## 6. The website (`src/App.jsx`)
+
+### 6.1 Rules
+- `App.jsx` is one big file (~4,300 lines). It handles hash routes at the top level:
+  `#private` / `#family` -> `FamilyTree.jsx`, `#tourist-trap` or `?room=CODE` -> the game.
+- **No game code in `App.jsx`.** The game lives entirely in `src/tourist-trap/`; App only
+  lazy-loads `TouristTrap.jsx` and has a sidebar entry "Tourist Trap" with a Beta badge.
+- Keep the existing design language unless asked to redesign. No heavy UI libraries without
+  asking.
+
+### 6.2 Design system
+- Dark modern tech / Swiss minimal: `bg-gray-950`, charcoal and slate surfaces, subtle glass
+  borders. Accent: dual-tone aquamarine / teal `#2DD4BF` and `#8DF7E7` (hover `#5EEAD4`).
+- **JS monogram:** modern sans-serif curves, barless `J`, about 50 % overlap, fused lower bow,
+  flat-cut tips, dual-tone translucent aquamarine. Inline SVG favicon in `index.html`, used in
+  the header and LinkedIn banner. The game has its own TT (π-style) monogram.
+- EN / DE switcher, `Ctrl+K` / `Cmd+K` command palette (jump to pages, toggle language, open
+  the 3D Park), AI Guide button.
+- Media folder `public/media/` (About Me portrait `profile.png`; dropzone for drone videos and photos).
+
+### 6.3 Sections
+1. **Home:** routes to Employers, Projects, Arts, Travels, About, Contact, 3D Park.
+2. **For Employers:** recruiter view with the bilingual, privacy-safe CV (section 2), UZH + ETH
+   education, hackathons in order, Preview / Print CV.
+3. **Projects:** filterable showcase of shipped and in-progress builds.
+4. **Arts:** photography and drone videography gallery.
+5. **About Me:** minimal profile with portrait (bio is still a placeholder).
+6. **Contact:** direct links (`mailto:hello@joelsanto.ch` placeholder, LinkedIn, GitHub) and a
+   contact form whose UI exists (`handleSubmit` in `App.jsx`) but which sends nothing yet.
+   Web3Forms was the intended service.
+7. **Travels:** Three.js Earth globe with cratered moon, pinch zoom, world-atlas topojson
+   canvas textures, dark ocean, no floating dots. All of Indonesia and Malaysia; only England
+   highlighted inside the UK.
+8. **3D Park:** walkable, click-to-walk Three.js park with search labels and no trees on paths.
+   Landmarks: 3-tier stone fountain, airport terminal + plane (Travels), hologram cube
+   (Projects), floating envelope (Contact), central statue (About Me).
+
+### 6.4 Private section (`src/FamilyTree.jsx`)
+- Small "Private" link with a lock at the bottom of the left sidebar -> `#private`
+  (`#family` also works).
+- Because the repo is public, family data is **AES-GCM encrypted in the browser** with a key
+  derived from Joel's password. In production `ENCRYPTED_FAMILY_DATA` holds the ciphertext and
+  `DEFAULT_FAMILY_DATA = []` must stay empty. Never commit plaintext family data or the password.
+- **Private Hub** after unlock:
+  - **Family Tree:** SVG pan / zoom canvas (wheel, drag, pinch, Reset View), umber William
+    Morris-style wallpaper with era gradient, glowing circular nodes, one Bio Drawer layout for
+    everyone (header with dates, birthplace and clickable relations, geographic history,
+    personal and career history).
+  - **Spotify Lab (planned / in progress):** client-side music analytics for a ~15,000-song
+    library that gets past Spotify's 50-item top-items cap and its play-count bias against
+    long prog tracks. PKCE OAuth in dev mode (max 5 allow-listed accounts; Spotify's Feb 2026
+    limits removed `/audio-features` and restricted editorial playlists), paginated
+    `GET /me/tracks` and own playlists cached in IndexedDB, drag-and-drop Extended Streaming
+    History ZIP parser for exact `ms_played`, skips and duration-weighted genre / artist stats.
+    Later: an AI playlist agent on top.
+
+---
+
+## 7. Tourist Trap (`src/tourist-trap/`)
+
+A world-travel board game in the spirit of property-trading games, with its own rules, names
+and art. Solo vs AI bots, local pass-and-play, and private online rooms. Live switch between a
+3D World Table (Three.js) and a 2D Tactical Board (SVG). Original spec:
+`TOURIST_TRAP_SPEC.md` (not in the repo; 5-phase roadmap, all phases built).
+
+### 7.1 Gameplay essentials
+- Parametric board: square or hexagon (4 or 6 sides) x 8, 10 or 12 tiles per side. Hex 60:
+  30 attractions (10 sets of 3) + action / fee tiles (card tiles, two taxis / tuk-tuks on
+  opposite sides, utilities Roaming eSIM and Baggage Desk, Currency Exchange, Souvenir Duty,
+  Tropical Clinic, Border Control).
+- Each side is locked to a macro-region (Africa/MENA, South & East Asia, Oceania, South &
+  Central America, North America, Europe) so sets match their airport hub and 3D horizon.
+  45+ landmarks (Cliffs of Dover retired; Sagrada Família, Stonehenge, Santorini, Sydney Opera
+  House, Ponte Vecchio among the additions).
+- Boarding Pass (teal) and Travel Diary (gold) decks, seasonal events, disasters, trading table
+  (offers expire after 1-3 rounds), live auctions on declined sites, room chat, tile emotes,
+  Trip Receipt with travel awards, physical banknotes with change.
+- Approved spec fixes: hex corners 0 Departure Gate, 10 Foreign Jail, 20 Teleférico N,
+  30 Airport Lounge, 40 Customs Bust, 50 Teleférico S. Border Control is a mid-side tile on hex
+  only. Square 8/12 boards have two 2-tile sets. Square boards use 4 of 6 airport hubs
+  (SIN always). Seasonal events every 5 rounds or 10 min of world clock. Mortgage 50 %.
+  Passing the Departure Gate pays $200, landing exactly on it $400.
+- Player-facing text says **ticket fees / hub fees / utility fees**, never "rent" (code keeps
+  `rent` internally).
+- Movement cards are orders, not offers. Only airport hub travel, Teleférico and Swap
+  Itineraries keep a choice. Flight Die faces move the traveler automatically.
+- Sound must stay calm: no constant wind or noise beds; wind only with gentle shore waves.
+
+### 7.2 Code layout
+```
+TouristTrap.jsx   entry: lobby <-> table <-> online room
+config/           rules.js, economy.js, theme.js, pacing.js (every table timing)
+data/             landmarks, airports, special tiles, both decks, seasonal events, tokens, bot chatter
+engine/           pure JS: createGame, reducer (only way state changes), boardGenerator, geometry,
+                  banking, decisions, movement, properties, tileEffects, cardEffects, passport, jail,
+                  worldEvents, debt, trading, auction, chat, awards, migrate, selectors, ledger, rng
+ai/               botBrain, botTrader, botBidder
+net/              Firebase rooms + database.rules.json + firebase.emulator.json
+world/            plain Three.js: createWorld, layout, camera, scale, sky/, board/, centerpiece/,
+                  terrain/, biomes/, landmarks/ (by continent + kit, natural, placement, plinths,
+                  towering, specials), tokens/, teleferico, nightLights, roam, emotes, batching
+audio/            synthesized Web Audio only (no sound files)
+hooks/  ui/  styles/
+dev/              simulate.js (headless bot games + invariants), onlineRoomTest.js (emulators)
+```
+- One reducer; actions carry `by`; invalid actions throw `RuleError` -> `lastError`, state
+  untouched; every accepted action bumps `state.seq`. Pending decisions queue in
+  `state.pending`. Deterministic seeded RNG. Saves in `localStorage`
+  (`tourist-trap:save:v1`, migrated by `engine/migrate.js`), prefs in `tourist-trap:prefs:v1`.
+- `createWorld(container, game, callbacks)` API: `update`, `setView`, `setActive`, `nudge`,
+  `snapshot`, `dispose`. `Board3D.jsx` is lazy with an error boundary falling back to 2D.
+- **Everything 3D is procedural.** The old `.glb` pipeline (`public/models/`, `models:sync`,
+  loaders, `pads.js`) was removed in Patch 4B: the 3D table fetches nothing.
+- 3D look target (Joel's words): a mix of Townscaper, Monument Valley and Ori. Detailed and
+  beautiful, correct shapes and **real size contrasts** (Eiffel > Liberty), big real-size
+  mountains, dunes that read as dunes, dense smaller-tree forests. Heavier rendering is fine.
+
+### 7.3 Online rooms (Firebase, live since 2026-12-21)
+- Firebase project `tourist-trap-32070` (on Joel's second Google account), Realtime Database
+  `europe-west1`, Anonymous sign-in, rules from `net/database.rules.json`, Spark plan.
+- Sync = deterministic replay of an append-only action log `rooms/{CODE}/log/eNNNNNNNN`
+  (transaction per slot, checksum per entry, snapshot every 50 entries). Room owner = creator,
+  handed over after 45 s offline. A "table host" writes ticks, bots and autopilot.
+- 5-character room codes, invite link `?room=CODE#tourist-trap`. Two tabs of one browser = one
+  seat; test with two browsers. Without the env vars, online rooms hide and solo / local work.
+
+### 7.4 Checks
+```powershell
+node src/tourist-trap/dev/simulate.js 60
+```
+```powershell
+npm.cmd run build
+```
+```powershell
+npm.cmd run lint
+```
+Emulator room test (Java 21+, use firebase-tools@14):
+```powershell
+npx.cmd firebase-tools@14 emulators:exec --only auth,database --project demo-tourist-trap --config src/tourist-trap/net/firebase.emulator.json "node src/tourist-trap/dev/onlineRoomTest.js"
+```
+
+### 7.5 History (all on `main` as of `6d73beb`)
+Phase 1 core + 2D (`0e13fa0`), Phase 2 trading / auctions / chat / receipt, Phase 3 online
+rooms, Phase 4 3D world, Phase 5 audio / logo / mobile / perf, Patches 1-3 (gameplay, 3D
+realism, layout and terrain), Patch 4A manual stepping, cards, fares, tokens (`300c5c5`),
+Patch 4B stylized 3D and camera, calm pacing pass, Patch 5A real scale and horizons, Patch 6
+Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
+
+---
+
+## 8. Other projects and plans (for the Projects tab)
+
+- **Braingain:** multi-puzzle mobile collection (Wordle-style, Sudoku, logic riddles) with
+  shared XP, weekly leagues, friend boards and streaks.
+- **Friends with Challenges:** social accountability / challenge app.
+- **Focus-tool concepts:** "anti-shame" self-destructing launchpad (3 daily tasks, midnight
+  auto-archive, "Pick For Me" 10-min timer), silent body-double rooms, a time-blindness
+  transition pacer, a "dopamine menu".
+- **2027 hackathon plan** (all planned / applied, mark them so):
+  - Jan: MIT iQuHACK (online) or Global Game Jam @ ETH (CAB F21)
+  - 12-14 Feb: Hack Winterthur (ZHAW), check against the exam session (25 Jan - 19 Feb)
+  - 8-12 Mar: Snakemake Workshop & Hackathon @ PSI, Villigen
+  - 17-19 Mar: START Hack, St. Gallen
+  - Later picks: Hack Apertus (St. Gallen, 13-14 May), VIScon (ETH, mid-Oct), UZH.ai
+    (late Oct), Junction (Helsinki) or hackaTUM (Munich) in Nov
+
+---
+
+## 9. Open items (as of 2026-12-21)
+
+Website content (apply to EN and DE, see sections 2 and 3):
+1. Software Construction entry: cut to one modest bullet (2.3) and move it below employment.
+   Approved copy, EN: *"Software Construction: Team Project (3-Person Team) | University of
+   Zurich (UZH) (09/2026 - Present)"* / *"Coordinated a 3-person student team and managed GitLab
+   repository setup, branching, and merge workflows across semester assignments."* DE:
+   *"Software Construction: Teamprojekt (3er-Team) | Universität Zürich (UZH) (09/2026 -
+   heute)"* / *"Koordination eines 3er-Teams sowie Einrichtung und Verwaltung von
+   GitLab-Repository, Branching und Merge-Workflows über die Semesteraufgaben hinweg."*
+2. ETH entry: EN *"Database transcription, data quality verification, and georeferencing of
+   historical specimen archives (2021 & 2022)."* + *"Set up and operated the DISC3D optical 3D
+   scanner for specimen digitization during the second civil service stint (2022)."*
+   DE *"Datenbankerfassung, Datenqualitätsprüfung und Georeferenzierung historischer
+   Sammlungsarchive (2021 & 2022)."* + *"Einrichtung und Betrieb des optischen 3D-Scanners DISC3D
+   zur Digitalisierung von Präparaten im zweiten Zivildiensteinsatz (2022)."*
+3. Skills: remove `Java (basics)` (skills list and the project stack tag), change
+   `C++ (Algorithms)` to `C++ (basic coursework)` / `C++ (Grundlagen im Studium)`.
+4. Hackathons: add a "Planned / Applied" / "Geplant / Beworben" badge.
+5. **Print CV bug:** printing gives 6 copies of page 1, cut off at UBS. Likely a
+   `position: fixed` / `overflow: hidden` / `height: 100vh` container in print. Fix: in
+   `@media print` hide all chrome (nav, 3D park, AI Guide, modals) with `display: none
+   !important`, make the CV container `position: static; height: auto; overflow: visible;
+   width: 100%` (all `!important`), add `break-inside: avoid` on experience cards, target a
+   complete 1-2 page PDF, check in the browser print preview.
+6. **Contact form:** wire up the existing form so messages really arrive (Web3Forms or
+   similar), once the contact address is decided (2.5).
+7. Decide and set the public contact email (2.5).
+8. About Me bio is still a placeholder; Projects tab can gain the entries in section 8.
+9. Replace the root `README.md` (Vite template) with a short project readme.
+
+Tourist Trap:
+10. **Landmark placement:** many sites look better but sit scattered at random. Next 3D task
+   (`world/landmarks/placement.js`, `world/layout.js`, `world/scale.js`).
+11. Weaker 3D spots: Sigiriya (big stump), Iguazu (wall-like at low angles), Sydney Opera
+    House (fin-like from low), Twelve Apostles sometimes in the outback biome.
+12. Play a full online game between two browsers on the live site.
+13. Optional: an in-game Credits modal (only needed again if outside assets ever return).
+
+---
+
+## 10. Notes for AI sessions on this repo
+
+- Check `git status` and `git log` before large edits; this file may lag the code.
+- A Remote Control session on the PC is the simplest way to build, run, commit and push.
+  Folder access alone (Linux VM view) can read and edit but cannot run Vite or delete files
+  without extra permission.
+- Headless 3D render tests: puppeteer-core + Chrome with `--use-gl=angle
+  --use-angle=swiftshader --enable-unsafe-swiftshader`; dev builds expose
+  `window.__touristTrapWorld`. Test harness files are cloud-only, never ship them.
+- three r187 dropped `PCFSoftShadowMap`: use `PCFShadowMap` + `shadow.radius`.
+- Firebase CLI: if it can't see the project, log out and log in with the account that owns it.

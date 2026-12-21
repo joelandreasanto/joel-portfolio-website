@@ -233,9 +233,13 @@ never copy its content into tracked files.
 
 ### 6.1 Rules
 - `App.jsx` is one big file (~4,300 lines). It handles hash routes at the top level:
-  `#private` / `#family` -> `FamilyTree.jsx`, `#tourist-trap` or `?room=CODE` -> the game.
-- **No game code in `App.jsx`.** The game lives entirely in `src/tourist-trap/`; App only
-  lazy-loads `TouristTrap.jsx` and has a sidebar entry "Tourist Trap" with a Beta badge.
+  `#private` / `#family` -> `FamilyTree.jsx`, `#tourist-trap` (or `?room=CODE` without
+  `#formula-frenzy`) -> `TouristTrap.jsx`, `#formula-frenzy` -> `FormulaFrenzy.jsx`,
+  `#games` -> `GamesHub.jsx` inside `PortfolioApp`.
+- **No game code in `App.jsx`.** Games live in their own folders (`src/tourist-trap/`,
+  `src/formula-frenzy/`, `src/games/GamesHub.jsx`); App only lazy-loads them and links
+  to the Games Hub from the sidebar (`Games` / `Spiele`), `HomePage` action bar and
+  Command Palette.
 - Keep the existing design language unless asked to redesign. No heavy UI libraries without
   asking.
 
@@ -379,7 +383,20 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
 
 ---
 
-## 8. Other projects and plans (for the Projects tab)
+## 8. Other games, projects and plans
+
+### 8.1 Games Hub (`src/games/GamesHub.jsx`, `#games`) & Formula Frenzy (`src/formula-frenzy/`, `#formula-frenzy`)
+- **Games Hub (`#games`):** added on 2026-12-21 with an animated aerial figure-8 circuit canvas backdrop and Home-style glass cards linking to **Formula Frenzy** (`2D / 3D · Online`), **Tourist Trap** (`2D / 3D · Online`), and **3D Chess (Planned)**.
+- **Formula Frenzy (Phases 1-3 built 2026-12-21):** Monopoly-inspired motorsport board game with its own **FF** tire-skid monogram (`ui/brand/FFMonogram.jsx`), live-switchable **3D Alpine Circuit World** and **2D Tactical Circuit**, calm Web Audio foley, and Firebase online rooms.
+  - **Shared spline (`engine/trackSpline.js`):** 48 equal-length track sections along a wide-radius level-banked (`bank = 0`) asymmetric Grand Prix spline (~1,123u lap) with smooth elevation inclines/declines, a 9.6u-clearance diagonal overpass bridge, and dedicated Pit Complex precinct (`z = 54..72`). Saves (`formula-frenzy:save:v2`) strip static board geometry and always rehydrate live `FORMULA_BOARD` so 2D/3D positions never drift.
+  - **Roster (legal-safe geographic/historic names, no F1/FIA/sponsor marks):** 24 real circuits in 8 sets of 3 (Sakhir, Lusail, Abu Dhabi; Melbourne, Shanghai, Singapore; Montreal, Austin, Mexico City; Laguna Seca, Mount Panorama, Le Mans; Zandvoort, Spielberg, Hungaroring; Interlagos, Imola, Barcelona; Silverstone, Suzuka, Monza; Nürburgring, Spa, Monaco), 4 scaling Fuel Depots, 2 Technical Utilities (Tyre Factory, Wind Tunnel), 2 Scrutineering Fines, 12 Card tiles (Race Control / Stewards + Team Radio), and 4 corners (Start/Finish, Pit Lane, Paddock Club, Gravel Trap).
+  - **Mechanics & HUD:** 5-light F1-style Start Lights reaction sequence, zero-backward-bump calm stepping (`520ms`) + **Manual Section-by-Section Driving** (`→` / `Space` + `Drive All`), longer clickable bot cards (`8.5s`), **FinancialHUD** bar (Cash, Portfolio Worth, Net Worth, Holdings) + **PortfolioModal** (`X/3` set progress & 1-click build/mortgage), **10-Second Live Bidding Frenzy** on declined properties (50% reserve, decliner excluded, strict 10s countdown, ON by default), center-screen `DiceRollOverlay`, collapsible top-left `CurrentTileCard`, collapsible top-right View panel (**Ownership Glow** + **Driver Pins** + Sky + Shadows), optional Strategy/DRS die, auto-clearing Rain (both turn-counted 4-6t AND hard 2-minute wall-clock cap), Trading, **Team Radio** chat, refined race-car throttle-blip Web Audio (`soundEngine.js`), and AI bots.
+  - **3D & 2D Worlds (`world/` & `ui/board/Board2D.jsx`):** unified zero-clipping Alpine terrain with towering north snow-capped peaks, dense multi-tone pine forests, South-East Alpine lake + wooden pier & sailboat, South-West Swiss chalet village with glowing evening windows, and gently spinning ridge wind turbines (`terrain.js`); tight realistic cross-section (`trackMesh.js`: asphalt -> red/white kerbs -> green verge 6.1..9.5u -> forward-guarded zero-bowtie TecPro barricade wall at 9.8u -> perimeter stands & tidy Pit Complex); readable corner signboards + compact sculpted trackside miniatures centered at 7.8u on the green strip (`tracksideProps.js`); 8 resculpted curved-spline 3D race cars at 1.18x scale (`carModels.js`); GLSL atmospheric sky dome, bump-mapped cratered Moon, 1,600 stars & 3D rain (`skyAndWeather.js`); 24 night stadium floodlights + chasing Pit LEDs (`nightLights.js`); unbounded infinite 360°+ look-around in 1st/3rd Person + auto-reset on camera click + floating 3D Driver Map Pins (`createWorld.js`); clean zero-overlap 2D telemetry map (`Board2D.jsx`).
+  - **Firebase Online Rooms (`net/` + `hooks/useOnlineRoom.js` + `ui/online/OnlineLobbyPanel.jsx`):** uses the same `VITE_FIREBASE_*` env vars and `tourist-trap-32070` project under a separate `ff_rooms/{CODE}` root node (invite links `?room=CODE#formula-frenzy`). Unified security rules live in `src/tourist-trap/net/database.rules.json` (covers both `rooms` and `ff_rooms` — must be pasted into Firebase Console -> Realtime Database -> Regeln once to activate `ff_rooms` live).
+  - **Checks:** `node src/formula-frenzy/dev/simulate.js 60` (60/60 matches passing invariants across Classic, Championship, Start Lights, Strategy Die, Rain, and Live Auctions), `npm.cmd run lint` (0 errors), `npm.cmd run build`.
+- **3D Chess (Planned, next after Formula Frenzy):** online 3D chess with Firebase room codes (`chess_rooms`) and live on-board Harry Potter-style capture sequences right on the target square.
+
+### 8.2 Other project concepts (for the Projects tab)
 
 - **Braingain:** multi-puzzle mobile collection (Wordle-style, Sudoku, logic riddles) with
   shared XP, weekly leagues, friend boards and streaks.
@@ -423,10 +440,16 @@ Tourist Trap:
 9. Play a full online game between two browsers on the live site.
 10. Optional: an in-game Credits modal (only needed again if outside assets ever return).
 
+Formula Frenzy & Games Hub:
+11. Joel reviews Games Hub (`#games`) and Formula Frenzy (`#formula-frenzy`) locally (2D + 3D + 3 cameras + start lights + rain + audio), then commits/pushes when ready.
+12. Paste the updated `src/tourist-trap/net/database.rules.json` (which now includes `ff_rooms`) into Firebase Console (`tourist-trap-32070` -> Realtime Database -> Regeln -> Veröffentlichen) so Formula Frenzy online rooms go live.
+13. Next game after review: 3D Chess with live on-board capture sequences and `chess_rooms`.
+
 ---
 
 ## 10. Notes for AI sessions on this repo
 
+- **Cross-AI handoff (Antigravity / Claude / Gemini):** append concise remarks to `CLAUDE.md` whenever meaningful work, architectural decisions or new features are done so orchestration between AI tools stays in sync.
 - Check `git status` and `git log` before large edits; this file may lag the code.
 - A Remote Control session on the PC is the simplest way to build, run, commit and push.
   Folder access alone (Linux VM view) can read and edit but cannot run Vite or delete files

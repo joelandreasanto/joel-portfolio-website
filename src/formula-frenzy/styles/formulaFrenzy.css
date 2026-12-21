@@ -1,0 +1,53 @@
+/* ============================================================================
+   FORMULA FRENZY — SCOPED ANIMATIONS & MOTORSPORT VISUAL POLISH
+   All classes are ff- prefixed and respect prefers-reduced-motion.
+   ============================================================================ */
+
+@keyframes ff-dice-tumble {
+  0% { transform: rotate(0deg) scale(0.92); }
+  25% { transform: rotate(-16deg) scale(1.08); }
+  55% { transform: rotate(14deg) scale(0.96); }
+  80% { transform: rotate(-6deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes ff-light-glow {
+  0%, 100% { filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.9)); }
+  50% { filter: drop-shadow(0 0 22px rgba(248, 113, 113, 1)); }
+}
+
+@keyframes ff-rain-fall {
+  0% { transform: translate3d(18px, -24px, 0); opacity: 0; }
+  20% { opacity: 0.55; }
+  100% { transform: translate3d(-40px, 120px, 0); opacity: 0; }
+}
+
+@keyframes ff-callout-in {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ff-dice-tumbling {
+  animation: ff-dice-tumble 0.42s ease-in-out infinite;
+}
+
+.ff-start-light-on {
+  animation: ff-light-glow 0.9s ease-in-out infinite;
+}
+
+.ff-rain-drop {
+  animation: ff-rain-fall 0.85s linear infinite;
+}
+
+.ff-callout {
+  animation: ff-callout-in 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-dice-tumbling,
+  .ff-start-light-on,
+  .ff-rain-drop,
+  .ff-callout {
+    animation: none !important;
+  }
+}

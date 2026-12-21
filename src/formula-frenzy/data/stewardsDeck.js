@@ -1,0 +1,133 @@
+/* ============================================================================
+   FORMULA FRENZY — RACE CONTROL / STEWARDS DECK (18 CARDS)
+   Penalties, technical infringements, grid drops, crashes and stewards rulings.
+   ============================================================================ */
+
+export const STEWARDS_DECK = [
+  {
+    id: 'st-engine-swap',
+    deck: 'stewards',
+    title: 'Power Unit Replaced',
+    text: 'New engine outside allocation. Grid penalty applied: move back 5 sections.',
+    effect: { kind: 'moveRel', steps: -5 },
+  },
+  {
+    id: 'st-rear-wing-crash',
+    deck: 'stewards',
+    title: 'Rear-End Collision',
+    text: 'Someone clipped your diffuser under braking. Straight to Pit Lane for a rear-wing replacement.',
+    effect: { kind: 'goToPit' },
+  },
+  {
+    id: 'st-wing-too-wide',
+    deck: 'stewards',
+    title: 'Front Wing Too Wide',
+    text: 'Scrutineers measured 3 mm over the regulatory box. Pay a $75 fine to Paddock Club.',
+    effect: { kind: 'payPot', amount: 75 },
+  },
+  {
+    id: 'st-ride-height',
+    deck: 'stewards',
+    title: 'Floor Plank Worn Too Low',
+    text: 'Minimum ride-height check failed after high-speed kerbs. Pay $100 to Paddock Club.',
+    effect: { kind: 'payPot', amount: 100 },
+  },
+  {
+    id: 'st-low-fuel',
+    deck: 'stewards',
+    title: 'Insufficient Fuel Sample',
+    text: 'Less than one litre left in the tank at Parc Fermé. Pay $90 fine and drop 3 sections.',
+    effect: { kind: 'fineAndBack', amount: 90, steps: -3 },
+  },
+  {
+    id: 'st-spin-skip',
+    deck: 'stewards',
+    title: 'Barrier Contact',
+    text: 'You clipped the kerb and spun into the tyre barrier. Skip your next turn while marshals clear the car.',
+    effect: { kind: 'skipTurn', turns: 1 },
+  },
+  {
+    id: 'st-track-limits',
+    deck: 'stewards',
+    title: 'Track Limits Exceeded',
+    text: 'Four wheels off at the apex. Five-second penalty converted to a $50 fine.',
+    effect: { kind: 'payPot', amount: 50 },
+  },
+  {
+    id: 'st-unsafe-release',
+    deck: 'stewards',
+    title: 'Unsafe Pit Release',
+    text: 'Mechanics released you into an oncoming car. Pay $80 to Paddock Club.',
+    effect: { kind: 'payPot', amount: 80 },
+  },
+  {
+    id: 'st-appeal-pass',
+    deck: 'stewards',
+    title: 'Steward Appeal Upheld',
+    text: 'Keep this card. Present it in Pit Lane to leave Mandatory Repair free of charge.',
+    effect: { kind: 'keepAppeal' },
+  },
+  {
+    id: 'st-gearbox-drop',
+    deck: 'stewards',
+    title: 'Unscheduled Gearbox Change',
+    text: 'Fresh casing fitted before parc fermé. Drop back 4 track sections.',
+    effect: { kind: 'moveRel', steps: -4 },
+  },
+  {
+    id: 'st-cloudburst',
+    deck: 'stewards',
+    title: 'Race Control: Heavy Rain Incoming',
+    text: 'Dark clouds roll over the peaks. Track weather immediately switches to Rain.',
+    effect: { kind: 'setWeather', weather: 'rain' },
+  },
+  {
+    id: 'st-facility-inspection',
+    deck: 'stewards',
+    title: 'Circuit Safety Audit',
+    text: 'Barrier upgrades mandated across your venues. Pay $25 per upgrade built.',
+    effect: { kind: 'payPerUpgrade', perUpgrade: 25 },
+  },
+  {
+    id: 'st-pit-speeding',
+    deck: 'stewards',
+    title: 'Pit Lane Speeding',
+    text: 'Clocked 4 km/h over the limiter. Pay $60 to Paddock Club.',
+    effect: { kind: 'payPot', amount: 60 },
+  },
+  {
+    id: 'st-advance-monza',
+    deck: 'stewards',
+    title: 'Tow to Monza',
+    text: 'Proceed directly to Monza. Collect $200 if you cross Start / Finish.',
+    effect: { kind: 'moveToTile', tileId: 'monza', passStart: true },
+  },
+  {
+    id: 'st-advance-fuel',
+    deck: 'stewards',
+    title: 'Mandatory Fuel Check',
+    text: 'Advance to the nearest Fuel Depot. Buy it if unowned, or pay its owner.',
+    effect: { kind: 'moveToType', tileType: 'fuelDepot', passStart: true },
+  },
+  {
+    id: 'st-safety-car',
+    deck: 'stewards',
+    title: 'Virtual Safety Car',
+    text: 'Pace neutralized across the circuit. Collect $40 tyre-wear rebate from the bank.',
+    effect: { kind: 'collectBank', amount: 40 },
+  },
+  {
+    id: 'st-black-flag-box',
+    deck: 'stewards',
+    title: 'Mechanical Black-Orange Flag',
+    text: 'Loose endplate sparks on the straight. Report directly to Pit Lane.',
+    effect: { kind: 'goToPit' },
+  },
+  {
+    id: 'st-clean-bill',
+    deck: 'stewards',
+    title: 'Cleared by Stewards',
+    text: 'No further investigation needed. Collect $50 goodwill deposit refund.',
+    effect: { kind: 'collectBank', amount: 50 },
+  },
+];

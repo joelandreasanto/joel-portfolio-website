@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspens
 import { createPortal } from 'react-dom';
 import FamilyTree from './FamilyTree';
 
-// Tourist Trap board game (#tourist-trap): lives entirely in src/tourist-trap/, loaded on demand.
+// Games: isolated in their own folders and loaded on demand.
+const GamesHub = lazy(() => import('./games/GamesHub.jsx'));
 const TouristTrap = lazy(() => import('./tourist-trap/TouristTrap.jsx'));
+const FormulaFrenzy = lazy(() => import('./formula-frenzy/FormulaFrenzy.jsx'));
 
 /* ============================================================================
    1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
@@ -198,7 +200,7 @@ const TRANSLATIONS = {
       travels: 'Travels',
       about: 'About Me',
       contact: 'Contact',
-      game: 'Tourist Trap',
+      games: 'Games',
       mode3d: '3D Park',
       mode2d: '2D Mode',
       returnPark: 'Return to 3D Park',
@@ -210,6 +212,7 @@ const TRANSLATIONS = {
     },
     home: {
       explore3d: 'Explore in 3D Park',
+      gamesCta: 'Play Games',
       cards: [
         { id: 'employers', title: 'For Employers', sub: 'CV · Experience · Availability' },
         { id: 'photography', title: 'Photo & Video', sub: 'Drone · Alpine · Visuals' },
@@ -385,7 +388,7 @@ const TRANSLATIONS = {
       travels: 'Reisen',
       about: 'Über mich',
       contact: 'Kontakt',
-      game: 'Tourist Trap',
+      games: 'Spiele',
       mode3d: '3D Park',
       mode2d: '2D Modus',
       returnPark: 'Zurück zum 3D Park',
@@ -397,6 +400,7 @@ const TRANSLATIONS = {
     },
     home: {
       explore3d: 'Im 3D-Park erkunden',
+      gamesCta: 'Spiele öffnen',
       cards: [
         { id: 'employers', title: 'Für Arbeitgeber', sub: 'Lebenslauf · Erfahrung · Verfügbarkeit' },
         { id: 'photography', title: 'Foto & Video', sub: 'Drohne · Alpen · Visuelles' },
@@ -2827,13 +2831,22 @@ function HomePage({ lang, onNavigate, onEnable3D }) {
           })}
         </div>
 
-        <button
-          onClick={onEnable3D}
-          className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/60 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition shadow-md"
-        >
-          <Icons.Compass className="w-4 h-4 text-[#5EEAD4]" />
-          <span>{t.home.explore3d}</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={onEnable3D}
+            className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/60 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition shadow-md"
+          >
+            <Icons.Compass className="w-4 h-4 text-[#5EEAD4]" />
+            <span>{t.home.explore3d}</span>
+          </button>
+          <button
+            onClick={() => onNavigate('games')}
+            className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#1E2229] border border-[#2A303B] hover:border-[#5EEAD4]/60 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition shadow-md"
+          >
+            <Icons.Dice className="w-4 h-4 text-[#5EEAD4]" />
+            <span>{t.home.gamesCta}</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -3557,20 +3570,23 @@ function Sidebar({ open, pinned, onClose, onTogglePin, lang, setLang, page, is3D
                 </button>
               );
             })}
-            {/* Tourist Trap board game: its own hash route, handled by the top-level App */}
-            <a
-              href="#tourist-trap"
+            <button
               onClick={() => {
+                onNavigate('games');
                 if (!pinned) onClose();
               }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm transition text-[#CBD5E1] hover:bg-[#1E2229] hover:text-[#F1F5F9]"
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm transition ${
+                !is3DMode && page === 'games'
+                  ? 'bg-[#5EEAD4]/15 text-[#5EEAD4] font-medium'
+                  : 'text-[#CBD5E1] hover:bg-[#1E2229] hover:text-[#F1F5F9]'
+              }`}
             >
               <Icons.Dice className="w-4 h-4" />
-              <span>{t.game}</span>
+              <span>{t.games}</span>
               <span className="ml-auto rounded-full border border-[#5EEAD4]/40 px-1.5 py-px font-mono text-[9px] uppercase tracking-wider text-[#5EEAD4]">
-                Beta
+                Hub
               </span>
-            </a>
+            </button>
           </nav>
         </div>
 
@@ -3800,6 +3816,7 @@ function CommandPalette({ open, onClose, lang, onNavigate, onToggle3D, onToggleL
     { group: t.cmd.pagesGroup, label: t.nav.travels, Icon: Icons.Globe, run: () => onNavigate('travels') },
     { group: t.cmd.pagesGroup, label: t.nav.about, Icon: Icons.User, run: () => onNavigate('about') },
     { group: t.cmd.pagesGroup, label: t.nav.contact, Icon: Icons.Mail, run: () => onNavigate('contact') },
+    { group: t.cmd.pagesGroup, label: t.nav.games, Icon: Icons.Dice, run: () => onNavigate('games') },
     { group: t.cmd.actionsGroup, label: t.cmd.toggle3d, Icon: Icons.Box, run: onToggle3D },
     { group: t.cmd.actionsGroup, label: t.cmd.openCv, Icon: Icons.Printer, run: onOpenCV },
     { group: t.cmd.actionsGroup, label: t.cmd.toggleLang, Icon: Icons.Globe, run: onToggleLang },
@@ -3893,7 +3910,7 @@ function CommandPalette({ open, onClose, lang, onNavigate, onToggle3D, onToggleL
    10. MAIN APPLICATION SHELL, HASH ROUTING, PRINT CV MODAL & ERROR BOUNDARY
    ============================================================================ */
 
-const VALID_PAGES = new Set(['home', 'employers', 'photography', 'projects', 'travels', 'about', 'contact']);
+const VALID_PAGES = new Set(['home', 'employers', 'photography', 'projects', 'travels', 'about', 'contact', 'games']);
 
 function readInitialRoute() {
   if (typeof window === 'undefined') return { page: 'home', is3D: false };
@@ -4091,6 +4108,11 @@ function PortfolioApp() {
             {page === 'travels' && <TravelsPage lang={lang} />}
             {page === 'about' && <AboutPage lang={lang} />}
             {page === 'contact' && <ContactPage lang={lang} preset={contactPreset} />}
+            {page === 'games' && (
+              <Suspense fallback={<div className="min-h-[calc(100vh-4.5rem)] bg-[#0B0D11]" />}>
+                <GamesHub lang={lang} />
+              </Suspense>
+            )}
 
             {/* Footer with generous corner clearance so floating pills NEVER cover links */}
             <footer className="border-t border-[#2A303B]/70 pt-6 pb-20 sm:pb-16 px-6 sm:px-36">
@@ -4374,16 +4396,21 @@ export default function App() {
     const h = window.location.hash.replace('#', '').toLowerCase();
     return h === 'private' || h === 'family';
   };
-  // Tourist Trap: its hash route, or an online-room invite link (?room=CODE).
-  const isGameHash = () => window.location.hash.replace('#', '').toLowerCase() === 'tourist-trap' || new URLSearchParams(window.location.search).has('room');
+  const getGameRoute = () => {
+    const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (h === 'formula-frenzy') return 'formula-frenzy';
+    if (h === 'tourist-trap') return 'tourist-trap';
+    if (new URLSearchParams(window.location.search).has('room')) return 'tourist-trap';
+    return null;
+  };
 
   const [isPrivateRoute, setIsPrivateRoute] = useState(isPrivateHash);
-  const [isGameRoute, setIsGameRoute] = useState(isGameHash);
+  const [gameRoute, setGameRoute] = useState(getGameRoute);
 
   useEffect(() => {
     const onHashChange = () => {
       setIsPrivateRoute(isPrivateHash());
-      setIsGameRoute(isGameHash());
+      setGameRoute(getGameRoute());
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -4393,11 +4420,21 @@ export default function App() {
     return <FamilyTree />;
   }
 
-  if (isGameRoute) {
+  if (gameRoute === 'tourist-trap') {
     return (
       <ErrorBoundary>
         <Suspense fallback={<div className="min-h-screen bg-[#0B0D11]" />}>
           <TouristTrap />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  if (gameRoute === 'formula-frenzy') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#0B0D11]" />}>
+          <FormulaFrenzy />
         </Suspense>
       </ErrorBoundary>
     );

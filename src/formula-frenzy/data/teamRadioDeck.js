@@ -1,0 +1,133 @@
+/* ============================================================================
+   FORMULA FRENZY — TEAM RADIO / PADDOCK DECK (18 CARDS)
+   Strategy calls, sponsor payouts, slipstream boosts and paddock windfalls.
+   ============================================================================ */
+
+export const TEAM_RADIO_DECK = [
+  {
+    id: 'tr-sponsor-bonus',
+    deck: 'teamRadio',
+    title: 'Title Sponsor Bonus',
+    text: 'Strong TV exposure on the main straight. Collect $150 from the bank.',
+    effect: { kind: 'collectBank', amount: 150 },
+  },
+  {
+    id: 'tr-undercut',
+    deck: 'teamRadio',
+    title: 'Perfect Undercut',
+    text: 'Fresh rubber gave you clean air. Advance 4 sections immediately.',
+    effect: { kind: 'moveRel', steps: 4 },
+  },
+  {
+    id: 'tr-slipstream',
+    deck: 'teamRadio',
+    title: 'Tow Down the Straight',
+    text: 'Caught the slipstream through the banked bowl. Move forward 6 sections.',
+    effect: { kind: 'moveRel', steps: 6 },
+  },
+  {
+    id: 'tr-wet-tyres-free',
+    deck: 'teamRadio',
+    title: 'Pre-Warmed Wet Tyres',
+    text: 'Your crew has intermediates ready in blankets. Gain Wet Tyres free for the next storm (plus $40).',
+    effect: { kind: 'grantWetTyres', bonus: 40 },
+  },
+  {
+    id: 'tr-fastest-pit',
+    deck: 'teamRadio',
+    title: 'Sub-2-Second Pit Stop',
+    text: 'Pit crew award! Collect $100 from the bank.',
+    effect: { kind: 'collectBank', amount: 100 },
+  },
+  {
+    id: 'tr-merch-boom',
+    deck: 'teamRadio',
+    title: 'Sold-Out Grandstands',
+    text: 'Fans packed every corner. Collect $25 from every other driver.',
+    effect: { kind: 'collectEach', amount: 25 },
+  },
+  {
+    id: 'tr-advance-start',
+    deck: 'teamRadio',
+    title: 'Formation Lap Reset',
+    text: 'Advance straight to Start / Finish and collect $200 lap prize.',
+    effect: { kind: 'moveToIndex', index: 0, passStart: true },
+  },
+  {
+    id: 'tr-advance-spa',
+    deck: 'teamRadio',
+    title: 'Fly to Spa',
+    text: 'Proceed directly to Spa. Collect $200 if you cross Start / Finish.',
+    effect: { kind: 'moveToTile', tileId: 'spa', passStart: true },
+  },
+  {
+    id: 'tr-blue-sky',
+    deck: 'teamRadio',
+    title: 'Radar Clear',
+    text: 'Sun breaks through the valley peaks. Weather switches to Clear Sky and you collect $50.',
+    effect: { kind: 'clearWeatherAndCollect', amount: 50 },
+  },
+  {
+    id: 'tr-aero-breakthrough',
+    deck: 'teamRadio',
+    title: 'Wind Tunnel Breakthrough',
+    text: 'New floor edge finds two tenths a lap. Collect $120 from the bank.',
+    effect: { kind: 'collectBank', amount: 120 },
+  },
+  {
+    id: 'tr-appeal-pass',
+    deck: 'teamRadio',
+    title: 'Priority Pit Crew Pass',
+    text: 'Keep this card. Use it in Pit Lane to complete Mandatory Repair immediately at no cost.',
+    effect: { kind: 'keepAppeal' },
+  },
+  {
+    id: 'tr-hospitality-bill',
+    deck: 'teamRadio',
+    title: 'Paddock Catering Overrun',
+    text: 'VIP guests stayed past midnight. Pay $45 to Paddock Club.',
+    effect: { kind: 'payPot', amount: 45 },
+  },
+  {
+    id: 'tr-chassis-dividend',
+    deck: 'teamRadio',
+    title: 'Constructor TV Dividend',
+    text: 'Collect $30 for every circuit you currently own (minimum $60).',
+    effect: { kind: 'collectPerCircuit', perCircuit: 30, minAmount: 60 },
+  },
+  {
+    id: 'tr-telemetry-glitches',
+    deck: 'teamRadio',
+    title: 'Sensor Calibration Delay',
+    text: 'Box for a quick steering-wheel reset. Pay $40 to Paddock Club.',
+    effect: { kind: 'payPot', amount: 40 },
+  },
+  {
+    id: 'tr-advance-utility',
+    deck: 'teamRadio',
+    title: 'Factory Dyno Session',
+    text: 'Advance to the nearest Technical Utility (Tyre Factory or Wind Tunnel).',
+    effect: { kind: 'moveToType', tileType: 'utility', passStart: true },
+  },
+  {
+    id: 'tr-driver-of-day',
+    deck: 'teamRadio',
+    title: 'Driver of the Day',
+    text: 'Fan vote lands in your favour. Collect $80 and +3 Championship points.',
+    effect: { kind: 'collectAndPoints', amount: 80, points: 3 },
+  },
+  {
+    id: 'tr-overtake-bonus',
+    deck: 'teamRadio',
+    title: 'Late-Braking Overtake',
+    text: 'Clean move around the outside! Advance 2 sections.',
+    effect: { kind: 'moveRel', steps: 2 },
+  },
+  {
+    id: 'tr-spare-parts-sale',
+    deck: 'teamRadio',
+    title: 'Customer Engine Lease',
+    text: 'A rival team buys your spare power unit. Collect $110 from the bank.',
+    effect: { kind: 'collectBank', amount: 110 },
+  },
+];

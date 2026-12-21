@@ -22,14 +22,18 @@ never copy its content into tracked files.
 - **Joel Santo**, Zurich area, Switzerland. GitHub `joelandreasanto`. Write his name as
   **Joel** (never "Joël").
 - Second-year BSc Informatics student at the University of Zurich (UZH), also enrolled at
-  ETH Zurich (ETH modules every semester until the degree). Brings several years of Swiss business, banking-compliance and research
-  digitization work alongside the degree.
+  ETH Zurich since 09/2026 (ETH modules every semester until the degree). Brings several years
+  of Swiss business, banking-compliance and research digitization work alongside the degree.
 - **Primary purpose of joelsanto.ch:** an employer-facing portfolio and interactive CV.
   It also hosts creative work (photography, drone video, travels), projects (Tourist Trap) and
   a protected private area.
 - **Current goal:** a project-based **Summer 2027 tech internship** (Software Engineering, Data
   or AI), Zurich / Zug area or remote within Switzerland. Also looking for side jobs /
-  working-student roles at 10-50 % (preferably 20-30 %) from January 2027.
+  working-student roles from January 2027:
+  - From 11 January 2027 (semester break): 10-60 %.
+  - From mid-February 2027 (semester): at most 40 %.
+  - 20-30 % is always preferred (especially during the semester), 30 % is close to the
+    practical maximum, 40 % is the absolute maximum.
   - It fulfils the mandatory UZH Informatics internship (IfI): at least **12 consecutive weeks
     at 100 %** (target 12-14 weeks, about 7 June to mid-September 2027, at most 1 week overlap
     with the fall semester), a defined project scope with milestones, a company supervisor, a
@@ -39,7 +43,8 @@ never copy its content into tracked files.
     Systems Engineering. Pure backend is least preferred.
 - **Long-term:** finish the BSc (Summer 2028), then a specialised Master's, with interest in the
   ETH Zurich / EPFL Joint Master in Cyber Security (or related CS / AI tracks).
-- Swiss citizen.
+- Swiss citizen. On CVs write "Swiss Citizen (CH & EU/EFTA)" / "Schweizer Bürger
+  (CH & EU/EFTA)" (Joel's preferred short form, no longer wording).
 
 ### How to position him
 - Emphasise connective, lateral thinking, fast ramp-up into unfamiliar problems, structured
@@ -53,7 +58,8 @@ never copy its content into tracked files.
 ## 2. Verified CV facts (ground truth)
 
 ### 2.1 Education
-- **University of Zurich (UZH), also enrolled at ETH Zurich**, `09/2025 - present`: BSc
+- **University of Zurich (UZH)** since `09/2025`, **also enrolled at ETH Zurich** since
+  `09/2026` (not earlier): BSc
   Informatics, **Major Software Systems, Minor Neuroinformatics**, expected Summer 2028. (Year 1
   had a different minor, Computational Science. Always show Software Systems +
   Neuroinformatics.) He takes ETH modules every semester until the degree is done.
@@ -92,8 +98,9 @@ never copy its content into tracked files.
   order management, master-data upkeep, hands-on SAP Business One. **Never mention HR /
   Personal / Human Resources.**
 - **Other stations (short side notes, no bullets):** Rekrutenschule, Swiss Armed Forces
-  (`07/2020 - 11/2020`), **shown** on the site and on every CV version (one line, it also
-  explains the 2020 gap). Denner Partner Dottikon, retail
+  (`07/2020 - 11/2020`), as infantry soldier (*Infanterist*), the first 4 weeks were driver
+  training (categories C1 / D1). **Shown** on the site and on every CV version (one line, it
+  also explains the 2020 gap). Denner Partner Dottikon, retail
   (`08/2021 - 09/2021`): a one-line side note at most under "Other stations" / "Weitere
   Stationen", never as a full experience entry.
 

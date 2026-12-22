@@ -344,6 +344,27 @@
           }
         }
       }
+    },
+
+    "town_rooms": {
+      "$code": {
+        ".validate": "$code.matches(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4,6}$/)",
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "doors": {
+          ".write": "auth != null"
+        },
+        "lastArrow": {
+          ".write": "auth != null"
+        }
+      }
     }
   }
 }

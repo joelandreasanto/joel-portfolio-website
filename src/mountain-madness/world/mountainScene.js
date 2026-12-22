@@ -1562,7 +1562,7 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
           startPos: mesh.position.clone(),
           endPos: targetPos,
           elapsed: 0,
-          duration: 0.45,
+          duration: 0.72,
         });
         continue;
       }
@@ -1577,7 +1577,7 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
           endPos: targetPos,
           arcHeight: 8.5,
           elapsed: 0,
-          duration: 0.95,
+          duration: 1.45,
         });
         continue;
       }
@@ -1588,11 +1588,11 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
       let afterAction = null;
 
       if (isActor && ev?.kind === 'trapdoor') {
-        afterAction = { kind: 'trapdoor', trapTile: walkTargetTile, endPos: targetPos, duration: 1.25 };
+        afterAction = { kind: 'trapdoor', trapTile: walkTargetTile, endPos: targetPos, duration: 1.7 };
       } else if (isActor && ev?.kind === 'catapult') {
-        afterAction = { kind: 'catapult', catTile: walkTargetTile, endPos: targetPos, duration: 1.35 };
+        afterAction = { kind: 'catapult', catTile: walkTargetTile, endPos: targetPos, duration: 1.85 };
       } else if (isActor && (ev?.kind === 'door_up' || ev?.kind === 'door_down')) {
-        afterAction = { kind: ev.kind, endPos: targetPos, duration: 1.45 };
+        afterAction = { kind: ev.kind, endPos: targetPos, duration: 2.0 };
       } else if (isActor && (ev?.kind === 'tailwind' || ev?.kind === 'boulder')) {
         afterAction = {
           kind: 'extra_steps',
@@ -1609,7 +1609,7 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
         stepStart: mesh.position.clone(),
         stepEnd: stepTiles.length > 0 ? tileSlotPos(stepTiles[0], 0, 1) : targetPos,
         stepElapsed: 0,
-        stepDuration: 0.3, // Relaxed, tactile step-by-step hop (~300ms per circle!)
+        stepDuration: 0.46, // Calm, unhurried step-by-step hop (~460ms per circle!)
         stepSoundPlayed: false,
         afterAction,
         afterElapsed: 0,

@@ -99,10 +99,10 @@ export default function MountainMadness() {
 
   useEffect(() => {
     if (!botTurnActive || !game) return undefined;
-    // Give 2.1s during `card_reveal` so you clearly see what illustrated card the bot drew,
-    // and 2.3s before next draw so previous step-by-step hops finish cleanly!
+    // Leisurely board-game pacing: hold revealed cards clearly (~3.8s) and wait (~3.6s)
+    // after a move so all step-by-step hops & trapdoors finish before the next draw!
     const delay =
-      game.phase === 'card_reveal' ? 2100 : game.phase === 'draw' ? 2300 : 1200;
+      game.phase === 'card_reveal' ? 3800 : game.phase === 'draw' ? 3600 : 2500;
     const timer = setTimeout(() => {
       const act = chooseBotAction(game);
       if (act) {

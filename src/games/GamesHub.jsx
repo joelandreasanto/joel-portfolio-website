@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FFMonogram } from '../formula-frenzy/ui/brand/FFMonogram';
 import { WordyMonogram } from '../wordy/ui/WordyLogo';
 import { MountainMonogram } from '../mountain-madness/ui/MountainLogo';
+import { TownMonogram } from '../cobblecrest/ui/TownLogo';
 
 const COPY = {
   en: {
@@ -54,11 +55,21 @@ const COPY = {
       {
         id: 'mountain-madness',
         title: 'Mountain Madness',
-        badge: 'New · 3D · Online',
+        badge: '3D · Online',
         accent: '#38BDF8',
         gradient: 'from-[#182534] to-[#16191F]',
         href: '#mountain-madness',
         sub: 'Monument-Valley mountain climb with trapdoors, mine shafts, secret pocket combos and a 3D Castle Throne Room finale.',
+        live: true,
+      },
+      {
+        id: 'cobblecrest',
+        title: 'Cobblecrest',
+        badge: 'New · 3D Town · 5 Modes',
+        accent: '#F59E0B',
+        gradient: 'from-[#2A2018] to-[#16191F]',
+        href: '#cobblecrest',
+        sub: '3D multi-district town with enterable houses, church, castle and selectable play radius for Tag, Hide & Seek, Bow & Arrow and CTF.',
         live: true,
       },
     ],
@@ -113,11 +124,21 @@ const COPY = {
       {
         id: 'mountain-madness',
         title: 'Mountain Madness',
-        badge: 'Neu · 3D · Online',
+        badge: '3D · Online',
         accent: '#38BDF8',
         gradient: 'from-[#182534] to-[#16191F]',
         href: '#mountain-madness',
         sub: 'Monument-Valley Bergaufstieg mit Falltüren, Minenschächten, geheimen Taschen-Kombos und 3D-Thronsaal-Finale.',
+        live: true,
+      },
+      {
+        id: 'cobblecrest',
+        title: 'Cobblecrest',
+        badge: 'Neu · 3D-Stadt · 5 Modi',
+        accent: '#F59E0B',
+        gradient: 'from-[#2A2018] to-[#16191F]',
+        href: '#cobblecrest',
+        sub: '3D-Stadt mit begehbaren Häusern, Kirche, Burg und wählbarem Spielradius für Fangen, Verstecken, Pfeil & Bogen und Capture the Flag.',
         live: true,
       },
     ],
@@ -387,6 +408,7 @@ export default function GamesHub({ lang = 'en' }) {
                   {card.id === 'chess-3d' && <ChessEmblemSmall />}
                   {card.id === 'wordy' && <WordyMonogram size={44} />}
                   {card.id === 'mountain-madness' && <MountainMonogram size={44} />}
+                  {card.id === 'cobblecrest' && <TownMonogram size={44} />}
                 </div>
 
                 <div className="text-center space-y-2">

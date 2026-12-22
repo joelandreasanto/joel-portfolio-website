@@ -4,7 +4,7 @@
    by bots) before any climber steps tile-by-tile!
    ============================================================================ */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MAX_POCKET_SIZE } from '../engine/mountainEngine.js';
 import CardArt from './CardArt.jsx';
 
@@ -23,9 +23,20 @@ export default function DrawnCardOverlay({
     Boolean(activeCard) &&
     (phase === 'card_reveal' || phase === 'card_choice' || phase === 'choose_target');
 
-  // Allow pressing Space or Enter to confirm a revealed normal Move/Back card!
+  const cardUid = activeCard?.uid || '';
+  const [settledUid, setSettledUid] = useState('');
+  const flipped = Boolean(cardUid && settledUid === cardUid);
+
+  // Smooth tactile card flip-in over ~650ms so drawing always feels physical & unhurried
   useEffect(() => {
-    if (!isVisible || !canAct || phase !== 'card_reveal') return undefined;
+    if (!isVisible || !cardUid) return undefined;
+    const t = setTimeout(() => setSettledUid(cardUid), 80);
+    return () => clearTimeout(t);
+  }, [isVisible, cardUid]);
+
+  // Allow pressing Space or Enter to confirm a revealed normal Move/Back card after flip settles!
+  useEffect(() => {
+    if (!isVisible || !canAct || phase !== 'card_reveal' || !flipped) return undefined;
     const onKey = (e) => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
@@ -34,7 +45,7 @@ export default function DrawnCardOverlay({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isVisible, canAct, phase, onResolveCard]);
+  }, [isVisible, canAct, phase, flipped, onResolveCard]);
 
   if (!isVisible) return null;
 
@@ -44,7 +55,13 @@ export default function DrawnCardOverlay({
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4">
-      <div className="pointer-events-auto flex w-full max-w-xs flex-col items-center rounded-3xl border border-white/15 bg-slate-950/88 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.75)] backdrop-blur-md transition-all duration-300">
+      <div
+        className="pointer-events-auto flex w-full max-w-xs flex-col items-center rounded-3xl border border-white/15 bg-slate-950/90 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.75)] backdrop-blur-md transition-all duration-700 ease-out"
+        style={{
+          opacity: flipped ? 1 : 0,
+          transform: flipped ? 'translateY(0px) scale(1) rotateY(0deg)' : 'translateY(26px) scale(0.86) rotateY(55deg)',
+        }}
+      >
         {/* Who drew this card */}
         <div className="mb-3 flex items-center gap-2 text-xs font-bold text-slate-200">
           <span

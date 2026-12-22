@@ -33,20 +33,44 @@ function easeOutBack(t) {
 }
 
 /**
- * Smooth, SOLID (sealed top & bottom!) sculpted Monument-Valley mountain mesh
- * built from `getMountainProfileAtY(y)` + natural side/back alpine shoulder crags!
+ * Shared seamless ridge offset for the sculpted mountain mesh & waterfall chute.
+ * Keeps the front tile face (`cosA > 0`) mathematically clean so all 120 tiles sit proud,
+ * carves a smooth waterfall channel on the right flank (`a ≈ PI/2`), and sculpts grounded
+ * continuous alpine buttresses on the sides & backside all the way to the valley floor!
+ */
+function getMountainRidgeOffset(a, v) {
+  const cosA = Math.cos(a);
+  // Zero ridge protrusion on the front cliff so no tile or portal door is ever clipped
+  const frontMask = Math.pow(Math.max(0, 1 - Math.max(0, cosA) * 1.35), 1.6);
+  // Gentle quiet chute right along the waterfall flank (a = PI/2)
+  const dWf = Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2));
+  const wfQuiet = 1 - 0.72 * Math.exp(-(dWf * dWf) / 0.08);
+
+  const heightEnv = Math.pow(1 - v, 0.85) * (0.35 + 0.65 * Math.sin(v * Math.PI));
+  const baseButtress =
+    Math.pow(1 - v, 1.55) *
+    (Math.max(0, Math.sin(a * 3 + 1.1)) * 6.8 + Math.max(0, Math.cos(a * 2 - 0.7)) * 4.5);
+  const alpineCrag =
+    (Math.sin(a * 5 + v * 6.5) * 2.1 + Math.cos(a * 7 - v * 5.0) * 1.05) * heightEnv;
+
+  return frontMask * wfQuiet * (baseButtress + alpineCrag);
+}
+
+/**
+ * Smooth, SOLID (sealed top & bottom!) sculpted Monument-Valley × Ori mountain mesh
+ * built purely as ONE seamless continuous alpine body — ZERO floating/attached sub-cones!
  */
 function buildSculptedMountainGroup() {
   const group = new THREE.Group();
-  const radialSegs = 64;
-  const heightSegs = 56;
+  const radialSegs = 80;
+  const heightSegs = 64;
   const positions = [];
   const colors = [];
   const indices = [];
 
-  const cFoot = new THREE.Color('#6db89a');
-  const cMid = new THREE.Color('#e3a794');
-  const cHigh = new THREE.Color('#bba0cc');
+  const cFoot = new THREE.Color('#5ea98a');
+  const cMid = new THREE.Color('#dfa08d');
+  const cHigh = new THREE.Color('#b697c9');
   const cSnow = new THREE.Color('#f8fafc');
   const tmp = new THREE.Color();
 
@@ -54,31 +78,31 @@ function buildSculptedMountainGroup() {
     const v = iy / heightSegs;
     const y = v * MOUNTAIN_HEIGHT;
     const { halfWidth, frontDepth } = getMountainProfileAtY(y);
-    const backDepth = frontDepth * 1.24;
-
-    if (v < 0.34) tmp.copy(cFoot).lerp(cMid, v / 0.34);
-    else if (v < 0.68) tmp.copy(cMid).lerp(cHigh, (v - 0.34) / 0.34);
-    else tmp.copy(cHigh).lerp(cSnow, Math.min(1, (v - 0.68) / 0.2));
+    const backDepth = frontDepth * 1.28;
 
     for (let ix = 0; ix <= radialSegs; ix += 1) {
       const a = (ix / radialSegs) * Math.PI * 2;
       const sinA = Math.sin(a);
       const cosA = Math.cos(a);
 
-      // Gentle alpine facets on sides/back while keeping front cliff mathematically clean!
       const frontWeight = Math.max(0, cosA);
-      const ridge =
-        (1 - frontWeight * 0.94) *
-        (Math.sin(a * 5 + v * 8) * 1.8 + Math.cos(a * 3 - v * 6) * 1.1) *
-        (1 - v * 0.55);
+      const ridge = getMountainRidgeOffset(a, v);
 
       const x = sinA * (halfWidth + ridge);
-      const depth = cosA >= 0 ? frontDepth * 0.97 : backDepth + ridge;
+      const depth = cosA >= 0 ? frontDepth * 0.97 : backDepth + ridge * 1.1;
       const z = cosA * depth;
 
       positions.push(x, y, z);
-      const shade = 0.9 + frontWeight * 0.12;
-      colors.push(tmp.r * shade, tmp.g * shade, tmp.b * shade);
+
+      // Organic snow-drape & alpine strata coloring (snow dips slightly lower on back/ridges)
+      const snowBias = (1 - frontWeight) * 0.04 + Math.max(0, ridge) * 0.008;
+      const ev = Math.min(1, v + snowBias);
+      if (ev < 0.32) tmp.copy(cFoot).lerp(cMid, ev / 0.32);
+      else if (ev < 0.67) tmp.copy(cMid).lerp(cHigh, (ev - 0.32) / 0.35);
+      else tmp.copy(cHigh).lerp(cSnow, Math.min(1, (ev - 0.67) / 0.17));
+
+      const creviceShade = 0.88 + frontWeight * 0.1 + Math.max(-0.08, Math.min(0.08, ridge * 0.015));
+      colors.push(tmp.r * creviceShade, tmp.g * creviceShade, tmp.b * creviceShade);
     }
   }
 
@@ -120,159 +144,689 @@ function buildSculptedMountainGroup() {
   mainMesh.castShadow = true;
   group.add(mainMesh);
 
-  // Add solid sculpted alpine shoulder crags on the left, right & backside for realistic depth!
-  const cragMatLower = new THREE.MeshStandardMaterial({ color: '#9ab9a8', roughness: 0.78 });
-  const cragMatMid = new THREE.MeshStandardMaterial({ color: '#cfa19f', roughness: 0.76 });
-  const cragMatSnow = new THREE.MeshStandardMaterial({ color: '#eef2f6', roughness: 0.65 });
-
-  const shoulders = [
-    { x: -34, y: 20, z: -12, rx: 18, ry: 44, rz: 16, mat: cragMatLower },
-    { x: 35, y: 22, z: -14, rx: 17, ry: 48, rz: 16, mat: cragMatLower },
-    { x: -16, y: 42, z: -22, rx: 16, ry: 54, rz: 15, mat: cragMatMid },
-    { x: 18, y: 45, z: -21, rx: 15, ry: 56, rz: 15, mat: cragMatMid },
-    { x: 0, y: 68, z: -16, rx: 14, ry: 58, rz: 13, mat: cragMatSnow },
-  ];
-  for (const sh of shoulders) {
-    const crag = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 9), sh.mat);
-    crag.scale.set(sh.rx, sh.ry, sh.rz);
-    crag.position.set(sh.x, sh.y, sh.z);
-    crag.castShadow = true;
-    crag.receiveShadow = true;
-    group.add(crag);
-  }
-
   return group;
 }
 
 /**
- * Animated continuous flowing water texture for the single side-cliff waterfall!
+ * Animated continuous flowing water texture for the high-altitude waterfall & alpine river!
  */
-function createWaterfallTexture() {
+function createWaterfallTexture(repeatY = 7, isVeil = false) {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 256;
   const ctx = c.getContext('2d');
 
-  const grad = ctx.createLinearGradient(0, 0, 128, 0);
-  grad.addColorStop(0, 'rgba(103, 232, 249, 0.25)');
-  grad.addColorStop(0.2, 'rgba(56, 189, 248, 0.88)');
-  grad.addColorStop(0.5, 'rgba(186, 230, 253, 0.96)');
-  grad.addColorStop(0.8, 'rgba(56, 189, 248, 0.88)');
-  grad.addColorStop(1, 'rgba(103, 232, 249, 0.25)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 256);
+  if (!isVeil) {
+    const grad = ctx.createLinearGradient(0, 0, 128, 0);
+    grad.addColorStop(0, 'rgba(103, 232, 249, 0.15)');
+    grad.addColorStop(0.18, 'rgba(56, 189, 248, 0.88)');
+    grad.addColorStop(0.5, 'rgba(186, 230, 253, 0.96)');
+    grad.addColorStop(0.82, 'rgba(56, 189, 248, 0.88)');
+    grad.addColorStop(1, 'rgba(103, 232, 249, 0.15)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 256);
+  }
 
-  // Silky white foam vertical streaks
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
-  for (let i = 0; i < 24; i += 1) {
-    const x = 18 + ((i * 23) % 92);
-    const y = (i * 41) % 256;
-    ctx.fillRect(x, y, 4 + (i % 4), 28 + (i % 3) * 18);
+  // Silky white downward foam streaks with tapered tips
+  for (let i = 0; i < (isVeil ? 22 : 30); i += 1) {
+    const x = 14 + ((i * 23) % 98);
+    const y = (i * 37) % 256;
+    const w = 3 + (i % 4);
+    const h = 24 + (i % 4) * 16;
+    ctx.fillStyle = isVeil ? 'rgba(240, 249, 255, 0.62)' : 'rgba(255, 255, 255, 0.72)';
+    ctx.fillRect(x, y, w, h);
+    if (y + h > 256) {
+      ctx.fillRect(x, 0, w, y + h - 256);
+    }
   }
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 4);
+  tex.repeat.set(1, repeatY);
   return tex;
 }
 
 /**
- * Build ONE cohesive continuous sculpted waterfall flowing down the right outer side (+X)
- * of the mountain from a high spring ledge down into a glowing bioluminescent alpine lake!
+ * Build ONE soaring continuous waterfall emerging RIGHT BENEATH THE SUMMIT CASTLE
+ * (y = 113.8, ABOVE the cloud deck!), plunging straight through the misty clouds,
+ * and cascading DOWNWARD into the glowing bioluminescent alpine lake!
  */
 function buildSideWaterfall() {
   const g = new THREE.Group();
-  const wfTex = createWaterfallTexture();
+  const wfTex = createWaterfallTexture(8, false);
+  const veilTex = createWaterfallTexture(6, true);
 
-  // Build continuous curved ribbon hugging the exact right outer slope (`+X`, `z ≈ 0`)!
-  const segsY = 26;
-  const yTop = 78;
+  const segsY = 44;
+  const yTop = 113.8; // Right underneath the Summit Citadel terrace, well ABOVE the clouds!
   const yBot = 0.2;
-  const positions = [];
-  const uvs = [];
-  const indices = [];
 
-  for (let i = 0; i <= segsY; i += 1) {
-    const v = i / segsY; // 0 = top spring, 1 = lake splash
-    const y = yTop + (yBot - yTop) * v;
-    const { halfWidth } = getMountainProfileAtY(y);
-    // Hug the exact outer right profile (+X) with slight natural outward leap at mid cliff
-    const x = halfWidth + 0.55 + Math.sin(v * Math.PI) * 1.4;
-    const ribbonHalfZ = 2.6 + v * 2.4;
+  function makeRibbonGeometry(extraOutward, widthScale) {
+    const positions = [];
+    const uvs = [];
+    const indices = [];
 
-    positions.push(x, y, -ribbonHalfZ);
-    positions.push(x, y, ribbonHalfZ);
-    uvs.push(0, v);
-    uvs.push(1, v);
+    for (let i = 0; i <= segsY; i += 1) {
+      const v = i / segsY; // 0 = high Castle spring, 1 = lake splash
+      const y = yTop + (yBot - yTop) * v;
+      const fracY = y / MOUNTAIN_HEIGHT;
+      const { halfWidth } = getMountainProfileAtY(y);
+      const ridgeAtRight = getMountainRidgeOffset(Math.PI / 2, fracY);
+      // Hug the exact sculpted right profile (+X) with a graceful outward arc as water accelerates!
+      const leap = Math.sin(v * Math.PI) * 1.85 + Math.pow(v, 2.2) * 1.4;
+      const x = halfWidth + ridgeAtRight + 0.65 + extraOutward + leap;
+      const ribbonHalfZ = (1.65 + v * 3.1) * widthScale;
+
+      positions.push(x, y, -ribbonHalfZ);
+      positions.push(x, y, ribbonHalfZ);
+      uvs.push(0, v);
+      uvs.push(1, v);
+    }
+
+    for (let i = 0; i < segsY; i += 1) {
+      const a = i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
   }
-
-  for (let i = 0; i < segsY; i += 1) {
-    const a = i * 2;
-    const b = a + 1;
-    const c = a + 2;
-    const d = a + 3;
-    indices.push(a, c, b, b, c, d);
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
 
   const ribbonMat = new THREE.MeshStandardMaterial({
     map: wfTex,
     emissive: '#38bdf8',
-    emissiveIntensity: 0.32,
-    roughness: 0.16,
+    emissiveIntensity: 0.34,
+    roughness: 0.14,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
     side: THREE.DoubleSide,
   });
-  const ribbon = new THREE.Mesh(geo, ribbonMat);
+  const ribbon = new THREE.Mesh(makeRibbonGeometry(0, 1.0), ribbonMat);
   g.add(ribbon);
 
-  // Rocky spring arch where the waterfall bursts out at y = 78
+  // Shimmering secondary spray veil for lively layered downward motion
+  const veilMat = new THREE.MeshBasicMaterial({
+    map: veilTex,
+    color: '#e0f2fe',
+    transparent: true,
+    opacity: 0.52,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const veil = new THREE.Mesh(makeRibbonGeometry(0.55, 0.9), veilMat);
+  g.add(veil);
+
+  // Sculpted snow-dusted Castle aqueduct spout right beneath the Citadel terrace at y = 113.8!
   const topProf = getMountainProfileAtY(yTop);
-  const springArch = new THREE.Mesh(
-    new THREE.TorusGeometry(3.1, 1.0, 10, 18, Math.PI),
-    new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.7 })
+  const topRidge = getMountainRidgeOffset(Math.PI / 2, yTop / MOUNTAIN_HEIGHT);
+  const spoutX = topProf.halfWidth + topRidge - 0.1;
+  const spoutMat = new THREE.MeshStandardMaterial({ color: '#efe6d8', roughness: 0.55 });
+  const snowCapMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
+
+  const spoutArch = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.65, 10, 18, Math.PI), spoutMat);
+  spoutArch.rotation.y = Math.PI / 2;
+  spoutArch.position.set(spoutX, yTop - 0.25, 0);
+  const spoutTrough = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.85, 3.8), spoutMat);
+  spoutTrough.position.set(spoutX - 0.5, yTop - 0.6, 0);
+  const spoutSnow = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 4.2), snowCapMat);
+  spoutSnow.position.set(spoutX - 0.3, yTop + 1.9, 0);
+  const crestFoam = new THREE.Mesh(
+    new THREE.SphereGeometry(1.55, 12, 10),
+    new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 })
   );
-  springArch.rotation.y = Math.PI / 2;
-  springArch.position.set(topProf.halfWidth - 0.3, yTop - 0.4, 0);
-  g.add(springArch);
+  crestFoam.scale.set(0.85, 0.65, 1.25);
+  crestFoam.position.set(spoutX + 0.8, yTop - 0.1, 0);
+  g.add(spoutArch, spoutTrough, spoutSnow, crestFoam);
+
+  // Soft mist collar where the waterfall pierces right through the cloud deck (y ≈ 86)!
+  const mistMat = new THREE.MeshBasicMaterial({
+    color: '#e0f2fe',
+    transparent: true,
+    opacity: 0.52,
+    depthWrite: false,
+  });
+  const cloudProf = getMountainProfileAtY(86);
+  const cloudMist = new THREE.Mesh(new THREE.SphereGeometry(3.4, 12, 10), mistMat);
+  cloudMist.scale.set(1.1, 0.55, 1.45);
+  cloudMist.position.set(cloudProf.halfWidth + 2.2, 86, 0);
+  g.add(cloudMist);
 
   // Shimmering Ori-style bioluminescent alpine lake at the right base!
   const lakeMat = new THREE.MeshStandardMaterial({
     color: '#38bdf8',
     emissive: '#0ea5e9',
     emissiveIntensity: 0.28,
-    roughness: 0.14,
+    roughness: 0.12,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.9,
   });
-  const lake = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 15.2, 0.35, 32), lakeMat);
-  lake.position.set(47, 0.18, 1);
+  const lake = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 17.5, 0.38, 36), lakeMat);
+  lake.position.set(49, 0.19, 1);
+  lake.scale.set(1.08, 1, 1.22);
   g.add(lake);
 
-  // Animated splash mist puffs rising from the base of the waterfall!
-  const mistMat = new THREE.MeshBasicMaterial({
-    color: '#e0f2fe',
+  // Expanding foam ripple ring right at the plunge splash zone!
+  const rippleMat = new THREE.MeshBasicMaterial({
+    color: '#f0f9ff',
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
     depthWrite: false,
   });
+  const rippleRing = new THREE.Mesh(new THREE.RingGeometry(2.8, 4.4, 24), rippleMat);
+  rippleRing.rotation.x = -Math.PI / 2;
+  rippleRing.position.set(46.2, 0.44, 0);
+  g.add(rippleRing);
+
+  // Animated splash mist puffs rising from the base of the waterfall!
   const mistPuffs = [];
-  for (let m = 0; m < 10; m += 1) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (m % 3) * 0.65, 10, 8), mistMat);
-    puff.position.set(44.5 + (Math.random() - 0.5) * 4, 1.2 + Math.random() * 3.5, (Math.random() - 0.5) * 8);
+  for (let m = 0; m < 12; m += 1) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.55 + (m % 3) * 0.7, 10, 8), mistMat);
+    puff.position.set(
+      46.2 + (Math.random() - 0.5) * 4.5,
+      1.1 + Math.random() * 3.8,
+      (Math.random() - 0.5) * 9.5
+    );
     g.add(puff);
-    mistPuffs.push({ mesh: puff, phase: m * 0.65, baseY: puff.position.y });
+    mistPuffs.push({ mesh: puff, phase: m * 0.58, baseY: puff.position.y });
   }
 
-  return { group: g, wfTex, mistPuffs };
+  return { group: g, wfTex, veilTex, mistPuffs, rippleRing, rippleMat };
+}
+
+/**
+ * Smooth rolling terrain height for the expansive alpine valley (`r = 0..460`).
+ * Keeps `r <= 62` level at `y = 0` so the main mountain, lake & village sit cleanly flush,
+ * then rolls organically into lush foothills that meet the distant snow-capped ranges!
+ */
+function getValleyTerrainY(x, z) {
+  const r = Math.hypot(x, z);
+  if (r <= 62) return 0;
+  const t = Math.min(1, (r - 62) / 360);
+  const smooth = t * t * (3 - 2 * t);
+  const hills =
+    Math.sin(x * 0.022 + 0.6) * Math.cos(z * 0.021 - 0.4) * 11.5 +
+    Math.sin((x + z) * 0.014) * 7.5 +
+    Math.cos((x - z) * 0.032) * 3.8;
+  // Gently suppress heights right in front (+Z camera corridor) so zooming out never clips hills
+  const frontPass = z > 40 ? Math.max(0.25, 1 - Math.max(0, (z - 40) / 240) * 0.65) : 1;
+  const outerLift = Math.pow(Math.max(0, (r - 175) / 285), 1.65) * 36 * frontPass;
+  return Math.max(-0.5, smooth * (8.5 + hills) * frontPass + outerLift);
+}
+
+/**
+ * Builds the entire lush, lively Ori × Monument Valley alpine surroundings:
+ * - Seamless sweeping rolling valley terrain (eliminates empty yellow horizon void!)
+ * - Winding shimmering turquoise river leaving the waterfall lake + curved wooden footbridge
+ * - Alpine watermill cottage with gently spinning wooden waterwheel
+ * - Cozy pastel alpine village hamlet (glowing dusk/night windows) + lake pier & bobbing sailboat
+ * - Rotating hillside windmill on a rolling green knoll
+ * - ~115 varied, naturally clustered pines, pastel blossom trees & Ori bioluminescent spirit trees!
+ */
+function buildAlpineValleyWorld() {
+  const g = new THREE.Group();
+
+  // 1. EXPANSIVE SCULPTED ROLLING ALPINE VALLEY TERRAIN (r = 0 .. 465)
+  const radSegs = 88;
+  const ringSegs = 46;
+  const maxR = 465;
+  const tPos = [];
+  const tCol = [];
+  const tIdx = [];
+
+  const cMeadow = new THREE.Color('#5cb38c');
+  const cPine = new THREE.Color('#448e76');
+  const cHill = new THREE.Color('#54878b');
+  const cFoothill = new THREE.Color('#6b83ab');
+  const tmpC = new THREE.Color();
+
+  for (let ir = 0; ir <= ringSegs; ir += 1) {
+    const f = ir / ringSegs;
+    // Non-linear radial distribution: finer detail near valley, smooth sweeping reach to horizon
+    const r = Math.pow(f, 1.38) * maxR;
+    for (let ia = 0; ia <= radSegs; ia += 1) {
+      const a = (ia / radSegs) * Math.PI * 2;
+      const x = Math.sin(a) * r;
+      const z = Math.cos(a) * r;
+      const y = getValleyTerrainY(x, z);
+      tPos.push(x, y - 0.05, z);
+
+      if (r < 78) {
+        const shade = 0.96 + 0.06 * Math.sin(x * 0.08) * Math.cos(z * 0.08);
+        tmpC.copy(cMeadow).multiplyScalar(shade);
+      } else if (r < 190) {
+        const k = (r - 78) / 112;
+        tmpC.copy(cMeadow).lerp(cPine, k * 0.72).lerp(cHill, Math.max(0, y / 28) * 0.4);
+      } else {
+        const k = Math.min(1, (r - 190) / 240);
+        tmpC.copy(cHill).lerp(cFoothill, k);
+      }
+      tCol.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+  }
+
+  const tStride = radSegs + 1;
+  for (let ir = 0; ir < ringSegs; ir += 1) {
+    for (let ia = 0; ia < radSegs; ia += 1) {
+      const a = ir * tStride + ia;
+      const b = a + 1;
+      const c = (ir + 1) * tStride + ia;
+      const d = c + 1;
+      tIdx.push(a, c, b, b, c, d);
+    }
+  }
+
+  const terrainGeo = new THREE.BufferGeometry();
+  terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
+  terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(tCol, 3));
+  terrainGeo.setIndex(tIdx);
+  terrainGeo.computeVertexNormals();
+  const terrainMesh = new THREE.Mesh(
+    terrainGeo,
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0.02,
+    })
+  );
+  terrainMesh.receiveShadow = true;
+  g.add(terrainMesh);
+
+  // 2. WINDING TURQUOISE ALPINE RIVER FLOWING OUT OF THE WATERFALL LAKE!
+  const riverPts = [
+    new THREE.Vector3(52, 0.22, 8),
+    new THREE.Vector3(64, 0.22, 26),
+    new THREE.Vector3(72, 0.22, 52),
+    new THREE.Vector3(56, 0.22, 88),
+    new THREE.Vector3(24, 0.24, 128),
+    new THREE.Vector3(-22, 0.35, 178),
+    new THREE.Vector3(-76, 0.8, 240),
+  ];
+  const riverCurve = new THREE.CatmullRomCurve3(riverPts);
+  const riverSamples = 64;
+  const rPos = [];
+  const rUv = [];
+  const rIdx = [];
+  for (let i = 0; i <= riverSamples; i += 1) {
+    const u = i / riverSamples;
+    const pt = riverCurve.getPoint(u);
+    const tan = riverCurve.getTangent(u).normalize();
+    const side = new THREE.Vector3(-tan.z, 0, tan.x);
+    const halfW = 3.8 + u * 2.6;
+    const groundY = Math.max(0.22, getValleyTerrainY(pt.x, pt.z) + 0.26);
+    rPos.push(pt.x - side.x * halfW, groundY, pt.z - side.z * halfW);
+    rPos.push(pt.x + side.x * halfW, groundY, pt.z + side.z * halfW);
+    rUv.push(0, u);
+    rUv.push(1, u);
+  }
+  for (let i = 0; i < riverSamples; i += 1) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    rIdx.push(a, b, c, b, d, c);
+  }
+  const riverGeo = new THREE.BufferGeometry();
+  riverGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+  riverGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+  riverGeo.setIndex(rIdx);
+  riverGeo.computeVertexNormals();
+  const riverTex = createWaterfallTexture(14, false);
+  const riverMesh = new THREE.Mesh(
+    riverGeo,
+    new THREE.MeshStandardMaterial({
+      map: riverTex,
+      color: '#38bdf8',
+      emissive: '#0ea5e9',
+      emissiveIntensity: 0.24,
+      roughness: 0.14,
+      transparent: true,
+      opacity: 0.88,
+    })
+  );
+  g.add(riverMesh);
+
+  // Shared Village & Structure Materials (warm window glow scales cleanly with nightFactor!)
+  const villageGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fef08a',
+    emissive: '#fbbf24',
+    emissiveIntensity: 0.45,
+    roughness: 0.3,
+  });
+  const timberMat = new THREE.MeshStandardMaterial({ color: '#7c4d32', roughness: 0.78 });
+  const plankMat = new THREE.MeshStandardMaterial({ color: '#a16c46', roughness: 0.74 });
+  const creamWallMat = new THREE.MeshStandardMaterial({ color: '#faf3e8', roughness: 0.62 });
+  const warmStoneMat = new THREE.MeshStandardMaterial({ color: '#d6cdc0', roughness: 0.72 });
+  const roofPalette = [
+    new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.52 }),
+    new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.48 }),
+    new THREE.MeshStandardMaterial({ color: '#2dd4bf', roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: '#818cf8', roughness: 0.5 }),
+  ];
+
+  // 3. ARCHED WOODEN FOOTBRIDGE OVER THE RIVER (with warm glowing corner lanterns!)
+  const bridgeU = 0.18;
+  const bridgePt = riverCurve.getPoint(bridgeU);
+  const bridgeTan = riverCurve.getTangent(bridgeU).normalize();
+  const bridgeGroup = new THREE.Group();
+  bridgeGroup.position.set(bridgePt.x, 0.25, bridgePt.z);
+  bridgeGroup.rotation.y = Math.atan2(bridgeTan.x, bridgeTan.z);
+  for (let p = -5; p <= 5; p += 1) {
+    const frac = p / 5;
+    const archY = Math.cos(frac * Math.PI * 0.5) * 1.65 + 0.35;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.26, 3.6), plankMat);
+    plank.position.set(p * 1.1, archY, 0);
+    plank.rotation.z = -Math.sin(frac * Math.PI * 0.5) * 0.26;
+    plank.castShadow = true;
+    bridgeGroup.add(plank);
+  }
+  for (const sz of [-1.65, 1.65]) {
+    for (const sx of [-4.8, 0, 4.8]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.2, 8), timberMat);
+      post.position.set(sx, sx === 0 ? 2.6 : 1.5, sz);
+      bridgeGroup.add(post);
+      if (sx !== 0) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), villageGlowMat);
+        lamp.position.set(sx, 2.75, sz);
+        bridgeGroup.add(lamp);
+      }
+    }
+  }
+  g.add(bridgeGroup);
+
+  // 4. COZY ALPINE WATERMILL COTTAGE + SPINNING WATERWHEEL BESIDE THE RIVER OUTLET!
+  const millGroup = new THREE.Group();
+  millGroup.position.set(54.5, 0, 17.5);
+  millGroup.rotation.y = -0.52;
+  const millBase = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.4, 5.4), creamWallMat);
+  millBase.position.y = 2.2;
+  millBase.castShadow = true;
+  millBase.receiveShadow = true;
+  const millRoof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 3.6, 4), roofPalette[1]);
+  millRoof.rotation.y = Math.PI / 4;
+  millRoof.position.y = 6.1;
+  millRoof.castShadow = true;
+  const millWin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 0.2), villageGlowMat);
+  millWin.position.set(0, 2.5, 2.72);
+  millGroup.add(millBase, millRoof, millWin);
+
+  const waterwheelPivot = new THREE.Group();
+  waterwheelPivot.position.set(3.55, 1.65, 0);
+  const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.18, 8, 18), timberMat);
+  wheelRim.rotation.y = Math.PI / 2;
+  waterwheelPivot.add(wheelRim);
+  for (let sp = 0; sp < 8; sp += 1) {
+    const a = (sp / 8) * Math.PI * 2;
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 4.3), plankMat);
+    paddle.rotation.x = a;
+    waterwheelPivot.add(paddle);
+  }
+  millGroup.add(waterwheelPivot);
+  g.add(millGroup);
+
+  // 5. WOODEN LAKE PIER & GENTLY BOBBING PASTEL SAILBOAT ON THE WATERFALL LAKE!
+  const pier = new THREE.Group();
+  pier.position.set(57.5, 0.55, -8.5);
+  pier.rotation.y = -0.55;
+  const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 7.2), plankMat);
+  pierDeck.castShadow = true;
+  pier.add(pierDeck);
+  for (const px of [-1.05, 1.05]) {
+    for (const pz of [-2.8, 0, 2.8]) {
+      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.6, 8), timberMat);
+      piling.position.set(px, -0.65, pz);
+      pier.add(piling);
+    }
+  }
+  const pierLamp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), villageGlowMat);
+  pierLamp.position.set(1.05, 1.4, 3.2);
+  pier.add(pierLamp);
+  g.add(pier);
+
+  const boat = new THREE.Group();
+  boat.position.set(55.0, 0.42, -3.5);
+  boat.rotation.y = 0.7;
+  const hull = new THREE.Mesh(
+    new THREE.ConeGeometry(1.15, 3.4, 6),
+    new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.45 })
+  );
+  hull.rotation.x = Math.PI / 2;
+  hull.scale.set(1, 1, 0.48);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.6, 8), timberMat);
+  mast.position.y = 1.8;
+  const sail = new THREE.Mesh(
+    new THREE.ConeGeometry(1.35, 2.9, 3),
+    new THREE.MeshStandardMaterial({ color: '#fffbeb', roughness: 0.5, side: THREE.DoubleSide })
+  );
+  sail.position.set(0.45, 2.0, 0);
+  sail.rotation.z = -0.18;
+  boat.add(hull, mast, sail);
+  g.add(boat);
+
+  // 6. COZY PASTEL ALPINE VILLAGE HAMLET (left & back-left meadow, glowing softly at night!)
+  const cottages = [
+    { x: -56, z: 12, w: 5.4, h: 4.0, d: 4.6, rot: 0.52, roofIdx: 0 },
+    { x: -64, z: 2, w: 6.2, h: 4.8, d: 5.0, rot: 0.25, roofIdx: 1 },
+    { x: -58, z: -12, w: 5.0, h: 3.8, d: 4.4, rot: -0.35, roofIdx: 2 },
+    { x: -49, z: -24, w: 5.8, h: 4.4, d: 4.8, rot: -0.68, roofIdx: 3 },
+    { x: -71, z: -16, w: 5.2, h: 4.2, d: 4.6, rot: 0.12, roofIdx: 0 },
+    { x: -68, z: 20, w: 4.8, h: 3.6, d: 4.2, rot: 0.78, roofIdx: 2 },
+  ];
+  for (const c of cottages) {
+    const cg = new THREE.Group();
+    const gy = getValleyTerrainY(c.x, c.z);
+    cg.position.set(c.x, gy, c.z);
+    cg.rotation.y = c.rot;
+
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(c.w + 0.5, 0.7, c.d + 0.5), warmStoneMat);
+    plinth.position.y = 0.35;
+    const walls = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), creamWallMat);
+    walls.position.y = c.h * 0.5 + 0.5;
+    walls.castShadow = true;
+    walls.receiveShadow = true;
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(c.w, c.d) * 0.82, c.h * 0.82, 4),
+      roofPalette[c.roofIdx]
+    );
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = c.h + 0.5 + c.h * 0.38;
+    roof.castShadow = true;
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.2, 0.75), warmStoneMat);
+    chimney.position.set(c.w * 0.26, c.h + 1.4, -c.d * 0.16);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.85, 0.18), timberMat);
+    door.position.set(-c.w * 0.18, 1.45, c.d * 0.5 + 0.04);
+    const winFront = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 0.18), villageGlowMat);
+    winFront.position.set(c.w * 0.2, c.h * 0.58 + 0.4, c.d * 0.5 + 0.04);
+    const winSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 1.15), villageGlowMat);
+    winSide.position.set(c.w * 0.5 + 0.04, c.h * 0.58 + 0.4, 0);
+
+    cg.add(plinth, walls, roof, chimney, door, winFront, winSide);
+    g.add(cg);
+  }
+
+  // 7. GENTLY SPINNING HILLSIDE ALPINE WINDMILL ON A ROLLING BACK-RIGHT KNOLL!
+  const wmX = 96;
+  const wmZ = -88;
+  const windmill = new THREE.Group();
+  windmill.position.set(wmX, getValleyTerrainY(wmX, wmZ), wmZ);
+  windmill.rotation.y = -0.68;
+  const wmTower = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 3.4, 12.5, 12), creamWallMat);
+  wmTower.position.y = 6.25;
+  wmTower.castShadow = true;
+  const wmCap = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.2, 12), roofPalette[0]);
+  wmCap.position.y = 14.0;
+  const wmWin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.3), villageGlowMat);
+  wmWin.position.set(0, 7.6, 2.45);
+  const windmillBlades = new THREE.Group();
+  windmillBlades.position.set(0, 11.4, 2.35);
+  const bladeClothMat = new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.65 });
+  for (let b = 0; b < 4; b += 1) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (b * Math.PI) / 2;
+    const spar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 7.4, 0.2), timberMat);
+    spar.position.y = 3.7;
+    const vane = new THREE.Mesh(new THREE.BoxGeometry(1.55, 5.4, 0.08), bladeClothMat);
+    vane.position.set(0.8, 4.4, 0.08);
+    arm.add(spar, vane);
+    windmillBlades.add(arm);
+  }
+  windmill.add(wmTower, wmCap, wmWin, windmillBlades);
+  g.add(windmill);
+
+  // 8. NATURAL MULTI-SPECIES ALPINE FOREST GROVES (Pines, Multi-Puff Blossom Trees & Ori Spirit Trees!)
+  const pineMats = [
+    new THREE.MeshStandardMaterial({ color: '#2b6f5c', roughness: 0.76 }),
+    new THREE.MeshStandardMaterial({ color: '#398870', roughness: 0.74 }),
+    new THREE.MeshStandardMaterial({ color: '#2d7a78', roughness: 0.76 }),
+  ];
+  const broadleafMats = [
+    new THREE.MeshStandardMaterial({ color: '#58b38d', roughness: 0.68 }),
+    new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.62 }),
+    new THREE.MeshStandardMaterial({ color: '#fcd34d', roughness: 0.64 }),
+  ];
+  const spiritCanopyMat = new THREE.MeshStandardMaterial({
+    color: '#67e8f9',
+    emissive: '#06b6d4',
+    emissiveIntensity: 0.45,
+    roughness: 0.42,
+  });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4735', roughness: 0.85 });
+  const paleBarkMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.65 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.82 });
+
+  function makeAlpinePine(scale, mat) {
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.2, 7), trunkMat);
+    trunk.position.y = 1.1;
+    t.add(trunk);
+    const tiers = [
+      { y: 3.1, r: 2.0, h: 3.4 },
+      { y: 5.1, r: 1.55, h: 3.0 },
+      { y: 6.9, r: 1.05, h: 2.5 },
+    ];
+    for (const tr of tiers) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(tr.r, tr.h, 8), mat);
+      cone.position.y = tr.y;
+      cone.castShadow = true;
+      t.add(cone);
+    }
+    t.scale.setScalar(scale);
+    return t;
+  }
+
+  function makeBroadleafTree(scale, mat, isSpirit = false) {
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.42, 2.8, 8),
+      isSpirit ? paleBarkMat : trunkMat
+    );
+    trunk.position.y = 1.4;
+    t.add(trunk);
+    const puffs = [
+      { x: 0, y: 4.1, z: 0, r: 1.85 },
+      { x: -1.1, y: 3.4, z: 0.55, r: 1.3 },
+      { x: 1.05, y: 3.55, z: -0.45, r: 1.25 },
+    ];
+    for (const p of puffs) {
+      const s = new THREE.Mesh(new THREE.DodecahedronGeometry(p.r, 1), mat);
+      s.position.set(p.x, p.y, p.z);
+      s.scale.set(1.05, 0.92, 1.05);
+      s.castShadow = true;
+      t.add(s);
+    }
+    t.scale.setScalar(scale);
+    return t;
+  }
+
+  // Deterministic pseudo-random organic forest clusters around the mountain & foothills!
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const groveCenters = [
+    { x: -58, z: -48, rad: 28, count: 16 },
+    { x: 0, z: -64, rad: 34, count: 18 },
+    { x: 64, z: -46, rad: 28, count: 15 },
+    { x: -86, z: 12, rad: 26, count: 14 },
+    { x: 88, z: 18, rad: 26, count: 14 },
+    { x: -38, z: 68, rad: 26, count: 12 },
+    { x: 96, z: -115, rad: 36, count: 14 },
+    { x: -102, z: -98, rad: 36, count: 14 },
+  ];
+
+  for (const grove of groveCenters) {
+    for (let k = 0; k < grove.count; k += 1) {
+      const ang = rand() * Math.PI * 2;
+      const dist = Math.sqrt(rand()) * grove.rad;
+      const tx = grove.x + Math.cos(ang) * dist;
+      const tz = grove.z + Math.sin(ang) * dist;
+
+      // Keep mountain footprint, front starting trail, waterfall lake & cottages clear!
+      const rCenter = Math.hypot(tx, tz);
+      if (rCenter < 48) continue;
+      if (tz > 16 && tz < 56 && Math.abs(tx) < 38) continue;
+      if (Math.hypot(tx - 49, tz - 1) < 22) continue;
+      if (cottages.some((c) => Math.hypot(tx - c.x, tz - c.z) < 8.5)) continue;
+      if (Math.hypot(tx - 54.5, tz - 17.5) < 9.5) continue;
+
+      const ty = getValleyTerrainY(tx, tz);
+      const roll = rand();
+      let tree;
+      if (roll < 0.56) {
+        tree = makeAlpinePine(0.85 + rand() * 0.95, pineMats[Math.floor(rand() * pineMats.length)]);
+      } else if (roll < 0.86) {
+        tree = makeBroadleafTree(
+          0.78 + rand() * 0.65,
+          broadleafMats[Math.floor(rand() * broadleafMats.length)],
+          false
+        );
+      } else {
+        tree = makeBroadleafTree(0.88 + rand() * 0.55, spiritCanopyMat, true);
+      }
+      tree.position.set(tx, ty - 0.1, tz);
+      tree.rotation.y = rand() * Math.PI * 2;
+      g.add(tree);
+    }
+  }
+
+  // Scattered mossy alpine boulders & shoreline stones around the waterfall lake & meadow!
+  for (let b = 0; b < 30; b += 1) {
+    const ang = (b / 30) * Math.PI * 2 + 0.19;
+    const rad = 49 + (b % 5) * 9.5;
+    const bx = Math.sin(ang) * rad;
+    const bz = Math.cos(ang) * rad;
+    if (bz > 18 && Math.abs(bx) < 34) continue;
+    const boulder = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.1 + (b % 3) * 0.65, 0),
+      rockMat
+    );
+    boulder.scale.set(1.25, 0.72, 1.05);
+    boulder.position.set(bx, getValleyTerrainY(bx, bz) + 0.35, bz);
+    boulder.rotation.set(b * 0.4, b * 0.9, 0);
+    boulder.castShadow = true;
+    boulder.receiveShadow = true;
+    g.add(boulder);
+  }
+
+  return {
+    group: g,
+    riverTex,
+    waterwheelPivot,
+    windmillBlades,
+    boat,
+    villageGlowMat,
+  };
 }
 
 /**
@@ -710,77 +1264,14 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
   const worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
-  // 1. SOLID WIDE SCULPTED MOUNTAIN + LUSH VALLEY MEADOW + SIDE WATERFALL!
+  // 1. SOLID SEAMLESS SCULPTED MOUNTAIN + EXPANSIVE ROLLING ALPINE VALLEY + CASTLE WATERFALL!
   worldGroup.add(buildSculptedMountainGroup());
 
-  const meadowBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(68, 82, 14, 40),
-    new THREE.MeshStandardMaterial({ color: '#63b092', roughness: 0.78 })
-  );
-  meadowBase.position.y = -6.9;
-  meadowBase.receiveShadow = true;
-  worldGroup.add(meadowBase);
+  const valley = buildAlpineValleyWorld();
+  worldGroup.add(valley.group);
 
   const waterfall = buildSideWaterfall();
   worldGroup.add(waterfall.group);
-
-  // 2. ORI × MONUMENT VALLEY ENCHANTED SURROUNDINGS (Spirit Trees, Stone Ruin Arches & Glowing Wisps!)
-  const archStoneMat = new THREE.MeshStandardMaterial({ color: '#efe6d8', roughness: 0.52 });
-  // Ancient Monument-Valley stone ruin archways framing the base valley & waterfall lake
-  const archPlacements = [
-    { x: -38, z: 24, rotY: 0.5, scale: 1.15 },
-    { x: 34, z: 28, rotY: -0.65, scale: 1.25 },
-    { x: -46, z: -4, rotY: 1.35, scale: 1.4 },
-    { x: 54, z: 16, rotY: -1.1, scale: 1.1 },
-  ];
-  for (const ap of archPlacements) {
-    const ag = new THREE.Group();
-    ag.position.set(ap.x, 0, ap.z);
-    ag.rotation.y = ap.rotY;
-    ag.scale.setScalar(ap.scale);
-    const pL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.2, 1.1), archStoneMat);
-    pL.position.set(-2.4, 3.1, 0);
-    pL.castShadow = true;
-    const pR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.2, 1.1), archStoneMat);
-    pR.position.set(2.4, 3.1, 0);
-    pR.castShadow = true;
-    const topArch = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.58, 10, 20, Math.PI), archStoneMat);
-    topArch.position.set(0, 6.1, 0);
-    ag.add(pL, pR, topArch);
-    worldGroup.add(ag);
-  }
-
-  // Smooth Rounded Ori Bioluminescent Spirit Trees, Emerald Cypress & Cherry-Blossom Trees!
-  const treeCanopyMats = [
-    new THREE.MeshStandardMaterial({ color: '#3f967a', roughness: 0.68 }),
-    new THREE.MeshStandardMaterial({ color: '#56b492', roughness: 0.68 }),
-    new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.65 }),
-    new THREE.MeshStandardMaterial({
-      color: '#67e8f9',
-      emissive: '#06b6d4',
-      emissiveIntensity: 0.45,
-      roughness: 0.45,
-    }), // Glowing Ori Spirit Tree!
-  ];
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#7e5944', roughness: 0.85 });
-  for (let i = 0; i < 42; i += 1) {
-    const a = (i / 42) * Math.PI * 2;
-    const rad = 46 + (i % 5) * 4.5;
-    const tx = Math.sin(a) * rad;
-    const tz = Math.cos(a) * rad;
-    if (tz > 20 && Math.abs(tx) < 34) continue;
-    if (tx > 34 && Math.abs(tz) < 15) continue; // keep waterfall lake clear
-    const tree = new THREE.Group();
-    tree.position.set(tx, 0.1, tz);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 2.4, 10), trunkMat);
-    trunk.position.y = 1.2;
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(2.0, 14, 12), treeCanopyMats[i % 4]);
-    puff.scale.set(1, 1.4, 1);
-    puff.position.y = 3.8;
-    puff.castShadow = true;
-    tree.add(trunk, puff);
-    worldGroup.add(tree);
-  }
 
   // 90 Floating Luminous Ori Spirit Wisps / Fireflies drifting gently around the mountain!
   const wispColors = ['#67e8f9', '#fef08a', '#a7f3d0', '#f9a8d4'];
@@ -1220,12 +1711,24 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
       onPhaseChange?.(skyInfo.phase);
     }
 
-    // Animate waterfall flow & base mist spray!
-    waterfall.wfTex.offset.y = (elapsed * 1.15) % 1;
+    // Animate waterfall flowing DOWNWARD (negative offset.y moves features from yTop -> yBot!),
+    // plus shimmering mist veil, plunge splash ripples, river downstream flow, waterwheel, sailboat & windmill!
+    waterfall.wfTex.offset.y = -((elapsed * 1.45) % 1);
+    waterfall.veilTex.offset.y = -((elapsed * 2.15) % 1);
+    const ripCycle = (elapsed * 0.75) % 1;
+    waterfall.rippleRing.scale.setScalar(0.7 + ripCycle * 1.45);
+    waterfall.rippleMat.opacity = (1 - ripCycle) * 0.68;
     waterfall.mistPuffs.forEach((mp) => {
       mp.mesh.position.y = mp.baseY + Math.sin(elapsed * 2.2 + mp.phase) * 0.9;
       mp.mesh.scale.setScalar(0.9 + Math.sin(elapsed * 1.8 + mp.phase) * 0.22);
     });
+
+    valley.riverTex.offset.y = -((elapsed * 0.52) % 1);
+    valley.waterwheelPivot.rotation.x = -elapsed * 1.15;
+    valley.windmillBlades.rotation.z = -elapsed * 0.55;
+    valley.boat.position.y = 0.42 + Math.sin(elapsed * 1.9) * 0.12;
+    valley.boat.rotation.z = Math.sin(elapsed * 1.4) * 0.06;
+    valley.villageGlowMat.emissiveIntensity = 0.25 + skyInfo.nightFactor * 1.75;
 
     // Animate Castle windows, rose glass & fluttering pennants
     castle.winGlowMat.emissiveIntensity = 0.35 + skyInfo.nightFactor * 1.55;

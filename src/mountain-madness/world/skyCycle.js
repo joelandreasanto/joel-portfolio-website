@@ -24,6 +24,7 @@ const SKY_FRAG = `
   uniform vec3 uTopColor;
   uniform vec3 uMidColor;
   uniform vec3 uHorizonColor;
+  uniform vec3 uGroundMistColor;
   uniform vec3 uSunDir;
   uniform vec3 uSunGlowColor;
   uniform float uSunGlowStrength;
@@ -31,14 +32,18 @@ const SKY_FRAG = `
 
   void main() {
     vec3 dir = normalize(vWorldPos);
-    float h = clamp(dir.y * 0.92 + 0.14, 0.0, 1.0);
+    float h = clamp(dir.y * 0.95 + 0.08, 0.0, 1.0);
     vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.34, h));
     col = mix(col, uTopColor, smoothstep(0.28, 0.9, h));
+
+    // Blend cleanly below the horizon into soft atmospheric alpine mist (no harsh yellow void!)
+    float below = smoothstep(0.04, -0.18, dir.y);
+    col = mix(col, uGroundMistColor, below);
 
     float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
     float halo = pow(sunDot, 9.0) * 0.48 * uSunGlowStrength;
     float disc = smoothstep(0.9962, 0.9992, sunDot) * uSunGlowStrength;
-    col += uSunGlowColor * (halo + disc * 1.2);
+    col += uSunGlowColor * (halo + disc * 1.2) * (1.0 - below * 0.85);
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -53,11 +58,81 @@ function lerpCol(a, b, t, out) {
   return out.copy(a).lerp(b, smoothstep01(t));
 }
 
+/**
+ * Builds an organic, vertex-colored, snow-capped distant alpine mountain peak
+ * (varied multi-ridge silhouette + natural snow-line draping down upper crags).
+ */
+function buildSculptedDistantPeakGeometry(baseRadius, height, seed) {
+  const radialSegs = 14;
+  const heightSegs = 8;
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const cBase = new THREE.Color('#647fa3');
+  const cMid = new THREE.Color('#8096ba');
+  const cSnow = new THREE.Color('#f8fafc');
+  const tmp = new THREE.Color();
+
+  for (let iy = 0; iy <= heightSegs; iy += 1) {
+    const v = iy / heightSegs;
+    const y = v * height;
+    // Slight concave alpine sweep (broader skirt, dramatic soaring summit!)
+    const taper = Math.pow(1 - v, 0.88);
+
+    for (let ix = 0; ix <= radialSegs; ix += 1) {
+      const a = (ix / radialSegs) * Math.PI * 2;
+      const ridge =
+        1 +
+        0.24 * Math.sin(a * 3 + seed) * (1 - v * 0.35) +
+        0.15 * Math.cos(a * 5 - seed * 1.7 + v * 2.2) * (1 - v * 0.5);
+      const r = baseRadius * taper * ridge;
+      const leanX = Math.sin(seed * 1.3) * v * baseRadius * 0.16;
+      const leanZ = Math.cos(seed * 1.9) * v * baseRadius * 0.16;
+
+      positions.push(Math.sin(a) * r + leanX, y, Math.cos(a) * r + leanZ);
+
+      // Natural snow line dipping down along mountain ridges
+      const snowLine = 0.56 + Math.sin(a * 3 + seed) * 0.08;
+      if (v < snowLine - 0.14) {
+        tmp.copy(cBase).lerp(cMid, v / Math.max(0.01, snowLine - 0.14));
+      } else if (v < snowLine + 0.08) {
+        const st = (v - (snowLine - 0.14)) / 0.22;
+        tmp.copy(cMid).lerp(cSnow, smoothstep01(st));
+      } else {
+        tmp.copy(cSnow);
+      }
+
+      const facetShade = 0.88 + 0.14 * Math.sin(a * 2 + seed);
+      colors.push(tmp.r * facetShade, tmp.g * facetShade, tmp.b * facetShade);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let iy = 0; iy < heightSegs; iy += 1) {
+    for (let ix = 0; ix < radialSegs; ix += 1) {
+      const a = iy * stride + ix;
+      const b = a + 1;
+      const c = (iy + 1) * stride + ix;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function buildMountainSky(scene) {
   const skyUniforms = {
     uTopColor: { value: new THREE.Color('#2563eb') },
     uMidColor: { value: new THREE.Color('#7dd3fc') },
-    uHorizonColor: { value: new THREE.Color('#fef3c7') },
+    uHorizonColor: { value: new THREE.Color('#e0f2fe') },
+    uGroundMistColor: { value: new THREE.Color('#8bb8c8') },
     uSunDir: { value: new THREE.Vector3(0.5, 0.65, -0.5).normalize() },
     uSunGlowColor: { value: new THREE.Color('#fde68a') },
     uSunGlowStrength: { value: 1.0 },
@@ -128,33 +203,47 @@ export function buildMountainSky(scene) {
   crescentMoon.lookAt(0, 100, 0);
   scene.add(crescentMoon);
 
-  // Distant Layered Alpine Mountain Ranges pushed WAY back (360 & 520u) so camera zoom never clashes!
+  // Distant Layered Snow-Capped Alpine Mountain Ranges pushed WAY back (385 & 545u)
+  // so camera zoom never clashes AND every range has varied sculpted snow-capped silhouettes!
   const horizonGroup = new THREE.Group();
   scene.add(horizonGroup);
   const horizonMats = [];
   const ringConfigs = [
-    { dist: 365, count: 16, minH: 95, maxH: 185, baseColor: '#7b8eb8' },
-    { dist: 525, count: 20, minH: 135, maxH: 255, baseColor: '#5e709b' },
+    { dist: 385, count: 18, minH: 98, maxH: 195, tintScale: 1.0 },
+    { dist: 545, count: 22, minH: 145, maxH: 270, tintScale: 0.88 },
   ];
   for (const ring of ringConfigs) {
     const mat = new THREE.MeshStandardMaterial({
-      color: ring.baseColor,
-      roughness: 0.9,
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.86,
       metalness: 0.02,
       flatShading: true,
     });
-    horizonMats.push(mat);
+    horizonMats.push({ mat, tintScale: ring.tintScale });
     for (let i = 0; i < ring.count; i += 1) {
-      const a = (i / ring.count) * Math.PI * 2 + ring.dist * 0.02;
-      // Leave a gentle lower pass right behind the front camera (+Z) so zooming back feels open & airy
+      const a = (i / ring.count) * Math.PI * 2 + ring.dist * 0.017;
+      // Leave a gentle lower valley pass behind the front camera (+Z) so zooming back feels open
       const isRearCameraPass = Math.cos(a) > 0.78;
-      const hScale = isRearCameraPass ? 0.45 : 1.0;
-      const h = (ring.minH + ((i * 29) % 10) * ((ring.maxH - ring.minH) / 9)) * hScale;
-      const r = 64 + ((i * 17) % 36);
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mat);
-      peak.position.set(Math.sin(a) * ring.dist, h * 0.45 - 24, Math.cos(a) * ring.dist);
-      peak.rotation.y = i * 0.7;
+      const hScale = isRearCameraPass ? 0.42 : 1.0;
+      const h = (ring.minH + ((i * 37 + 13) % 11) * ((ring.maxH - ring.minH) / 10)) * hScale;
+      const r = 72 + ((i * 23) % 44);
+      const seed = i * 1.9 + ring.dist * 0.05;
+      const peak = new THREE.Mesh(buildSculptedDistantPeakGeometry(r, h, seed), mat);
+      peak.position.set(Math.sin(a) * ring.dist, -16, Math.cos(a) * ring.dist);
+      peak.rotation.y = i * 0.85;
       horizonGroup.add(peak);
+
+      // Add a smaller secondary shoulder peak nestled next to major peaks for organic mountain chains!
+      if (!isRearCameraPass && i % 2 === 0) {
+        const subA = a + 0.14;
+        const subH = h * (0.58 + (i % 3) * 0.08);
+        const subR = r * 0.72;
+        const subPeak = new THREE.Mesh(buildSculptedDistantPeakGeometry(subR, subH, seed + 4.2), mat);
+        subPeak.position.set(Math.sin(subA) * (ring.dist - 22), -18, Math.cos(subA) * (ring.dist - 22));
+        subPeak.rotation.y = i * 1.4;
+        horizonGroup.add(subPeak);
+      }
     }
   }
 
@@ -185,33 +274,37 @@ export function buildMountainSky(scene) {
       top: new THREE.Color('#3b3a72'),
       mid: new THREE.Color('#f472b6'),
       hor: new THREE.Color('#fed7aa'),
+      mist: new THREE.Color('#c89bb4'),
       sun: new THREE.Color('#ffedd5'),
-      fog: new THREE.Color('#f5b8c2'),
-      peak: new THREE.Color('#9c7ba3'),
+      fog: new THREE.Color('#e8b8c8'),
+      peak: new THREE.Color('#ffe0d2'),
     },
     day: {
       top: new THREE.Color('#1d4ed8'),
       mid: new THREE.Color('#7dd3fc'),
-      hor: new THREE.Color('#fef3c7'),
+      hor: new THREE.Color('#dff4ff'),
+      mist: new THREE.Color('#8cbcd4'),
       sun: new THREE.Color('#fffbeb'),
-      fog: new THREE.Color('#bae6fd'),
-      peak: new THREE.Color('#7996bd'),
+      fog: new THREE.Color('#c5e8fa'),
+      peak: new THREE.Color('#f0f6ff'),
     },
     sunset: {
       top: new THREE.Color('#312e81'),
       mid: new THREE.Color('#fb7185'),
       hor: new THREE.Color('#fbbf24'),
+      mist: new THREE.Color('#b67892'),
       sun: new THREE.Color('#fde047'),
-      fog: new THREE.Color('#f59e8b'),
-      peak: new THREE.Color('#7c5884'),
+      fog: new THREE.Color('#e89e92'),
+      peak: new THREE.Color('#ffd3c0'),
     },
     night: {
       top: new THREE.Color('#060918'),
       mid: new THREE.Color('#131938'),
       hor: new THREE.Color('#272252'),
+      mist: new THREE.Color('#131933'),
       sun: new THREE.Color('#a5b4fc'),
       fog: new THREE.Color('#141a34'),
-      peak: new THREE.Color('#242b4f'),
+      peak: new THREE.Color('#47568a'),
     },
     rainTint: new THREE.Color('#475569'),
   };
@@ -270,6 +363,7 @@ export function buildMountainSky(scene) {
       lerpCol(from.top, to.top, k, skyUniforms.uTopColor.value);
       lerpCol(from.mid, to.mid, k, skyUniforms.uMidColor.value);
       lerpCol(from.hor, to.hor, k, skyUniforms.uHorizonColor.value);
+      lerpCol(from.mist, to.mist, k, skyUniforms.uGroundMistColor.value);
       lerpCol(from.sun, to.sun, k, skyUniforms.uSunGlowColor.value);
       lerpCol(from.fog, to.fog, k, tmpFog);
       lerpCol(from.peak, to.peak, k, tmpPeak);
@@ -287,6 +381,7 @@ export function buildMountainSky(scene) {
       skyUniforms.uTopColor.value.copy(P.day.top);
       skyUniforms.uMidColor.value.copy(P.day.mid);
       skyUniforms.uHorizonColor.value.copy(P.day.hor);
+      skyUniforms.uGroundMistColor.value.copy(P.day.mist);
       skyUniforms.uSunGlowColor.value.copy(P.day.sun);
       tmpFog.copy(P.day.fog);
       tmpPeak.copy(P.day.peak);
@@ -306,6 +401,7 @@ export function buildMountainSky(scene) {
       lerpCol(from.top, to.top, k, skyUniforms.uTopColor.value);
       lerpCol(from.mid, to.mid, k, skyUniforms.uMidColor.value);
       lerpCol(from.hor, to.hor, k, skyUniforms.uHorizonColor.value);
+      lerpCol(from.mist, to.mist, k, skyUniforms.uGroundMistColor.value);
       lerpCol(from.sun, to.sun, k, skyUniforms.uSunGlowColor.value);
       lerpCol(from.fog, to.fog, k, tmpFog);
       lerpCol(from.peak, to.peak, k, tmpPeak);
@@ -322,6 +418,7 @@ export function buildMountainSky(scene) {
       skyUniforms.uTopColor.value.copy(P.night.top);
       skyUniforms.uMidColor.value.copy(P.night.mid);
       skyUniforms.uHorizonColor.value.copy(P.night.hor);
+      skyUniforms.uGroundMistColor.value.copy(P.night.mist);
       skyUniforms.uSunGlowColor.value.copy(P.night.sun);
       tmpFog.copy(P.night.fog);
       tmpPeak.copy(P.night.peak);
@@ -340,6 +437,7 @@ export function buildMountainSky(scene) {
     if (rainBlend > 0.01) {
       skyUniforms.uTopColor.value.lerp(P.rainTint, rainBlend * 0.45);
       skyUniforms.uMidColor.value.lerp(P.rainTint, rainBlend * 0.52);
+      skyUniforms.uGroundMistColor.value.lerp(P.rainTint, rainBlend * 0.55);
       tmpFog.lerp(P.rainTint, rainBlend * 0.55);
       sunInt *= 1 - rainBlend * 0.35;
       glowStr *= 1 - rainBlend * 0.6;
@@ -354,8 +452,8 @@ export function buildMountainSky(scene) {
     hemi.intensity = hemiInt;
 
     if (scene.fog) scene.fog.color.copy(tmpFog);
-    horizonMats.forEach((m, idx) => {
-      m.color.copy(tmpPeak).multiplyScalar(idx === 0 ? 1.0 : 0.84);
+    horizonMats.forEach(({ mat, tintScale }) => {
+      mat.color.copy(tmpPeak).multiplyScalar(tintScale);
     });
 
     starMat.opacity = starOp * (1 - rainBlend * 0.7);

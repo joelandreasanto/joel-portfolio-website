@@ -1,4 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import {
+  clearCachedSpotifyHistory,
+  loadCachedSpotifyHistory,
+  parseSpotifyHistoryFiles,
+  saveCachedSpotifyHistory,
+} from './spotify-lab/zipHistoryParser.js';
 
 // ============================================================================
 // 1. PRIVACY & ENCRYPTION CONFIGURATION
@@ -1976,71 +1982,114 @@ const DEMO_SPOTIFY_STREAMS = [
 
 function SpotifyLab({ onBackToHub, onLock }) {
   const [streams, setStreams] = useState(DEMO_SPOTIFY_STREAMS);
+  const [hourlyMs, setHourlyMs] = useState(null);
+  const [yearlyStats, setYearlyStats] = useState([]);
+  const [historyMeta, setHistoryMeta] = useState(null);
   const [isDemo, setIsDemo] = useState(true);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isParsing, setIsParsing] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [activeTab, setActiveTab] = useState('analytics'); // 'analytics' | 'staging' | 'oauth'
   const [clientId, setClientId] = useState('');
   const [minMinutes, setMinMinutes] = useState(6);
+  const [searchQuery, setSearchQuery] = useState('');
   const [stagedTracks, setStagedTracks] = useState([]);
+  const dragDepthRef = useRef(0);
 
-  // Parse Spotify Extended Streaming History JSON files 100% locally in browser
-  const handleFileUpload = async (e) => {
-    const files = Array.from(e.target.files || []);
+  // Restore locally cached Spotify history from IndexedDB on mount (100% browser-local)
+  useEffect(() => {
+    let active = true;
+    loadCachedSpotifyHistory().then((cached) => {
+      if (!active || !cached?.tracks?.length) return;
+      setStreams(cached.tracks);
+      setHourlyMs(Array.isArray(cached.hourlyMs) ? cached.hourlyMs : null);
+      setYearlyStats(Array.isArray(cached.yearly) ? cached.yearly : []);
+      setHistoryMeta(cached.meta || null);
+      setIsDemo(false);
+      if (cached.meta) {
+        setUploadStatus(
+          `Restored cached history: ${cached.meta.totalEvents.toLocaleString()} streams (${cached.meta.totalHours.toLocaleString()}h, ${cached.meta.yearRange}) from local IndexedDB.`
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Process dropped or picked Spotify `.zip` archive or `.json` files 100% locally in browser
+  const ingestFiles = useCallback(async (fileList) => {
+    const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
+    setIsParsing(true);
+    setUploadStatus('Reading Spotify archive locally in your browser...');
     try {
-      const aggregated = new Map();
-      let totalEvents = 0;
+      const parsed = await parseSpotifyHistoryFiles(files, (msg) => setUploadStatus(msg));
+      setStreams(parsed.tracks);
+      setHourlyMs(parsed.hourlyMs);
+      setYearlyStats(parsed.yearly);
+      setHistoryMeta(parsed.meta);
+      setIsDemo(false);
+      await saveCachedSpotifyHistory(parsed);
+      setUploadStatus(
+        `Loaded ${parsed.meta.totalEvents.toLocaleString()} streams (${parsed.meta.totalHours.toLocaleString()}h across ${parsed.meta.uniqueTracks.toLocaleString()} unique tracks, ${parsed.meta.yearRange}) from ${parsed.meta.filesParsed} JSON file(s). Saved privately in IndexedDB.`
+      );
+    } catch (err) {
+      setUploadStatus(
+        err?.message ||
+          'Could not read file. Drop your Spotify Extended Streaming History .zip directly or select its .json files.'
+      );
+    } finally {
+      setIsParsing(false);
+    }
+  }, []);
 
-      for (const file of files) {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        if (!Array.isArray(parsed)) continue;
+  const handleFileUpload = async (e) => {
+    const files = e.target.files;
+    await ingestFiles(files);
+    e.target.value = '';
+  };
 
-        for (const row of parsed) {
-          const ms = Number(row.ms_played || 0);
-          const artist = row.master_metadata_album_artist_name || row.artistName;
-          const track = row.master_metadata_track_name || row.trackName;
-          if (!artist || !track || ms < 30000) continue;
+  const handleClearSaved = async () => {
+    await clearCachedSpotifyHistory();
+    setStreams(DEMO_SPOTIFY_STREAMS);
+    setHourlyMs(null);
+    setYearlyStats([]);
+    setHistoryMeta(null);
+    setIsDemo(true);
+    setUploadStatus('Cleared local IndexedDB cache and returned to Demo Dataset.');
+  };
 
-          totalEvents += 1;
-          const key = `${artist}|||${track}`;
-          const ts = row.ts || row.endTime;
-          const hour = ts ? new Date(ts).getHours() : 18;
-
-          if (!aggregated.has(key)) {
-            aggregated.set(key, {
-              artist,
-              track,
-              genre: ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
-              ms,
-              totalMs: ms,
-              plays: 1,
-              hour,
-            });
-          } else {
-            const cur = aggregated.get(key);
-            cur.plays += 1;
-            cur.totalMs += ms;
-            cur.ms = Math.round(cur.totalMs / cur.plays);
-          }
-        }
-      }
-
-      const list = Array.from(aggregated.values());
-      if (list.length > 0) {
-        setStreams(list);
-        setIsDemo(false);
-        setUploadStatus(`Loaded ${totalEvents.toLocaleString()} streams across ${list.length.toLocaleString()} unique tracks (100% local).`);
-      } else {
-        setUploadStatus('No valid Spotify streaming history entries found in selected JSON.');
-      }
-    } catch {
-      setUploadStatus('Could not parse JSON. Make sure you upload Spotify Extended Streaming History JSON files.');
+  // Whole-page drag & drop handlers (prevents browser from re-downloading dropped .zip!)
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  };
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  };
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDragging(false);
+  };
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+    if (e.dataTransfer?.files?.length) {
+      await ingestFiles(e.dataTransfer.files);
     }
   };
 
-  // Compute Time-Weighted Hours vs. Play-Count Rank Delta per Artist
+  // Compute Time-Weighted Hours vs. Play-Count Rank Delta per Artist (Top 20!)
   const artistStats = useMemo(() => {
     const map = new Map();
     streams.forEach((s) => {
@@ -2052,13 +2101,14 @@ function SpotifyLab({ onBackToHub, onLock }) {
       entry.totalMs += totalMs;
       entry.plays += s.plays;
       entry.avgTrackMs = Math.round(entry.totalMs / entry.plays);
+      entry.genre = entry.avgTrackMs >= 360000 ? 'Long-Form / Epic' : entry.genre;
     });
 
     const list = Array.from(map.values());
     const byPlays = [...list].sort((a, b) => b.plays - a.plays);
     const byHours = [...list].sort((a, b) => b.totalMs - a.totalMs);
 
-    return byHours.slice(0, 10).map((item, idx) => {
+    return byHours.slice(0, 20).map((item, idx) => {
       const playRank = byPlays.findIndex((x) => x.artist === item.artist) + 1;
       const hourRank = idx + 1;
       return {
@@ -2095,23 +2145,38 @@ function SpotifyLab({ onBackToHub, onLock }) {
     }));
   }, [streams]);
 
-  // 24h Listening Clock distribution
+  // 24h Listening Clock distribution (exact per-stream timestamps when loaded from history!)
   const hourlyClock = useMemo(() => {
-    const hrs = Array.from({ length: 24 }, (_, h) => ({ hour: h, hours: 0 }));
-    streams.forEach((s) => {
-      const h = Math.max(0, Math.min(23, s.hour ?? 18));
-      hrs[h].hours += (s.totalMs || s.ms * s.plays) / 3600000;
-    });
+    const hrs = Array.from({ length: 24 }, (_, h) => ({
+      hour: h,
+      hours: hourlyMs ? hourlyMs[h] / 3600000 : 0,
+    }));
+    if (!hourlyMs) {
+      streams.forEach((s) => {
+        const h = Math.max(0, Math.min(23, s.hour ?? 18));
+        hrs[h].hours += (s.totalMs || s.ms * s.plays) / 3600000;
+      });
+    }
     const maxH = Math.max(0.1, ...hrs.map((x) => x.hours));
     return hrs.map((x) => ({ ...x, pct: Math.round((x.hours / maxH) * 100) }));
-  }, [streams]);
+  }, [streams, hourlyMs]);
 
-  // Filtered tracks for Playlist Staging Lab
+  // Filtered tracks for Playlist Staging Lab (searchable + top 120 slice for snappy rendering)
   const stagingCandidates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return streams
-      .filter((s) => s.ms / 60000 >= minMinutes)
-      .sort((a, b) => (b.totalMs || b.ms * b.plays) - (a.totalMs || a.ms * a.plays));
-  }, [streams, minMinutes]);
+      .filter((s) => {
+        if (s.ms / 60000 < minMinutes) return false;
+        if (!q) return true;
+        return (
+          s.track.toLowerCase().includes(q) ||
+          s.artist.toLowerCase().includes(q) ||
+          (s.album || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (b.totalMs || b.ms * b.plays) - (a.totalMs || a.ms * a.plays))
+      .slice(0, 120);
+  }, [streams, minMinutes, searchQuery]);
 
   const toggleStageTrack = (trackObj) => {
     const key = `${trackObj.artist} - ${trackObj.track}`;
@@ -2121,7 +2186,28 @@ function SpotifyLab({ onBackToHub, onLock }) {
   };
 
   return (
-    <div className="min-h-screen w-screen bg-[#0E1218] text-slate-100 flex flex-col">
+    <div
+      className="relative min-h-screen w-screen bg-[#0E1218] text-slate-100 flex flex-col"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Full-Screen Drag & Drop Overlay */}
+      {isDragging && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-6 pointer-events-none">
+          <div className="max-w-md w-full rounded-3xl border-2 border-dashed border-[#5EEAD4] bg-[#5EEAD4]/10 p-10 text-center space-y-2 shadow-2xl">
+            <Icon.Upload className="w-10 h-10 text-[#5EEAD4] mx-auto" />
+            <div className="text-lg font-semibold text-slate-100">
+              Drop your Spotify .zip or JSON files
+            </div>
+            <p className="text-xs text-slate-300">
+              Unzipped 100% locally in your browser — nothing is ever uploaded.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="w-full max-w-6xl mx-auto px-6 py-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80">
         <div className="flex items-center gap-3">
@@ -2139,23 +2225,34 @@ function SpotifyLab({ onBackToHub, onLock }) {
               <span>Spotify Lab</span>
             </h1>
             <p className="text-[11px] text-slate-400">
-              {isDemo ? 'Demo Dataset (Prog Rock / Metal vs. Short-Track Bias)' : 'Custom Extended Streaming History Loaded'}
+              {isDemo
+                ? 'Demo Dataset — Drag & drop your Spotify .zip anywhere on this page'
+                : `Extended Streaming History Loaded (${historyMeta?.yearRange || 'Custom'} · 100% Local)`}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#5EEAD4]/30 bg-[#5EEAD4]/10 text-xs font-medium text-[#5EEAD4] hover:bg-[#5EEAD4]/20 transition-colors cursor-pointer">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#5EEAD4]/35 bg-[#5EEAD4]/15 text-xs font-medium text-[#5EEAD4] hover:bg-[#5EEAD4]/25 transition-colors cursor-pointer">
             <Icon.Upload className="w-3.5 h-3.5" />
-            <span>Drop History JSON</span>
+            <span>{isParsing ? 'Parsing...' : 'Upload .zip / JSON'}</span>
             <input
               type="file"
-              accept=".json,application/json"
+              accept=".zip,.json,application/zip,application/x-zip-compressed,application/json"
               multiple
               onChange={handleFileUpload}
               className="hidden"
             />
           </label>
+          {!isDemo && (
+            <button
+              type="button"
+              onClick={handleClearSaved}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-800 bg-slate-900/80 text-xs text-slate-400 hover:text-rose-300 hover:border-rose-400/40 cursor-pointer"
+            >
+              <span>Clear Cache</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onLock}
@@ -2171,6 +2268,44 @@ function SpotifyLab({ onBackToHub, onLock }) {
         {uploadStatus && (
           <div className="px-4 py-2.5 rounded-xl bg-teal-500/10 border border-teal-400/25 text-xs text-teal-200">
             {uploadStatus}
+          </div>
+        )}
+
+        {/* Summary KPI Strip when real history is loaded */}
+        {historyMeta && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3">
+              <div className="text-[11px] text-slate-400">Total Listening</div>
+              <div className="text-lg font-semibold font-mono text-[#5EEAD4]">
+                {historyMeta.totalHours.toLocaleString()}h
+              </div>
+              <div className="text-[10px] text-slate-500">{historyMeta.yearRange}</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3">
+              <div className="text-[11px] text-slate-400">Completed Streams</div>
+              <div className="text-lg font-semibold font-mono text-slate-100">
+                {historyMeta.totalEvents.toLocaleString()}
+              </div>
+              <div className="text-[10px] text-slate-500">
+                {historyMeta.totalSkips.toLocaleString()} skips filtered
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3">
+              <div className="text-[11px] text-slate-400">Unique Artists</div>
+              <div className="text-lg font-semibold font-mono text-slate-100">
+                {historyMeta.uniqueArtists.toLocaleString()}
+              </div>
+              <div className="text-[10px] text-slate-500">Across all years</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3">
+              <div className="text-[11px] text-slate-400">Unique Tracks</div>
+              <div className="text-lg font-semibold font-mono text-slate-100">
+                {historyMeta.uniqueTracks.toLocaleString()}
+              </div>
+              <div className="text-[10px] text-slate-500">
+                {historyMeta.filesParsed} JSON file(s)
+              </div>
+            </div>
           </div>
         )}
 
@@ -2203,7 +2338,7 @@ function SpotifyLab({ onBackToHub, onLock }) {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-sm font-semibold text-slate-100">
-                    Duration-Weighted Hours vs. Play-Count Rank
+                    Duration-Weighted Hours vs. Play-Count Rank (Top 20)
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Fixes Spotify&apos;s bias against long-form tracks (e.g., 15-min prog epics vs. 2-min pop tracks).
@@ -2219,9 +2354,9 @@ function SpotifyLab({ onBackToHub, onLock }) {
                     <div key={a.artist} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-slate-500 font-mono w-5">#{a.hourRank}</span>
+                          <span className="text-slate-500 font-mono w-6">#{a.hourRank}</span>
                           <span className="font-medium text-slate-100 truncate">{a.artist}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">
                             {a.genre}
                           </span>
                         </div>
@@ -2254,8 +2389,32 @@ function SpotifyLab({ onBackToHub, onLock }) {
               </div>
             </div>
 
-            {/* Right Column: Epic Index + 24h Listening Clock */}
+            {/* Right Column: Yearly Trend + Epic Index + 24h Listening Clock */}
             <div className="space-y-6">
+              {yearlyStats.length > 0 && (
+                <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+                  <h2 className="text-sm font-semibold text-slate-100 mb-1">Listening by Year</h2>
+                  <p className="text-xs text-slate-400 mb-4">Total hours listened per calendar year.</p>
+                  <div className="space-y-2">
+                    {(() => {
+                      const maxY = Math.max(0.1, ...yearlyStats.map((y) => y.hours));
+                      return yearlyStats.map((y) => (
+                        <div key={y.year} className="flex items-center gap-3 text-xs">
+                          <span className="w-10 font-mono text-slate-400">{y.year}</span>
+                          <div className="flex-1 h-2.5 rounded-full bg-slate-950 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-sky-400/85"
+                              style={{ width: `${Math.round((y.hours / maxY) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="w-12 text-right font-mono text-slate-300">{y.hours}h</span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <Icon.Clock className="w-4 h-4 text-[#5EEAD4]" />
@@ -2274,7 +2433,7 @@ function SpotifyLab({ onBackToHub, onLock }) {
                           style={{ width: `${b.pct}%` }}
                         />
                       </div>
-                      <span className="w-11 text-right font-mono text-slate-300">{b.hours}h</span>
+                      <span className="w-12 text-right font-mono text-slate-300">{b.hours}h</span>
                     </div>
                   ))}
                 </div>
@@ -2315,8 +2474,15 @@ function SpotifyLab({ onBackToHub, onLock }) {
                     Rule-Based Playlist Staging
                   </h2>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span>Min Track Length:</span>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter artist or track..."
+                    className="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#5EEAD4]"
+                  />
+                  <span>Min Length:</span>
                   <input
                     type="range"
                     min="0"

@@ -8,6 +8,7 @@ const TouristTrap = lazy(() => import('./tourist-trap/TouristTrap.jsx'));
 const FormulaFrenzy = lazy(() => import('./formula-frenzy/FormulaFrenzy.jsx'));
 const Chess3D = lazy(() => import('./chess-3d/Chess3D.jsx'));
 const Wordy = lazy(() => import('./wordy/Wordy.jsx'));
+const MountainMadness = lazy(() => import('./mountain-madness/MountainMadness.jsx'));
 
 /* ============================================================================
    1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
@@ -4400,6 +4401,7 @@ export default function App() {
   };
   const getGameRoute = () => {
     const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (h === 'mountain-madness') return 'mountain-madness';
     if (h === 'wordy') return 'wordy';
     if (h === 'chess-3d') return 'chess-3d';
     if (h === 'formula-frenzy') return 'formula-frenzy';
@@ -4459,6 +4461,16 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={<div className="min-h-screen bg-[#0B100D]" />}>
           <Wordy />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  if (gameRoute === 'mountain-madness') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#0D1321]" />}>
+          <MountainMadness />
         </Suspense>
       </ErrorBoundary>
     );

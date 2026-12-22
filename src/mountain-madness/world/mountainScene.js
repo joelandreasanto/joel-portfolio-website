@@ -1,0 +1,1502 @@
+/* ============================================================================
+   MOUNTAIN MADNESS — ORI × MONUMENT VALLEY 3D MOUNTAIN WORLD
+   - Solid sealed wide mountain (`44 -> 7.6`, `height 118`) + sculpted side/back
+     alpine crags (ZERO hollow hull anywhere — solid from all 360°!)
+   - 120 circular stepping stones with SINGLE outer turns (zero stacked turns!),
+     flanked by glowing alpine torches on every outer turn edge!
+   - ONE continuous animated side-cliff waterfall pouring down the right flank
+     into a bioluminescent Ori-inspired mountain lake + mist spray!
+   - 6 Articulated Wooden Catapults launching climbers high UP the peak,
+     8 Hinged Trapdoors swinging open to drop climbers DOWN, and
+     12 Interior Mystery Portal Doors with swirling vortexes!
+   - Ori Spirit Wisps / fireflies, ancient Monument-Valley stone ruin arches,
+     upgraded fairytale Summit Citadel, rare 3D Alpine Rain, wide zoom (245u),
+     steep upward look (-0.48), and TRUE TILE-BY-TILE STEPPING ANIMATIONS!
+   ============================================================================ */
+
+import * as THREE from 'three';
+import {
+  CLOUD_BAND_END,
+  CLOUD_BAND_START,
+  MOUNTAIN_HEIGHT,
+  MOUNTAIN_TILES,
+  TOTAL_TILES,
+  getMountainProfileAtY,
+} from '../data/mountainConfig.js';
+import { buildMountainSky } from './skyCycle.js';
+import { mountainAudio } from '../audio/mountainAudio.js';
+
+function easeOutBack(t) {
+  const c1 = 1.7;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+/**
+ * Smooth, SOLID (sealed top & bottom!) sculpted Monument-Valley mountain mesh
+ * built from `getMountainProfileAtY(y)` + natural side/back alpine shoulder crags!
+ */
+function buildSculptedMountainGroup() {
+  const group = new THREE.Group();
+  const radialSegs = 64;
+  const heightSegs = 56;
+  const positions = [];
+  const colors = [];
+  const indices = [];
+
+  const cFoot = new THREE.Color('#6db89a');
+  const cMid = new THREE.Color('#e3a794');
+  const cHigh = new THREE.Color('#bba0cc');
+  const cSnow = new THREE.Color('#f8fafc');
+  const tmp = new THREE.Color();
+
+  for (let iy = 0; iy <= heightSegs; iy += 1) {
+    const v = iy / heightSegs;
+    const y = v * MOUNTAIN_HEIGHT;
+    const { halfWidth, frontDepth } = getMountainProfileAtY(y);
+    const backDepth = frontDepth * 1.24;
+
+    if (v < 0.34) tmp.copy(cFoot).lerp(cMid, v / 0.34);
+    else if (v < 0.68) tmp.copy(cMid).lerp(cHigh, (v - 0.34) / 0.34);
+    else tmp.copy(cHigh).lerp(cSnow, Math.min(1, (v - 0.68) / 0.2));
+
+    for (let ix = 0; ix <= radialSegs; ix += 1) {
+      const a = (ix / radialSegs) * Math.PI * 2;
+      const sinA = Math.sin(a);
+      const cosA = Math.cos(a);
+
+      // Gentle alpine facets on sides/back while keeping front cliff mathematically clean!
+      const frontWeight = Math.max(0, cosA);
+      const ridge =
+        (1 - frontWeight * 0.94) *
+        (Math.sin(a * 5 + v * 8) * 1.8 + Math.cos(a * 3 - v * 6) * 1.1) *
+        (1 - v * 0.55);
+
+      const x = sinA * (halfWidth + ridge);
+      const depth = cosA >= 0 ? frontDepth * 0.97 : backDepth + ridge;
+      const z = cosA * depth;
+
+      positions.push(x, y, z);
+      const shade = 0.9 + frontWeight * 0.12;
+      colors.push(tmp.r * shade, tmp.g * shade, tmp.b * shade);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let iy = 0; iy < heightSegs; iy += 1) {
+    for (let ix = 0; ix < radialSegs; ix += 1) {
+      const a = iy * stride + ix;
+      const b = a + 1;
+      const c = (iy + 1) * stride + ix;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  // SEAL THE SUMMIT TOP CAP COMPLETELY (center apex vertex stitched cleanly to top ring!)
+  const topCenterIdx = positions.length / 3;
+  positions.push(0, MOUNTAIN_HEIGHT + 0.35, -0.8);
+  colors.push(cSnow.r, cSnow.g, cSnow.b);
+  const topRingStart = heightSegs * stride;
+  for (let ix = 0; ix < radialSegs; ix += 1) {
+    indices.push(topRingStart + ix, topRingStart + ix + 1, topCenterIdx);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mainMesh = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.72,
+      metalness: 0.03,
+    })
+  );
+  mainMesh.receiveShadow = true;
+  mainMesh.castShadow = true;
+  group.add(mainMesh);
+
+  // Add solid sculpted alpine shoulder crags on the left, right & backside for realistic depth!
+  const cragMatLower = new THREE.MeshStandardMaterial({ color: '#9ab9a8', roughness: 0.78 });
+  const cragMatMid = new THREE.MeshStandardMaterial({ color: '#cfa19f', roughness: 0.76 });
+  const cragMatSnow = new THREE.MeshStandardMaterial({ color: '#eef2f6', roughness: 0.65 });
+
+  const shoulders = [
+    { x: -34, y: 20, z: -12, rx: 18, ry: 44, rz: 16, mat: cragMatLower },
+    { x: 35, y: 22, z: -14, rx: 17, ry: 48, rz: 16, mat: cragMatLower },
+    { x: -16, y: 42, z: -22, rx: 16, ry: 54, rz: 15, mat: cragMatMid },
+    { x: 18, y: 45, z: -21, rx: 15, ry: 56, rz: 15, mat: cragMatMid },
+    { x: 0, y: 68, z: -16, rx: 14, ry: 58, rz: 13, mat: cragMatSnow },
+  ];
+  for (const sh of shoulders) {
+    const crag = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 9), sh.mat);
+    crag.scale.set(sh.rx, sh.ry, sh.rz);
+    crag.position.set(sh.x, sh.y, sh.z);
+    crag.castShadow = true;
+    crag.receiveShadow = true;
+    group.add(crag);
+  }
+
+  return group;
+}
+
+/**
+ * Animated continuous flowing water texture for the single side-cliff waterfall!
+ */
+function createWaterfallTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, 128, 0);
+  grad.addColorStop(0, 'rgba(103, 232, 249, 0.25)');
+  grad.addColorStop(0.2, 'rgba(56, 189, 248, 0.88)');
+  grad.addColorStop(0.5, 'rgba(186, 230, 253, 0.96)');
+  grad.addColorStop(0.8, 'rgba(56, 189, 248, 0.88)');
+  grad.addColorStop(1, 'rgba(103, 232, 249, 0.25)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 256);
+
+  // Silky white foam vertical streaks
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+  for (let i = 0; i < 24; i += 1) {
+    const x = 18 + ((i * 23) % 92);
+    const y = (i * 41) % 256;
+    ctx.fillRect(x, y, 4 + (i % 4), 28 + (i % 3) * 18);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 4);
+  return tex;
+}
+
+/**
+ * Build ONE cohesive continuous sculpted waterfall flowing down the right outer side (+X)
+ * of the mountain from a high spring ledge down into a glowing bioluminescent alpine lake!
+ */
+function buildSideWaterfall() {
+  const g = new THREE.Group();
+  const wfTex = createWaterfallTexture();
+
+  // Build continuous curved ribbon hugging the exact right outer slope (`+X`, `z ≈ 0`)!
+  const segsY = 26;
+  const yTop = 78;
+  const yBot = 0.2;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= segsY; i += 1) {
+    const v = i / segsY; // 0 = top spring, 1 = lake splash
+    const y = yTop + (yBot - yTop) * v;
+    const { halfWidth } = getMountainProfileAtY(y);
+    // Hug the exact outer right profile (+X) with slight natural outward leap at mid cliff
+    const x = halfWidth + 0.55 + Math.sin(v * Math.PI) * 1.4;
+    const ribbonHalfZ = 2.6 + v * 2.4;
+
+    positions.push(x, y, -ribbonHalfZ);
+    positions.push(x, y, ribbonHalfZ);
+    uvs.push(0, v);
+    uvs.push(1, v);
+  }
+
+  for (let i = 0; i < segsY; i += 1) {
+    const a = i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    indices.push(a, c, b, b, c, d);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    map: wfTex,
+    emissive: '#38bdf8',
+    emissiveIntensity: 0.32,
+    roughness: 0.16,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const ribbon = new THREE.Mesh(geo, ribbonMat);
+  g.add(ribbon);
+
+  // Rocky spring arch where the waterfall bursts out at y = 78
+  const topProf = getMountainProfileAtY(yTop);
+  const springArch = new THREE.Mesh(
+    new THREE.TorusGeometry(3.1, 1.0, 10, 18, Math.PI),
+    new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.7 })
+  );
+  springArch.rotation.y = Math.PI / 2;
+  springArch.position.set(topProf.halfWidth - 0.3, yTop - 0.4, 0);
+  g.add(springArch);
+
+  // Shimmering Ori-style bioluminescent alpine lake at the right base!
+  const lakeMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    emissive: '#0ea5e9',
+    emissiveIntensity: 0.28,
+    roughness: 0.14,
+    transparent: true,
+    opacity: 0.88,
+  });
+  const lake = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 15.2, 0.35, 32), lakeMat);
+  lake.position.set(47, 0.18, 1);
+  g.add(lake);
+
+  // Animated splash mist puffs rising from the base of the waterfall!
+  const mistMat = new THREE.MeshBasicMaterial({
+    color: '#e0f2fe',
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  });
+  const mistPuffs = [];
+  for (let m = 0; m < 10; m += 1) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (m % 3) * 0.65, 10, 8), mistMat);
+    puff.position.set(44.5 + (Math.random() - 0.5) * 4, 1.2 + Math.random() * 3.5, (Math.random() - 0.5) * 8);
+    g.add(puff);
+    mistPuffs.push({ mesh: puff, phase: m * 0.65, baseY: puff.position.y });
+  }
+
+  return { group: g, wfTex, mistPuffs };
+}
+
+/**
+ * Crisp circular tile face texture (numbers & vivid landmark icons).
+ */
+function createCircleTopTexture(tile) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const sp = tile.special;
+
+  let bg =
+    tile.zone === 'summit'
+      ? '#fef08a'
+      : tile.zone === 'above_clouds'
+        ? '#f8fafc'
+        : tile.zone === 'clouds'
+          ? '#e0f2fe'
+          : tile.index % 2 === 0
+            ? '#fff7ed'
+            : '#f8e6d8';
+  let ring = '#d6c3b0';
+  let fg = '#334155';
+  let glyph =
+    tile.index === 0 ? 'GO' : tile.index === TOTAL_TILES - 1 ? '👑' : String(tile.index);
+
+  if (sp?.type === 'trapdoor') {
+    bg = '#fb7185';
+    ring = '#9f1239';
+    fg = '#fff1f2';
+    glyph = '⬇';
+  } else if (sp?.type === 'catapult') {
+    bg = '#34d399';
+    ring = '#065f46';
+    fg = '#022c22';
+    glyph = '⬆';
+  } else if (sp?.type === 'mystery_door') {
+    bg = '#2dd4bf';
+    ring = '#4c1d95';
+    fg = '#0f172a';
+    glyph = '?';
+  } else if (sp?.type === 'tailwind') {
+    bg = '#38bdf8';
+    ring = '#0369a1';
+    fg = '#f0f9ff';
+    glyph = '≈';
+  } else if (sp?.type === 'boulder') {
+    bg = '#a78bfa';
+    ring = '#5b21b6';
+    fg = '#f5f3ff';
+    glyph = '●';
+  }
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(64, 64, 54, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (sp?.type === 'trapdoor') {
+    ctx.strokeStyle = 'rgba(136, 19, 55, 0.55)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(18, 64);
+    ctx.lineTo(110, 64);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = fg;
+  ctx.font =
+    glyph.length >= 3
+      ? 'bold 36px system-ui, sans-serif'
+      : glyph.length === 2
+        ? 'bold 46px system-ui, sans-serif'
+        : 'bold 54px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(glyph, 64, 66);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createPortalVortexTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.28, '#5eead4');
+  grad.addColorStop(0.62, '#8b5cf6');
+  grad.addColorStop(1, '#1e1b4b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 3;
+  for (let arm = 0; arm < 4; arm += 1) {
+    ctx.beginPath();
+    for (let t = 0; t < 32; t += 1) {
+      const a = (arm * Math.PI) / 2 + t * 0.24;
+      const r = t * 1.75;
+      const x = 64 + Math.cos(a) * r;
+      const y = 64 + Math.sin(a) * r;
+      if (t === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Enchanted Monument-Valley Mystery Portal Door built cleanly into interior cliff tiles!
+ */
+function buildMysteryMountainDoor(tile, portalTex) {
+  const g = new THREE.Group();
+  g.position.set(tile.x, tile.y + 0.14, tile.z - 1.38);
+
+  const archStoneMat = new THREE.MeshStandardMaterial({ color: '#f3e9dc', roughness: 0.48 });
+  const doorWoodMat = new THREE.MeshStandardMaterial({ color: '#6b3e26', roughness: 0.62 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.8, roughness: 0.28 });
+  const crystalMat = new THREE.MeshBasicMaterial({ color: '#5eead4' });
+  const portalMat = new THREE.MeshBasicMaterial({ map: portalTex, side: THREE.DoubleSide });
+
+  const surround = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 1.35), archStoneMat);
+  surround.position.set(0, 1.6, -0.78);
+  surround.castShadow = true;
+
+  const archTop = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.26, 10, 20, Math.PI), archStoneMat);
+  archTop.position.set(0, 2.05, 0.04);
+  const colL = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 2.15, 10), archStoneMat);
+  colL.position.set(-1.12, 1.08, 0.04);
+  const colR = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 2.15, 10), archStoneMat);
+  colR.position.set(1.12, 1.08, 0.04);
+
+  const vortex = new THREE.Mesh(new THREE.CircleGeometry(1.04, 24), portalMat);
+  vortex.position.set(0, 1.5, 0.04);
+  const portalLower = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 1.5), portalMat);
+  portalLower.position.set(0, 0.78, 0.02);
+
+  const leafL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.1, 0.14), doorWoodMat);
+  leafL.position.set(-1.18, 1.08, 0.42);
+  leafL.rotation.y = 0.75;
+  const leafR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.1, 0.14), doorWoodMat);
+  leafR.position.set(1.18, 1.08, 0.42);
+  leafR.rotation.y = -0.75;
+
+  const keystone = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), goldMat);
+  keystone.position.set(0, 3.22, 0.14);
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), crystalMat);
+  crystal.position.set(0, 4.05, 0.2);
+
+  g.add(surround, archTop, colL, colR, vortex, portalLower, leafL, leafR, keystone, crystal);
+  g.userData = { vortex, crystal };
+  return g;
+}
+
+/**
+ * Cute Articulated Wooden Medieval-Pastel Catapult that visibly snaps upward when launching!
+ */
+function buildWoodenCatapult(tile) {
+  const g = new THREE.Group();
+  g.position.set(tile.x, tile.y + 0.18, tile.z - 0.95);
+
+  const oakMat = new THREE.MeshStandardMaterial({ color: '#854d27', roughness: 0.68 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#34d399', roughness: 0.4 });
+  const ropeMat = new THREE.MeshStandardMaterial({ color: '#d6c3a5', roughness: 0.85 });
+
+  // Side timber rails + upright frame
+  for (const sx of [-0.62, 0.62]) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 1.7), oakMat);
+    base.position.set(sx, 0.14, 0.1);
+    const upright = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.15, 0.22), oakMat);
+    upright.position.set(sx, 0.65, -0.32);
+    g.add(base, upright);
+  }
+  const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.45, 10), ropeMat);
+  crossbar.rotation.z = Math.PI / 2;
+  crossbar.position.set(0, 0.45, -0.2);
+  g.add(crossbar);
+
+  // Articulated Throwing Arm Pivot!
+  const armPivot = new THREE.Group();
+  armPivot.position.set(0, 0.45, -0.2);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 1.95), oakMat);
+  beam.position.set(0, 0.05, 0.72);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.36, 0.34, 14), trimMat);
+  cup.position.set(0, 0.18, 1.52);
+  armPivot.add(beam, cup);
+  g.add(armPivot);
+
+  return { group: g, armPivot };
+}
+
+/**
+ * Nighttime Alpine Torch Brazier mounted on every outer hairpin turn of the mountain!
+ */
+function buildOuterTurnTorch(tile) {
+  const g = new THREE.Group();
+  const outwardX = tile.turnSide * 1.95;
+  g.position.set(tile.x + outwardX, tile.y + 0.1, tile.z - 0.15);
+
+  const ironMat = new THREE.MeshStandardMaterial({ color: '#272c38', roughness: 0.5, metalness: 0.75 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3, metalness: 0.75 });
+  const flameOuter = new THREE.Mesh(
+    new THREE.ConeGeometry(0.36, 1.15, 8),
+    new THREE.MeshBasicMaterial({ color: '#fb923c' })
+  );
+  flameOuter.position.y = 3.25;
+  const flameInner = new THREE.Mesh(
+    new THREE.ConeGeometry(0.18, 0.65, 7),
+    new THREE.MeshBasicMaterial({ color: '#fef08a' })
+  );
+  flameInner.position.y = 3.1;
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: '#fdba74',
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), glowMat);
+  halo.position.y = 3.2;
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 2.5, 8), ironMat);
+  pole.position.y = 1.25;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.24, 0.52, 10), ironMat);
+  bowl.position.y = 2.6;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.06, 6, 14), goldMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 2.86;
+
+  g.add(pole, bowl, rim, flameOuter, flameInner, halo);
+  return { group: g, flameOuter, halo, glowMat };
+}
+
+/**
+ * Upgraded Grand Fairytale Monument-Valley Summit Citadel!
+ * Terraced courtyards, arched gatehouse, Ori glowing stained-glass rose window,
+ * 6 corner/flank spires, soaring central cathedral keep & golden dome!
+ */
+function buildGrandSummitCastle(topPos) {
+  const castle = new THREE.Group();
+  castle.position.set(0, topPos.y - 0.1, topPos.z - 5.8);
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#faf5ee', roughness: 0.42 });
+  const trimStoneMat = new THREE.MeshStandardMaterial({ color: '#e7ddd0', roughness: 0.52 });
+  const coralMat = new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.38 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.32 });
+  const roofAccentMat = new THREE.MeshStandardMaterial({ color: '#818cf8', roughness: 0.32 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.22, metalness: 0.85 });
+  const winGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fef08a',
+    emissive: '#fbbf24',
+    emissiveIntensity: 0.5,
+  });
+  const roseGlowMat = new THREE.MeshStandardMaterial({
+    color: '#67e8f9',
+    emissive: '#38bdf8',
+    emissiveIntensity: 0.85,
+  });
+
+  // Solid 2-tier sculpted summit citadel terrace (seals seamlessly into the mountain peak!)
+  const terraceLow = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 10.6, 2.8, 32), trimStoneMat);
+  terraceLow.position.y = -1.2;
+  terraceLow.receiveShadow = true;
+  terraceLow.castShadow = true;
+  const terraceHigh = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 8.2, 1.4, 24), stoneMat);
+  terraceHigh.position.y = 0.7;
+  terraceHigh.receiveShadow = true;
+  castle.add(terraceLow, terraceHigh);
+
+  // Outer crenellated curtain wall & corner bastions
+  const curtainRing = new THREE.Mesh(new THREE.CylinderGeometry(8.9, 9.1, 2.2, 16, 1, true), stoneMat);
+  curtainRing.position.y = 1.2;
+  castle.add(curtainRing);
+
+  // Grand arched Gatehouse welcoming Circle 119!
+  const gatehouse = new THREE.Mesh(new THREE.BoxGeometry(4.4, 5.2, 2.8), stoneMat);
+  gatehouse.position.set(0, 2.8, 4.4);
+  gatehouse.castShadow = true;
+  const doorArch = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.7, 18), coralMat);
+  doorArch.rotation.x = Math.PI / 2;
+  doorArch.position.set(0, 2.8, 5.75);
+  const doorBody = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.8, 0.7), coralMat);
+  doorBody.position.set(0, 1.4, 5.75);
+  const doorPortal = new THREE.Mesh(new THREE.BoxGeometry(2.15, 3.2, 0.82), winGlowMat);
+  doorPortal.position.set(0, 1.6, 5.78);
+  castle.add(gatehouse, doorArch, doorBody, doorPortal);
+
+  // Main Palatial Cathedral Keep + Glowing Ori Stained-Glass Rose Window!
+  const keep = new THREE.Mesh(new THREE.BoxGeometry(8.4, 9.6, 7.2), stoneMat);
+  keep.position.set(0, 5.6, -0.4);
+  keep.castShadow = true;
+  keep.receiveShadow = true;
+  const roseRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.2, 10, 24), goldMat);
+  roseRing.position.set(0, 7.4, 3.26);
+  const roseGlass = new THREE.Mesh(new THREE.CircleGeometry(1.42, 24), roseGlowMat);
+  roseGlass.position.set(0, 7.4, 3.22);
+  castle.add(keep, roseRing, roseGlass);
+
+  // 7 Graceful Fairytale Spires & Turrets (symmetric architectural crown!)
+  const turrets = [
+    { x: -4.8, z: 3.4, h: 10.2, r: 1.35, roof: roofMat },
+    { x: 4.8, z: 3.4, h: 10.2, r: 1.35, roof: roofMat },
+    { x: -5.4, z: -2.2, h: 12.0, r: 1.5, roof: roofAccentMat },
+    { x: 5.4, z: -2.2, h: 12.0, r: 1.5, roof: roofAccentMat },
+    { x: -2.6, z: -4.4, h: 13.6, r: 1.35, roof: roofMat },
+    { x: 2.6, z: -4.4, h: 13.6, r: 1.35, roof: roofMat },
+    { x: 0, z: -0.6, h: 17.5, r: 2.1, roof: roofAccentMat }, // Grand central spire!
+  ];
+
+  const flags = [];
+  for (const ts of turrets) {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(ts.r * 0.9, ts.r, ts.h, 20), stoneMat);
+    shaft.position.set(ts.x, ts.h / 2 + 0.8, ts.z);
+    shaft.castShadow = true;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(ts.r * 1.02, 0.14, 8, 20), goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(ts.x, ts.h + 0.75, ts.z);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(ts.r * 1.28, 4.8, 20), ts.roof);
+    roof.position.set(ts.x, ts.h + 3.15, ts.z);
+    roof.castShadow = true;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 12), goldMat);
+    finial.position.set(ts.x, ts.h + 5.65, ts.z);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.45, 0.24), winGlowMat);
+    win.position.set(ts.x, ts.h * 0.68 + 0.8, ts.z + ts.r * 0.94);
+    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.9, 3), coralMat);
+    flag.rotation.z = -Math.PI / 2;
+    flag.position.set(ts.x + 1.05, ts.h + 5.2, ts.z);
+    flags.push(flag);
+    castle.add(shaft, collar, roof, finial, win, flag);
+  }
+
+  return { group: castle, winGlowMat, roseGlowMat, flags };
+}
+
+/**
+ * Cute Monument-Valley × Smooth-Moves climber character.
+ */
+function buildClimberPawn(player) {
+  const g = new THREE.Group();
+  const cloakMat = new THREE.MeshStandardMaterial({ color: player.cloak, roughness: 0.36 });
+  const hatMat = new THREE.MeshStandardMaterial({ color: player.hat, roughness: 0.32 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#fff5e6', roughness: 0.42 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#1e293b' });
+  const packMat = new THREE.MeshStandardMaterial({ color: player.accent, roughness: 0.45 });
+
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.75, 20), cloakMat);
+  body.position.y = 0.88;
+  body.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 16), skinMat);
+  head.position.y = 1.85;
+  head.castShadow = true;
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+  eyeL.position.set(-0.14, 1.87, 0.42);
+  const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat);
+  eyeR.position.set(0.14, 1.87, 0.42);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.02, 18), hatMat);
+  hat.position.y = 2.58;
+  hat.rotation.z = 0.06;
+  hat.castShadow = true;
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.68, 0.4), packMat);
+  pack.position.set(0, 1.08, -0.48);
+  pack.castShadow = true;
+
+  const shieldRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.98, 0.085, 10, 24),
+    new THREE.MeshBasicMaterial({ color: '#5eead4', transparent: true, opacity: 0.88 })
+  );
+  shieldRing.rotation.x = Math.PI / 2;
+  shieldRing.position.y = 0.96;
+  shieldRing.visible = false;
+
+  const doubleAura = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.35, 0),
+    new THREE.MeshBasicMaterial({ color: '#fde047' })
+  );
+  doubleAura.position.y = 3.4;
+  doubleAura.visible = false;
+
+  g.add(body, head, eyeL, eyeR, hat, pack, shieldRing, doubleAura);
+  g.userData = { shieldRing, doubleAura };
+  return g;
+}
+
+function buildArcGuide(fromTile, toTile, colorHex, outward = 3.0) {
+  const start = new THREE.Vector3(fromTile.x, fromTile.y + 0.35, fromTile.z);
+  const end = new THREE.Vector3(toTile.x, toTile.y + 0.35, toTile.z);
+  const mid = start.clone().add(end).multiplyScalar(0.5);
+  mid.z += outward;
+  const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+  const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(22));
+  const mat = new THREE.LineDashedMaterial({
+    color: colorHex,
+    dashSize: 0.85,
+    gapSize: 0.65,
+    transparent: true,
+    opacity: 0.58,
+  });
+  const line = new THREE.Line(geo, mat);
+  line.computeLineDistances();
+  return line;
+}
+
+export function createMountainWorld(container, initialGame, { onPhaseChange } = {}) {
+  const width = Math.max(container.clientWidth, 320);
+  const height = Math.max(container.clientHeight, 320);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(width, height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  container.innerHTML = '';
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2('#bae6fd', 0.0012);
+
+  // Far clipping plane 1200 so distant mountain ranges at 525 & sky dome at 780 never clip!
+  const camera = new THREE.PerspectiveCamera(44, width / height, 0.5, 1200);
+  const sky = buildMountainSky(scene);
+
+  const worldGroup = new THREE.Group();
+  scene.add(worldGroup);
+
+  // 1. SOLID WIDE SCULPTED MOUNTAIN + LUSH VALLEY MEADOW + SIDE WATERFALL!
+  worldGroup.add(buildSculptedMountainGroup());
+
+  const meadowBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(68, 82, 14, 40),
+    new THREE.MeshStandardMaterial({ color: '#63b092', roughness: 0.78 })
+  );
+  meadowBase.position.y = -6.9;
+  meadowBase.receiveShadow = true;
+  worldGroup.add(meadowBase);
+
+  const waterfall = buildSideWaterfall();
+  worldGroup.add(waterfall.group);
+
+  // 2. ORI × MONUMENT VALLEY ENCHANTED SURROUNDINGS (Spirit Trees, Stone Ruin Arches & Glowing Wisps!)
+  const archStoneMat = new THREE.MeshStandardMaterial({ color: '#efe6d8', roughness: 0.52 });
+  // Ancient Monument-Valley stone ruin archways framing the base valley & waterfall lake
+  const archPlacements = [
+    { x: -38, z: 24, rotY: 0.5, scale: 1.15 },
+    { x: 34, z: 28, rotY: -0.65, scale: 1.25 },
+    { x: -46, z: -4, rotY: 1.35, scale: 1.4 },
+    { x: 54, z: 16, rotY: -1.1, scale: 1.1 },
+  ];
+  for (const ap of archPlacements) {
+    const ag = new THREE.Group();
+    ag.position.set(ap.x, 0, ap.z);
+    ag.rotation.y = ap.rotY;
+    ag.scale.setScalar(ap.scale);
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.2, 1.1), archStoneMat);
+    pL.position.set(-2.4, 3.1, 0);
+    pL.castShadow = true;
+    const pR = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.2, 1.1), archStoneMat);
+    pR.position.set(2.4, 3.1, 0);
+    pR.castShadow = true;
+    const topArch = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.58, 10, 20, Math.PI), archStoneMat);
+    topArch.position.set(0, 6.1, 0);
+    ag.add(pL, pR, topArch);
+    worldGroup.add(ag);
+  }
+
+  // Smooth Rounded Ori Bioluminescent Spirit Trees, Emerald Cypress & Cherry-Blossom Trees!
+  const treeCanopyMats = [
+    new THREE.MeshStandardMaterial({ color: '#3f967a', roughness: 0.68 }),
+    new THREE.MeshStandardMaterial({ color: '#56b492', roughness: 0.68 }),
+    new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({
+      color: '#67e8f9',
+      emissive: '#06b6d4',
+      emissiveIntensity: 0.45,
+      roughness: 0.45,
+    }), // Glowing Ori Spirit Tree!
+  ];
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#7e5944', roughness: 0.85 });
+  for (let i = 0; i < 42; i += 1) {
+    const a = (i / 42) * Math.PI * 2;
+    const rad = 46 + (i % 5) * 4.5;
+    const tx = Math.sin(a) * rad;
+    const tz = Math.cos(a) * rad;
+    if (tz > 20 && Math.abs(tx) < 34) continue;
+    if (tx > 34 && Math.abs(tz) < 15) continue; // keep waterfall lake clear
+    const tree = new THREE.Group();
+    tree.position.set(tx, 0.1, tz);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 2.4, 10), trunkMat);
+    trunk.position.y = 1.2;
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(2.0, 14, 12), treeCanopyMats[i % 4]);
+    puff.scale.set(1, 1.4, 1);
+    puff.position.y = 3.8;
+    puff.castShadow = true;
+    tree.add(trunk, puff);
+    worldGroup.add(tree);
+  }
+
+  // 90 Floating Luminous Ori Spirit Wisps / Fireflies drifting gently around the mountain!
+  const wispColors = ['#67e8f9', '#fef08a', '#a7f3d0', '#f9a8d4'];
+  const spiritWisps = [];
+  const wispGeo = new THREE.SphereGeometry(0.26, 8, 8);
+  for (let w = 0; w < 90; w += 1) {
+    const a = (w / 90) * Math.PI * 2 * 3;
+    const y = 3 + (w / 90) * 95;
+    const prof = getMountainProfileAtY(y);
+    const rad = prof.halfWidth + 4.5 + (w % 5) * 4.2;
+    const mat = new THREE.MeshBasicMaterial({
+      color: wispColors[w % wispColors.length],
+      transparent: true,
+      opacity: 0.72,
+    });
+    const m = new THREE.Mesh(wispGeo, mat);
+    m.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
+    worldGroup.add(m);
+    spiritWisps.push({ mesh: m, mat, angle: a, rad, baseY: y, speed: 0.08 + (w % 4) * 0.04, phase: w * 0.7 });
+  }
+
+  // Cozy Base Camp Tent & Glowing Campfire right next to Circle 0!
+  const t0 = MOUNTAIN_TILES[0];
+  const camp = new THREE.Group();
+  camp.position.set(t0.x - 4.4, t0.y - 0.15, t0.z + 0.4);
+  camp.rotation.y = 0.35;
+  const tent = new THREE.Mesh(
+    new THREE.ConeGeometry(2.2, 2.8, 4),
+    new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.65 })
+  );
+  tent.position.y = 1.4;
+  tent.castShadow = true;
+  const campFire = new THREE.Mesh(
+    new THREE.ConeGeometry(0.38, 0.9, 8),
+    new THREE.MeshBasicMaterial({ color: '#fbbf24' })
+  );
+  campFire.position.set(2.1, 0.45, 1.5);
+  camp.add(tent, campFire);
+  worldGroup.add(camp);
+
+  // 3. ALL 120 PROUD CIRCLES, SINGLE-TURN TORCHES, CATAPULTS, TRAPDOORS & INTERIOR MYSTERY DOORS!
+  const trapdoorPivots = new Map();
+  const catapultPivots = new Map();
+  const mysteryDoorAnims = [];
+  const turnTorches = [];
+  const pinwheels = [];
+
+  const portalTex = createPortalVortexTexture();
+  const walkwayMat = new THREE.MeshStandardMaterial({ color: '#efe5d8', roughness: 0.56 });
+  const corbelMat = new THREE.MeshStandardMaterial({ color: '#d8c5b4', roughness: 0.64 });
+  const tileSideMat = new THREE.MeshStandardMaterial({ color: '#e7d7c6', roughness: 0.52 });
+  const boulderMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.72 });
+
+  for (let i = 0; i < TOTAL_TILES; i += 1) {
+    const tile = MOUNTAIN_TILES[i];
+    const sp = tile.special;
+
+    if (i < TOTAL_TILES - 1) {
+      const next = MOUNTAIN_TILES[i + 1];
+      const a = new THREE.Vector3(tile.x, tile.y - 0.14, tile.z);
+      const b = new THREE.Vector3(next.x, next.y - 0.14, next.z);
+      const len = a.distanceTo(b);
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.26, len), walkwayMat);
+      bridge.position.copy(mid);
+      bridge.lookAt(b);
+      bridge.receiveShadow = true;
+      worldGroup.add(bridge);
+    }
+
+    const corbelDepth = Math.max(2.3, tile.z - tile.surfaceZ + 1.3);
+    const corbel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.78, corbelDepth), corbelMat);
+    corbel.position.set(tile.x, tile.y - 0.54, tile.z - corbelDepth * 0.5 + 0.3);
+    corbel.receiveShadow = true;
+    worldGroup.add(corbel);
+
+    // NIGHTTIME TORCHES ON EVERY OUTER HAIRPIN TURN OF THE MOUNTAIN!
+    if (tile.isOuterTurn) {
+      const torch = buildOuterTurnTorch(tile);
+      worldGroup.add(torch.group);
+      turnTorches.push(torch);
+    }
+
+    const topTex = createCircleTopTexture(tile);
+    const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.42 });
+
+    if (sp?.type === 'trapdoor') {
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.26, 0.18, 10, 22),
+        new THREE.MeshStandardMaterial({ color: '#9f1239', roughness: 0.42, metalness: 0.35 })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(tile.x, tile.y + 0.02, tile.z);
+      worldGroup.add(rim);
+
+      const pivot = new THREE.Group();
+      pivot.position.set(tile.x, tile.y, tile.z - 1.14);
+      const hatch = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.16, 1.16, 0.3, 22),
+        [tileSideMat, topMat, tileSideMat]
+      );
+      hatch.position.set(0, 0, 1.14);
+      hatch.receiveShadow = true;
+      hatch.castShadow = true;
+      pivot.add(hatch);
+      worldGroup.add(pivot);
+      trapdoorPivots.set(i, pivot);
+
+      worldGroup.add(buildArcGuide(tile, MOUNTAIN_TILES[sp.target], '#fb7185', 2.8));
+    } else {
+      const rTop = i === TOTAL_TILES - 1 ? 1.95 : sp ? 1.3 : 1.18;
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(rTop, rTop + 0.08, 0.38, 22),
+        [tileSideMat, topMat, tileSideMat]
+      );
+      disc.position.set(tile.x, tile.y, tile.z);
+      disc.receiveShadow = true;
+      disc.castShadow = true;
+      worldGroup.add(disc);
+    }
+
+    // 6 WOODEN CATAPULTS (LAUNCHING UPWARD!)
+    if (sp?.type === 'catapult') {
+      const cat = buildWoodenCatapult(tile);
+      worldGroup.add(cat.group);
+      catapultPivots.set(i, cat.armPivot);
+      worldGroup.add(buildArcGuide(tile, MOUNTAIN_TILES[sp.target], '#34d399', 4.2));
+    }
+
+    // 12 INTERIOR MYSTERY PORTAL DOORS
+    if (sp?.type === 'mystery_door') {
+      const door = buildMysteryMountainDoor(tile, portalTex);
+      worldGroup.add(door);
+      mysteryDoorAnims.push(door.userData);
+    }
+
+    if (sp?.type === 'tailwind') {
+      const pin = new THREE.Group();
+      pin.position.set(tile.x + 1.45, tile.y + 0.2, tile.z - 0.35);
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: '#e2e8f0' })
+      );
+      stick.position.y = 1.1;
+      const hub = new THREE.Group();
+      hub.position.set(0, 2.15, 0.12);
+      const bladeMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.35 });
+      for (let b = 0; b < 4; b += 1) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.92, 0.08), bladeMat);
+        const a = (b * Math.PI) / 2;
+        blade.position.set(Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0);
+        blade.rotation.z = a;
+        hub.add(blade);
+      }
+      pin.add(stick, hub);
+      worldGroup.add(pin);
+      pinwheels.push(hub);
+    }
+
+    if (sp?.type === 'boulder') {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), boulderMat);
+      rock.position.set(tile.x - 1.55, tile.y + 0.95, tile.z - 0.3);
+      rock.castShadow = true;
+      worldGroup.add(rock);
+    }
+  }
+
+  // 4. DREAMY 3/4-ALTITUDE CLOUD DECK (TILES 84..96) & GRAND SUMMIT CITADEL ABOVE!
+  const cloudMidY = (MOUNTAIN_TILES[CLOUD_BAND_START].y + MOUNTAIN_TILES[CLOUD_BAND_END].y) * 0.5;
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.92,
+    transparent: true,
+    opacity: 0.84,
+  });
+  const cloudClusters = [];
+  for (let i = 0; i < 50; i += 1) {
+    const a = (i / 50) * Math.PI * 2;
+    const isFront = Math.cos(a) > 0.5;
+    const rad = isFront ? 24.5 + (i % 3) * 4.5 : 18.5 + (i % 5) * 6.5;
+    const cGroup = new THREE.Group();
+    const y = cloudMidY + Math.sin(i * 1.9) * 4.8 - (isFront ? 2.4 : 0);
+    cGroup.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
+    for (let p = 0; p < 3; p += 1) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(isFront ? 2.1 : 3.6 + (p % 2) * 1.3, 14, 12),
+        cloudMat
+      );
+      puff.scale.set(1.5, 0.6, 1.25);
+      puff.position.set((p - 1) * 2.2, (p % 2) * 0.4, ((p * 7) % 3 - 1) * 0.8);
+      cGroup.add(puff);
+    }
+    worldGroup.add(cGroup);
+    cloudClusters.push({ group: cGroup, angle: a, rad, y, speed: 0.014 + (i % 4) * 0.005 });
+  }
+
+  const summitTile = MOUNTAIN_TILES[TOTAL_TILES - 1];
+  const castle = buildGrandSummitCastle(summitTile);
+  worldGroup.add(castle.group);
+
+  // 5. RARE 3D ALPINE RAIN STREAKS (VISIBLE ONLY DURING RAIN SHOWERS!)
+  const rainCount = 900;
+  const rainGeo = new THREE.BufferGeometry();
+  const rainPos = new Float32Array(rainCount * 6);
+  const rainSeeds = [];
+  for (let r = 0; r < rainCount; r += 1) {
+    const rx = (Math.random() - 0.5) * 120;
+    const ry = Math.random() * 140;
+    const rz = (Math.random() - 0.5) * 90 + 18;
+    rainSeeds.push({ x: rx, y: ry, z: rz, speed: 58 + Math.random() * 24 });
+    rainPos[r * 6] = rx;
+    rainPos[r * 6 + 1] = ry;
+    rainPos[r * 6 + 2] = rz;
+    rainPos[r * 6 + 3] = rx - 0.4;
+    rainPos[r * 6 + 4] = ry - 2.6;
+    rainPos[r * 6 + 5] = rz;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainMat = new THREE.LineBasicMaterial({
+    color: '#bae6fd',
+    transparent: true,
+    opacity: 0.55,
+  });
+  const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+  rainLines.visible = false;
+  scene.add(rainLines);
+
+  // 6. CUTE CLIMBERS WITH TRUE TILE-BY-TILE STEPPING + CATAPULT / TRAPDOOR / PORTAL SEQUENCES!
+  const pawnMap = new Map();
+  const prevTileByPlayer = new Map();
+  const activeAnims = new Map();
+
+  function tileSlotPos(tileIdx, slotOffsetIdx, totalOnTile) {
+    const t = MOUNTAIN_TILES[Math.max(0, Math.min(TOTAL_TILES - 1, tileIdx))];
+    const spread = totalOnTile > 1 ? (slotOffsetIdx - (totalOnTile - 1) / 2) * 0.8 : 0;
+    return new THREE.Vector3(t.x + spread, t.y + 0.22, t.z + (slotOffsetIdx % 2) * 0.24);
+  }
+
+  function buildStepIndices(fromIdx, toIdx) {
+    const steps = [];
+    if (fromIdx === toIdx) return steps;
+    const dir = toIdx > fromIdx ? 1 : -1;
+    for (let i = fromIdx + dir; dir > 0 ? i <= toIdx : i >= toIdx; i += dir) {
+      steps.push(i);
+    }
+    return steps;
+  }
+
+  function syncPawns(game, immediate = false) {
+    const occ = new Map();
+    for (const pl of game.players) {
+      const list = occ.get(pl.tile) || [];
+      list.push(pl.id);
+      occ.set(pl.tile, list);
+    }
+
+    for (const pl of game.players) {
+      let mesh = pawnMap.get(pl.id);
+      if (!mesh) {
+        mesh = buildClimberPawn(pl);
+        scene.add(mesh);
+        pawnMap.set(pl.id, mesh);
+      }
+      mesh.userData.shieldRing.visible = Boolean(pl.shielded);
+      mesh.userData.doubleAura.visible = Boolean(pl.doubleArmed);
+
+      const tileOccupants = occ.get(pl.tile) || [pl.id];
+      const slotIdx = tileOccupants.indexOf(pl.id);
+      const targetPos = tileSlotPos(pl.tile, slotIdx, tileOccupants.length);
+      const oldTile = prevTileByPlayer.get(pl.id) ?? pl.tile;
+      prevTileByPlayer.set(pl.id, pl.tile);
+
+      if (immediate) {
+        mesh.position.copy(targetPos);
+        mesh.rotation.set(0, 0, 0);
+        mesh.scale.setScalar(1);
+        activeAnims.delete(pl.id);
+        continue;
+      }
+
+      if (oldTile === pl.tile) continue;
+
+      const ev = game.lastEvent;
+      if (ev?.kind === 'rain_slip') {
+        mountainAudio.playRainSlip();
+        activeAnims.set(pl.id, {
+          kind: 'slide',
+          startPos: mesh.position.clone(),
+          endPos: targetPos,
+          elapsed: 0,
+          duration: 0.45,
+        });
+        continue;
+      }
+
+      const isActor = ev?.actorId === pl.id;
+      const isSwitch = (ev?.actorId === pl.id || ev?.targetId === pl.id) && ev?.kind === 'switch';
+      if (isSwitch) {
+        mountainAudio.playSwitch();
+        activeAnims.set(pl.id, {
+          kind: 'arc_jump',
+          startPos: mesh.position.clone(),
+          endPos: targetPos,
+          arcHeight: 8.5,
+          elapsed: 0,
+          duration: 0.95,
+        });
+        continue;
+      }
+
+      // TRUE TILE-BY-TILE WALKING CHAIN followed by optional Trapdoor / Catapult / Mystery Portal!
+      const walkTargetTile = isActor && typeof ev?.landTile === 'number' ? ev.landTile : pl.tile;
+      const stepTiles = buildStepIndices(oldTile, walkTargetTile);
+      let afterAction = null;
+
+      if (isActor && ev?.kind === 'trapdoor') {
+        afterAction = { kind: 'trapdoor', trapTile: walkTargetTile, endPos: targetPos, duration: 1.25 };
+      } else if (isActor && ev?.kind === 'catapult') {
+        afterAction = { kind: 'catapult', catTile: walkTargetTile, endPos: targetPos, duration: 1.35 };
+      } else if (isActor && (ev?.kind === 'door_up' || ev?.kind === 'door_down')) {
+        afterAction = { kind: ev.kind, endPos: targetPos, duration: 1.45 };
+      } else if (isActor && (ev?.kind === 'tailwind' || ev?.kind === 'boulder')) {
+        afterAction = {
+          kind: 'extra_steps',
+          stepTiles: buildStepIndices(walkTargetTile, pl.tile),
+          endPos: targetPos,
+        };
+      }
+
+      activeAnims.set(pl.id, {
+        kind: 'walk_chain',
+        phase: stepTiles.length > 0 ? 'walking' : 'after',
+        stepTiles,
+        stepIdx: 0,
+        stepStart: mesh.position.clone(),
+        stepEnd: stepTiles.length > 0 ? tileSlotPos(stepTiles[0], 0, 1) : targetPos,
+        stepElapsed: 0,
+        stepDuration: 0.3, // Relaxed, tactile step-by-step hop (~300ms per circle!)
+        stepSoundPlayed: false,
+        afterAction,
+        afterElapsed: 0,
+        afterSoundPlayed: false,
+        finalPos: targetPos,
+      });
+    }
+  }
+
+  let latestGame = initialGame;
+  let isRaining = false;
+  syncPawns(initialGame, true);
+
+  // 7. WIDE-FREEDOM CAMERA (ZOOM OUT TO 245u + STEEP UPWARD LOOK DOWN TO -0.48!)
+  const orbit = {
+    yaw: 0.08,
+    pitch: 0.14,
+    distance: 56,
+    mode: 'follow',
+  };
+
+  function setCameraPreset(preset) {
+    orbit.mode = preset;
+    if (preset === 'follow') {
+      orbit.yaw = 0.08;
+      orbit.pitch = 0.14;
+      orbit.distance = 54;
+    } else if (preset === 'overview') {
+      orbit.yaw = 0.06;
+      orbit.pitch = 0.1;
+      orbit.distance = 178;
+    } else if (preset === 'summit') {
+      orbit.yaw = -0.22;
+      orbit.pitch = 0.1;
+      orbit.distance = 44;
+    }
+  }
+
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  const onPointerDown = (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+  };
+  const onPointerMove = (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    orbit.yaw -= dx * 0.0065;
+    // Wide upward gaze freedom (-0.48 lets you look right up at the sky & peak from Base Camp!)
+    orbit.pitch = Math.max(-0.48, Math.min(1.05, orbit.pitch + dy * 0.0052));
+  };
+  const onPointerUp = () => {
+    dragging = false;
+  };
+  const onWheel = (e) => {
+    e.preventDefault();
+    orbit.distance = Math.max(20, Math.min(245, orbit.distance * (1 + e.deltaY * 0.0009)));
+  };
+
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+
+  const resizeObserver = new ResizeObserver(() => {
+    const w = Math.max(container.clientWidth, 320);
+    const h = Math.max(container.clientHeight, 320);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+  resizeObserver.observe(container);
+
+  const camSmoothPos = new THREE.Vector3(8, 22, 74);
+  const camSmoothLook = new THREE.Vector3(0, 14, 18);
+  const desiredPos = new THREE.Vector3();
+  const desiredLook = new THREE.Vector3();
+
+  let rafId = 0;
+  let prevTime = performance.now();
+  const startClock = prevTime;
+  let lastPhase = '';
+
+  const animate = (now) => {
+    rafId = requestAnimationFrame(animate);
+    const dt = Math.min((now - prevTime) / 1000, 0.05);
+    const elapsed = (now - startClock) / 1000;
+    prevTime = now;
+
+    const skyInfo = sky.update(dt, elapsed, isRaining);
+    if (skyInfo.phase !== lastPhase) {
+      lastPhase = skyInfo.phase;
+      onPhaseChange?.(skyInfo.phase);
+    }
+
+    // Animate waterfall flow & base mist spray!
+    waterfall.wfTex.offset.y = (elapsed * 1.15) % 1;
+    waterfall.mistPuffs.forEach((mp) => {
+      mp.mesh.position.y = mp.baseY + Math.sin(elapsed * 2.2 + mp.phase) * 0.9;
+      mp.mesh.scale.setScalar(0.9 + Math.sin(elapsed * 1.8 + mp.phase) * 0.22);
+    });
+
+    // Animate Castle windows, rose glass & fluttering pennants
+    castle.winGlowMat.emissiveIntensity = 0.35 + skyInfo.nightFactor * 1.55;
+    castle.roseGlowMat.emissiveIntensity = 0.65 + skyInfo.nightFactor * 1.1;
+    castle.flags.forEach((fl, idx) => {
+      fl.rotation.y = Math.sin(elapsed * 4.5 + idx * 1.3) * 0.24;
+    });
+
+    // Animate Outer-Turn Torches (blaze dramatically brighter at dusk & night!)
+    turnTorches.forEach((t, idx) => {
+      t.flameOuter.scale.y = 0.86 + Math.sin(elapsed * 11 + idx * 1.9) * 0.18;
+      t.glowMat.opacity = 0.1 + skyInfo.nightFactor * 0.34;
+    });
+
+    // Animate Ori Spirit Wisps drifting magically around the mountain!
+    spiritWisps.forEach((w) => {
+      w.angle += w.speed * dt;
+      w.mesh.position.set(
+        Math.sin(w.angle) * w.rad,
+        w.baseY + Math.sin(elapsed * 1.6 + w.phase) * 1.4,
+        Math.cos(w.angle) * w.rad
+      );
+      w.mat.opacity = (0.35 + skyInfo.nightFactor * 0.6) * (0.7 + Math.sin(elapsed * 3.2 + w.phase) * 0.3);
+    });
+
+    mysteryDoorAnims.forEach((md, idx) => {
+      md.vortex.rotation.z = -elapsed * 2.5;
+      md.crystal.position.y = 4.05 + Math.sin(elapsed * 3.0 + idx) * 0.26;
+      md.crystal.rotation.y = elapsed * 2.1;
+    });
+    pinwheels.forEach((pw, idx) => {
+      pw.rotation.z = -elapsed * (4.2 + idx);
+    });
+    campFire.scale.y = 0.88 + Math.sin(elapsed * 12) * 0.16;
+
+    for (const cl of cloudClusters) {
+      cl.angle += cl.speed * dt;
+      cl.group.position.set(
+        Math.sin(cl.angle) * cl.rad,
+        cl.y + Math.sin(elapsed * 0.6 + cl.rad) * 0.35,
+        Math.cos(cl.angle) * cl.rad
+      );
+    }
+
+    // Relax trapdoors & catapult throwing arms smoothly back to rest
+    for (const piv of trapdoorPivots.values()) {
+      piv.rotation.x *= Math.max(0, 1 - dt * 4.5);
+    }
+    for (const arm of catapultPivots.values()) {
+      arm.rotation.x *= Math.max(0, 1 - dt * 3.8);
+    }
+
+    // Step 3D Alpine Rain streaks when raining
+    rainLines.visible = isRaining;
+    if (isRaining) {
+      const arr = rainGeo.attributes.position.array;
+      for (let r = 0; r < rainCount; r += 1) {
+        const rs = rainSeeds[r];
+        rs.y -= rs.speed * dt;
+        if (rs.y < 0) rs.y = 140;
+        arr[r * 6] = rs.x;
+        arr[r * 6 + 1] = rs.y;
+        arr[r * 6 + 2] = rs.z;
+        arr[r * 6 + 3] = rs.x - 0.45;
+        arr[r * 6 + 4] = rs.y - 2.8;
+        arr[r * 6 + 5] = rs.z;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+    }
+
+    // Step all climber animations (TRUE TILE-BY-TILE WALKING + TRAPDOOR / CATAPULT / PORTAL!)
+    for (const [plId, anim] of activeAnims.entries()) {
+      const mesh = pawnMap.get(plId);
+      if (!mesh) continue;
+
+      if (anim.kind === 'slide') {
+        anim.elapsed += dt;
+        const p = Math.min(1, anim.elapsed / anim.duration);
+        mesh.position.lerpVectors(anim.startPos, anim.endPos, p);
+        if (p >= 1) {
+          mesh.position.copy(anim.endPos);
+          activeAnims.delete(plId);
+        }
+        continue;
+      }
+
+      if (anim.kind === 'arc_jump') {
+        anim.elapsed += dt;
+        const p = Math.min(1, anim.elapsed / anim.duration);
+        mesh.position.lerpVectors(anim.startPos, anim.endPos, p);
+        mesh.position.y += Math.sin(p * Math.PI) * anim.arcHeight;
+        mesh.rotation.y = p * Math.PI * 2;
+        if (p >= 1) {
+          mesh.position.copy(anim.endPos);
+          mesh.rotation.set(0, 0, 0);
+          activeAnims.delete(plId);
+        }
+        continue;
+      }
+
+      if (anim.kind === 'walk_chain') {
+        if (anim.phase === 'walking') {
+          if (!anim.stepSoundPlayed) {
+            anim.stepSoundPlayed = true;
+            mountainAudio.playHop(anim.stepTiles[anim.stepIdx] || 0);
+          }
+          anim.stepElapsed += dt;
+          const p = Math.min(1, anim.stepElapsed / anim.stepDuration);
+          mesh.position.lerpVectors(anim.stepStart, anim.stepEnd, p);
+          mesh.position.y += Math.sin(p * Math.PI) * 1.45;
+
+          if (p >= 1) {
+            mesh.position.copy(anim.stepEnd);
+            anim.stepIdx += 1;
+            if (anim.stepIdx < anim.stepTiles.length) {
+              anim.stepStart = anim.stepEnd.clone();
+              const isLastNormal = anim.stepIdx === anim.stepTiles.length - 1 && !anim.afterAction;
+              anim.stepEnd = isLastNormal
+                ? anim.finalPos
+                : tileSlotPos(anim.stepTiles[anim.stepIdx], 0, 1);
+              anim.stepElapsed = 0;
+              anim.stepSoundPlayed = false;
+            } else if (anim.afterAction) {
+              anim.phase = 'after';
+              anim.afterStart = mesh.position.clone();
+              anim.afterElapsed = 0;
+              anim.afterSoundPlayed = false;
+              if (anim.afterAction.kind === 'extra_steps') {
+                anim.stepTiles = anim.afterAction.stepTiles;
+                anim.stepIdx = 0;
+                anim.stepStart = mesh.position.clone();
+                anim.stepEnd =
+                  anim.stepTiles.length > 0 ? tileSlotPos(anim.stepTiles[0], 0, 1) : anim.finalPos;
+                anim.stepElapsed = 0;
+                anim.stepSoundPlayed = false;
+                anim.afterAction = null;
+                anim.phase = anim.stepTiles.length > 0 ? 'walking' : 'done';
+              }
+            } else {
+              mesh.position.copy(anim.finalPos);
+              activeAnims.delete(plId);
+            }
+          }
+        } else if (anim.phase === 'after' && anim.afterAction) {
+          const aa = anim.afterAction;
+          if (!anim.afterSoundPlayed) {
+            anim.afterSoundPlayed = true;
+            if (aa.kind === 'trapdoor') mountainAudio.playTrapdoorFall();
+            else if (aa.kind === 'catapult') mountainAudio.playCatapult();
+            else if (aa.kind === 'door_up' || aa.kind === 'door_down') {
+              mountainAudio.playMineTunnel(aa.kind === 'door_up');
+            }
+          }
+
+          anim.afterElapsed += dt;
+          const p = Math.min(1, anim.afterElapsed / aa.duration);
+
+          if (aa.kind === 'trapdoor') {
+            const piv = trapdoorPivots.get(aa.trapTile);
+            if (piv) piv.rotation.x = Math.sin(Math.min(1, p * 1.45) * Math.PI) * 1.55;
+            mesh.position.lerpVectors(anim.afterStart, aa.endPos, p * p);
+            mesh.position.z += Math.sin(p * Math.PI) * 5.2;
+            mesh.rotation.x = p * Math.PI * 4;
+          } else if (aa.kind === 'catapult') {
+            const arm = catapultPivots.get(aa.catTile);
+            if (arm) arm.rotation.x = -Math.sin(Math.min(1, p * 2.2) * Math.PI) * 1.45;
+            mesh.position.lerpVectors(anim.afterStart, aa.endPos, p);
+            mesh.position.y += Math.sin(p * Math.PI) * 14.5;
+            mesh.position.z += Math.sin(p * Math.PI) * 7.5;
+            mesh.rotation.x = -p * Math.PI * 2;
+          } else if (aa.kind === 'door_up' || aa.kind === 'door_down') {
+            if (p < 0.44) {
+              const suck = p / 0.44;
+              mesh.position.copy(anim.afterStart);
+              mesh.position.z -= suck * 1.3;
+              mesh.rotation.y = suck * Math.PI * 5;
+              mesh.scale.setScalar(Math.max(0.05, 1 - suck));
+            } else if (p < 0.62) {
+              mesh.scale.setScalar(0.05);
+              mesh.position.copy(aa.endPos);
+              mesh.position.z -= 1.2;
+            } else {
+              const pop = (p - 0.62) / 0.38;
+              mesh.position.copy(aa.endPos);
+              mesh.position.z -= (1 - pop) * 1.2;
+              mesh.position.y += Math.sin(pop * Math.PI) * 2.3;
+              mesh.rotation.y = (1 - pop) * Math.PI * 3;
+              mesh.scale.setScalar(Math.min(1, easeOutBack(pop)));
+            }
+          }
+
+          if (p >= 1) {
+            mesh.position.copy(anim.finalPos);
+            mesh.rotation.set(0, 0, 0);
+            mesh.scale.setScalar(1);
+            activeAnims.delete(plId);
+          }
+        } else {
+          mesh.position.copy(anim.finalPos);
+          mesh.rotation.set(0, 0, 0);
+          mesh.scale.setScalar(1);
+          activeAnims.delete(plId);
+        }
+      }
+    }
+
+    for (const [plId, mesh] of pawnMap.entries()) {
+      if (activeAnims.has(plId)) continue;
+      mesh.userData.doubleAura.rotation.y = elapsed * 2.5;
+    }
+
+    // Camera framing with genuine upward sky gaze when orbit.pitch < 0.08!
+    let lookX = 0;
+    let lookY = 58;
+    let lookZ = 10;
+    if (orbit.mode === 'summit') {
+      lookX = 0;
+      lookY = summitTile.y + 4.0;
+      lookZ = summitTile.z - 3.0;
+    } else if (orbit.mode === 'follow') {
+      const curPl = latestGame.players[latestGame.turnIndex] || latestGame.players[0];
+      const curMesh = curPl ? pawnMap.get(curPl.id) : null;
+      if (curMesh) {
+        lookX = curMesh.position.x * 0.42;
+        lookY = curMesh.position.y + 5.5;
+        lookZ = curMesh.position.z * 0.52;
+      }
+    }
+
+    const skyLift = orbit.pitch < 0.08 ? (0.08 - orbit.pitch) * 68 : 0;
+    const effPitch = Math.max(0.03, orbit.pitch);
+    const horiz = Math.cos(effPitch) * orbit.distance;
+
+    desiredPos.set(
+      lookX + Math.sin(orbit.yaw) * horiz,
+      Math.max(4.5, lookY + Math.sin(effPitch) * orbit.distance),
+      lookZ + Math.cos(orbit.yaw) * horiz
+    );
+    desiredLook.set(lookX, lookY + skyLift, lookZ);
+
+    camSmoothPos.lerp(desiredPos, Math.min(1, dt * 4.5));
+    camSmoothLook.lerp(desiredLook, Math.min(1, dt * 4.5));
+    camera.position.copy(camSmoothPos);
+    camera.lookAt(camSmoothLook);
+
+    renderer.render(scene, camera);
+  };
+
+  rafId = requestAnimationFrame(animate);
+
+  return {
+    updateGame(nextGame) {
+      const reset = nextGame.seq < latestGame.seq;
+      latestGame = nextGame;
+      syncPawns(nextGame, reset);
+    },
+    setCameraPreset,
+    setTimeMode(mode) {
+      sky.setTimeMode(mode);
+    },
+    setRaining(flag) {
+      isRaining = Boolean(flag);
+    },
+    dispose() {
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      renderer.dispose();
+    },
+  };
+}

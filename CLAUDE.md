@@ -234,12 +234,14 @@ never copy its content into tracked files.
 ### 6.1 Rules
 - `App.jsx` is one big file (~4,300 lines). It handles hash routes at the top level:
   `#private` / `#family` -> `FamilyTree.jsx`, `#tourist-trap` (or `?room=CODE` without
-  `#formula-frenzy` / `#chess-3d`) -> `TouristTrap.jsx`, `#formula-frenzy` -> `FormulaFrenzy.jsx`,
-  `#chess-3d` -> `Chess3D.jsx`, `#wordy` -> `Wordy.jsx`, `#games` -> `GamesHub.jsx` inside `PortfolioApp`.
+  `#formula-frenzy` / `#chess-3d` / `#mountain-madness`) -> `TouristTrap.jsx`,
+  `#formula-frenzy` -> `FormulaFrenzy.jsx`, `#chess-3d` -> `Chess3D.jsx`,
+  `#wordy` -> `Wordy.jsx`, `#mountain-madness` -> `MountainMadness.jsx`,
+  `#games` -> `GamesHub.jsx` inside `PortfolioApp`.
 - **No game code in `App.jsx`.** Games live in their own folders (`src/tourist-trap/`,
-  `src/formula-frenzy/`, `src/chess-3d/`, `src/wordy/`, `src/games/GamesHub.jsx`); App only lazy-loads them and
-  links to the Games Hub from the sidebar (`Games` / `Spiele`), `HomePage` action bar and
-  Command Palette.
+  `src/formula-frenzy/`, `src/chess-3d/`, `src/wordy/`, `src/mountain-madness/`,
+  `src/games/GamesHub.jsx`); App only lazy-loads them and links to the Games Hub from
+  the sidebar (`Games` / `Spiele`), `HomePage` action bar and Command Palette.
 - Keep the existing design language unless asked to redesign. No heavy UI libraries without
   asking.
 
@@ -386,7 +388,7 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
 ## 8. Other games, projects and plans
 
 ### 8.1 Games Hub (`src/games/GamesHub.jsx`, `#games`) & Formula Frenzy (`src/formula-frenzy/`, `#formula-frenzy`)
-- **Games Hub (`#games`):** added on 2026-12-21 with an animated aerial figure-8 circuit canvas backdrop and Home-style glass cards linking to **Formula Frenzy** (`2D / 3D · Online`), **Tourist Trap** (`2D / 3D · Online`), **3D Chess** (`3D · Online`), and **Wordy** (`New · Crossword`).
+- **Games Hub (`#games`):** added on 2026-12-21 with an animated aerial figure-8 circuit canvas backdrop and Home-style glass cards linking to **Formula Frenzy**, **Tourist Trap**, **3D Chess**, **Wordy**, and **Mountain Madness**.
 - **Formula Frenzy (Phases 1-3 committed & pushed in `cef0df2`, 2026-12-21):** Monopoly-inspired motorsport board game with its own **FF** tire-skid monogram (`ui/brand/FFMonogram.jsx`), live-switchable **3D Alpine Circuit World** and **2D Tactical Circuit**, calm Web Audio foley, and Firebase online rooms.
   - **Shared spline (`engine/trackSpline.js`):** 48 equal-length track sections along a wide-radius level-banked (`bank = 0`) asymmetric Grand Prix spline (~1,123u lap) with smooth elevation inclines/declines, a 9.6u-clearance diagonal overpass bridge, and dedicated Pit Complex precinct (`z = 54..72`). Saves (`formula-frenzy:save:v2`) strip static board geometry and always rehydrate live `FORMULA_BOARD` so 2D/3D positions never drift.
   - **Roster (legal-safe geographic/historic names, no F1/FIA/sponsor marks):** 24 real circuits in 8 sets of 3 (Sakhir, Lusail, Abu Dhabi; Melbourne, Shanghai, Singapore; Montreal, Austin, Mexico City; Laguna Seca, Mount Panorama, Le Mans; Zandvoort, Spielberg, Hungaroring; Interlagos, Imola, Barcelona; Silverstone, Suzuka, Monza; Nürburgring, Spa, Monaco), 4 scaling Fuel Depots, 2 Technical Utilities (Tyre Factory, Wind Tunnel), 2 Scrutineering Fines, 12 Card tiles (Race Control / Stewards + Team Radio), and 4 corners (Start/Finish, Pit Lane, Paddock Club, Gravel Trap).
@@ -408,6 +410,13 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
   - **Classic Mode (`ui/ClassicGame.jsx`, `engine/wordyEngine.js`, `data/wordLists.js`):** 3,873 curated everyday English words across lengths 5 (`1,998`), 6 (`846`), 7 (`521`), and 8 (`508`) plus anti-gibberish phonotactic validation; statistically calibrated hard-but-fair try budgets (`5 letters -> 5 tries`, `6 letters -> 5 tries`, `7 letters -> 6 tries`, `8 letters -> 6 tries`), optional Strict Mode, and local stats (`wordy:stats:v1`).
   - **Crossword Mode (`ui/CrosswordGame.jsx`, `engine/crosswordGen.js`):** procedural connected Scrabble/crossword generator placing `3`, `4`, or `5` intersecting words of random lengths inside the player's chosen `[minLen, maxLen]` range (5–8). Solved simultaneously under one tight dynamically calibrated try pool (`base(count) + (distinctLengths - 1) * 2 + longWordBonus`): guesses evaluate simultaneously on all unsolved words of that exact length AND lock confirmed Green letters directly onto the shared crossword grid to unlock crossing words (`Tab` cycles unsolved words).
   - **Checks:** `node src/wordy/dev/verifyWordy.js` (word bank hygiene, duplicate-letter Wordle scoring, Strict Mode, 50/50 connected Crosswords), `npm.cmd run lint`, `npm.cmd run build`.
+- **Mountain Madness (`src/mountain-madness/`, `#mountain-madness`, shipped on `main`, 2026-12-22):**
+  - **Aesthetic & Theme:** Ori and the Will of the Wisps × Monument Valley × WarioWare: Smooth Moves pastel alpine palette (`#38BDF8` sky blue + `#FB7185` coral), bespoke `MountainMonogram` (`ui/MountainLogo.jsx`), solid sealed wider narrowing mountain (`halfWidth 44 -> 7.6`, `height 118`, sealed top cap + sculpted side/back crags, zero hollow hull), **120 circular stepping tiles** with single-vertex outer hairpin turns (zero stacked turn tiles!) flanked by glowing nighttime alpine torches, ONE continuous animated right-side cliff waterfall into a bioluminescent alpine lake with mist spray, 90 Ori spirit wisps, ancient stone ruin arches, bioluminescent spirit & blossom trees, Base Camp tent, 3/4-altitude sea of clouds (`84..96`), and a grand 7-spire fairytale Summit Citadel with Ori rose window (`119`).
+  - **Realistic 5-Minute Day/Night Cycle, Sky & Camera (`world/skyCycle.js`, `world/mountainScene.js`):** Day = 300s (5 min), Sunrise = 45s, Sunset = 55s, Starry Night = 130s with **3,600 multi-tinted stars**, delicate crescent moon, distant horizon ranges pushed back to `365 & 525u` (zero zoom clash!), wide zoom out to `245u`, and steep upward sky look (`pitch` down to `-0.48`).
+  - **Tactile Card Reveals, Tile-by-Tile Stepping, Catapults, Portals & Rare Rain (`engine/mountainEngine.js`, `ui/CardArt.jsx`, `ui/DrawnCardOverlay.jsx`, `ui/DeckStack.jsx`, `ui/SecretPocket.jsx`):** shrinking 48-card stack with auto-reshuffle; custom illustrated cards flipping onto center screen (`card_reveal` pause so you always see what was drawn before moving); true tile-by-tile circle stepping (`~300ms`/hop); discreet multi-card Secret Pocket (up to 4 cards); **6 articulated wooden Catapults** launching climbers high UP the mountain; **8 hinged Trapdoors** dropping climbers DOWN; **12 evenly spaced interior Mystery Portal Doors** (never on outer turns) sucking climbers in on move-end and spitting them out at a fresh random portal within **±3 portals**; and **rare short Alpine Rain** (10–60s) with 3D rain streaks where every 10s every climber outside the Castle slips down 1 tile (`SLIP_ALL_RAIN`).
+  - **Real-Time 3D Castle Throne Room Finale (`world/throneRoomScene.js`, `ui/ThroneRoom3D.jsx`):** reaching Circle 119 opens a real-time playable 3D Throne Room (WASD/Arrows or click-to-walk) running independently while rivals keep climbing outside; hunt a randomly selected Royal Relic hidden among 8 interactive 3D props using warm/cold proximity auras while dodging 2 cheeky spring-loaded decoy trapdoors that bounce you back to Circle 100.
+  - **Modes & Online (`net/mountainRoomApi.js`, `hooks/useMountainOnline.js`, `ui/MountainLobby.jsx`):** Solo vs 1–3 AI bots, Local 2–4 Player pass-and-play (with Hide/Peek Secret Pocket privacy), and Firebase Online Rooms (`mm_rooms/{CODE}`, `?room=CODE#mountain-madness`, rules added to `src/tourist-trap/net/database.rules.json`).
+  - **Checks:** `node src/mountain-madness/dev/verifyMountain.js` (120 proud tiles, single outer turns, 12 interior ±3 Portals, Catapults, Rain slips, `card_reveal`, 30/30 full matches), `npm.cmd run lint`, `npm.cmd run build`.
 
 ### 8.2 Other project concepts (for the Projects tab)
 
@@ -456,7 +465,8 @@ Tourist Trap:
 Formula Frenzy, Games Hub & 3D Chess:
 11. Games Hub (`#games`) and Formula Frenzy (`#formula-frenzy`) were pushed in `cef0df2`. Further Formula Frenzy polish planned later.
 12. **3D Chess** (`#chess-3d`) and **Wordy** (`#wordy`) are committed & pushed on `main` — further polish / optional hangman-style visual tries tracker in Wordy planned later.
-13. Paste the updated `src/tourist-trap/net/database.rules.json` (which now covers `rooms`, `ff_rooms`, and `chess_rooms`) into Firebase Console (`tourist-trap-32070` -> `Build` -> `Realtime Database` -> `Regeln` -> `Veröffentlichen`) so Formula Frenzy and 3D Chess online rooms work live.
+13. Paste the updated `src/tourist-trap/net/database.rules.json` (which now covers `rooms`, `ff_rooms`, `chess_rooms`, and `mm_rooms`) into Firebase Console (`tourist-trap-32070` -> `Build` -> `Realtime Database` -> `Regeln` -> `Veröffentlichen`) whenever adding a new online game.
+14. **Mountain Madness** (`#mountain-madness`) is committed & pushed on `main`; further visual/gameplay tweaks planned after live review.
 
 ---
 

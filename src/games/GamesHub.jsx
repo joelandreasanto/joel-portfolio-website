@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FFMonogram } from '../formula-frenzy/ui/brand/FFMonogram';
 import { WordyMonogram } from '../wordy/ui/WordyLogo';
+import { MountainMonogram } from '../mountain-madness/ui/MountainLogo';
 
 const COPY = {
   en: {
@@ -43,11 +44,21 @@ const COPY = {
       {
         id: 'wordy',
         title: 'Wordy',
-        badge: 'New · Crossword',
+        badge: 'Crossword',
         accent: '#84CC16',
         gradient: 'from-[#1B2619] to-[#16191F]',
         href: '#wordy',
         sub: 'Calibrated 5 to 8 letter word deduction and simultaneous intersecting Crossword Wordy puzzles.',
+        live: true,
+      },
+      {
+        id: 'mountain-madness',
+        title: 'Mountain Madness',
+        badge: 'New · 3D · Online',
+        accent: '#38BDF8',
+        gradient: 'from-[#182534] to-[#16191F]',
+        href: '#mountain-madness',
+        sub: 'Monument-Valley mountain climb with trapdoors, mine shafts, secret pocket combos and a 3D Castle Throne Room finale.',
         live: true,
       },
     ],
@@ -92,11 +103,21 @@ const COPY = {
       {
         id: 'wordy',
         title: 'Wordy',
-        badge: 'Neu · Kreuzwort',
+        badge: 'Kreuzwort',
         accent: '#84CC16',
         gradient: 'from-[#1B2619] to-[#16191F]',
         href: '#wordy',
         sub: 'Knackiges Worträtsel für 5 bis 8 Buchstaben und simultane Kreuzwort-Puzzles mit variabler Länge.',
+        live: true,
+      },
+      {
+        id: 'mountain-madness',
+        title: 'Mountain Madness',
+        badge: 'Neu · 3D · Online',
+        accent: '#38BDF8',
+        gradient: 'from-[#182534] to-[#16191F]',
+        href: '#mountain-madness',
+        sub: 'Monument-Valley Bergaufstieg mit Falltüren, Minenschächten, geheimen Taschen-Kombos und 3D-Thronsaal-Finale.',
         live: true,
       },
     ],
@@ -332,7 +353,7 @@ export default function GamesHub({ lang = 'en' }) {
           <p className="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">{t.subtitle}</p>
         </div>
 
-        <div className="w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {t.cards.map((card) => {
             const inner = (
               <>
@@ -365,6 +386,7 @@ export default function GamesHub({ lang = 'en' }) {
                   {card.id === 'tourist-trap' && <TTMonogramSmall />}
                   {card.id === 'chess-3d' && <ChessEmblemSmall />}
                   {card.id === 'wordy' && <WordyMonogram size={44} />}
+                  {card.id === 'mountain-madness' && <MountainMonogram size={44} />}
                 </div>
 
                 <div className="text-center space-y-2">

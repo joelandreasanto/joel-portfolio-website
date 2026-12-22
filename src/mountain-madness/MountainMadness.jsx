@@ -1,0 +1,579 @@
+/* ============================================================================
+   MOUNTAIN MADNESS — MAIN ENTRY COMPONENT (`#mountain-madness`)
+   - Live-switchable 3D Monument Valley Mountain (default, lazy) <-> 2D Map
+   - Interactive shrinking physical Deck Stack on the right side
+   - Discreet multi-card Secret Pocket (combo Double ×2 + Give-Minus / Shield!)
+   - Real-time playable 3D Castle Throne Room when you reach Circle 47!
+   - Solo vs Bots, Local 2–4P Pass-and-Play, and Firebase Online Rooms
+   ============================================================================ */
+
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { TOTAL_TILES } from './data/mountainConfig.js';
+import { chooseBotAction, createMountainGame, mountainReducer } from './engine/mountainEngine.js';
+import { mountainAudio } from './audio/mountainAudio.js';
+import { useMountainOnline } from './hooks/useMountainOnline.js';
+import { buildMMInviteUrl, readMMRoomCodeFromUrl } from './net/mountainRoomApi.js';
+import Board2D from './ui/Board2D.jsx';
+import DeckStack from './ui/DeckStack.jsx';
+import DrawnCardOverlay from './ui/DrawnCardOverlay.jsx';
+import MountainLobby from './ui/MountainLobby.jsx';
+import { MountainMonogram } from './ui/MountainLogo.jsx';
+import SecretPocket from './ui/SecretPocket.jsx';
+
+const Board3D = lazy(() => import('./ui/Board3D.jsx'));
+const ThroneRoom3D = lazy(() => import('./ui/ThroneRoom3D.jsx'));
+
+export default function MountainMadness() {
+  const initialRoomCode = useMemo(() => readMMRoomCodeFromUrl(), []);
+  const online = useMountainOnline();
+
+  const [offlineMode, setOfflineMode] = useState(null); // null | 'solo' | 'local'
+  const [localGame, setLocalGame] = useState(null);
+
+  const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
+  const [peekingOutside, setPeekingOutside] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  // Occasional Rare Short Alpine Rain (10–60 seconds; every 10s all climbers outside Castle slip 1 circle!)
+  const [rainSecondsLeft, setRainSecondsLeft] = useState(0);
+  const [rainTickCounter, setRainTickCounter] = useState(0);
+
+  const isOnlineMatch = Boolean(online.roomCode && online.isPlaying && online.gameState);
+  const game = isOnlineMatch ? online.gameState : localGame;
+  const inMatch = Boolean(game);
+
+  useEffect(() => {
+    const prev = document.title;
+    document.title = 'Mountain Madness · Joel Santo';
+    return () => {
+      document.title = prev;
+    };
+  }, []);
+
+  const dispatchGame = useCallback(
+    (action) => {
+      if (isOnlineMatch) {
+        online.dispatchOnline(action);
+      } else {
+        setLocalGame((prev) => (prev ? mountainReducer(prev, action) : prev));
+      }
+    },
+    [isOnlineMatch, online]
+  );
+
+  // Determine which player is "me" (for Secret Pocket privacy & Throne Room control)
+  const myPlayer = useMemo(() => {
+    if (!game) return null;
+    if (isOnlineMatch) return game.players.find((p) => p.id === online.uid) || null;
+    if (offlineMode === 'solo') return game.players[0] || null;
+    return game.players[game.turnIndex] || game.players[0] || null;
+  }, [game, isOnlineMatch, online.uid, offlineMode]);
+
+  const currentPlayer = game ? game.players[game.turnIndex] : null;
+  const canActTurn = Boolean(
+    game &&
+      game.phase !== 'finished' &&
+      currentPlayer &&
+      !currentPlayer.isBot &&
+      (!isOnlineMatch || currentPlayer.id === online.uid)
+  );
+
+  // Play victory sound once when game finishes
+  const gameWinnerId = game?.winnerId || null;
+  useEffect(() => {
+    if (gameWinnerId) {
+      mountainAudio.playVictory();
+    }
+  }, [gameWinnerId]);
+
+  // Bot turn autopilot (leisurely board-game pacing so you clearly see bot cards & tile-by-tile steps!)
+  const botTurnActive = Boolean(
+    game &&
+      game.phase !== 'finished' &&
+      currentPlayer?.isBot &&
+      (!isOnlineMatch || online.isHost)
+  );
+  const gameSeq = game?.seq ?? -1;
+
+  useEffect(() => {
+    if (!botTurnActive || !game) return undefined;
+    // Give 2.1s during `card_reveal` so you clearly see what illustrated card the bot drew,
+    // and 2.3s before next draw so previous step-by-step hops finish cleanly!
+    const delay =
+      game.phase === 'card_reveal' ? 2100 : game.phase === 'draw' ? 2300 : 1200;
+    const timer = setTimeout(() => {
+      const act = chooseBotAction(game);
+      if (act) {
+        if (act.type === 'DRAW_CARD') mountainAudio.playCardFlip();
+        dispatchGame(act);
+      }
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [botTurnActive, gameSeq, game, dispatchGame]);
+
+  // Rare Occasional Short Alpine Rain Scheduler (10..60s duration, slips everyone -1 tile per 10s!)
+  const rainControllerActive = Boolean(
+    inMatch && game?.phase !== 'finished' && (!isOnlineMatch || online.isHost)
+  );
+  const isRaining = rainSecondsLeft > 0;
+
+  useEffect(() => {
+    if (!rainControllerActive) return undefined;
+    if (isRaining) {
+      const interval = setInterval(() => {
+        setRainSecondsLeft((prev) => Math.max(0, prev - 1));
+        setRainTickCounter((prev) => {
+          const next = prev + 1;
+          if (next % 10 === 0) {
+            dispatchGame({ type: 'SLIP_ALL_RAIN' });
+          }
+          return next;
+        });
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+
+    // Rare dry interval (115–185 seconds) before an occasional 10–60s alpine rain shower
+    const dryWaitMs = (115 + Math.floor(Math.random() * 70)) * 1000;
+    const timer = setTimeout(() => {
+      const durationSec = (1 + Math.floor(Math.random() * 6)) * 10; // 10, 20, 30, 40, 50, or 60s!
+      setRainTickCounter(0);
+      setRainSecondsLeft(durationSec);
+    }, dryWaitMs);
+    return () => clearTimeout(timer);
+  }, [rainControllerActive, isRaining, dispatchGame]);
+
+  // Independent real-time bot exploration inside the 3D Castle Throne Room!
+  const botInThroneId = useMemo(() => {
+    if (!game || game.phase === 'finished') return null;
+    if (isOnlineMatch && !online.isHost) return null;
+    const b = game.players.find((p) => p.isBot && p.inThroneRoom);
+    return b?.id || null;
+  }, [game, isOnlineMatch, online.isHost]);
+
+  useEffect(() => {
+    if (!botInThroneId) return undefined;
+    const timer = setInterval(() => {
+      dispatchGame({ type: 'BOT_THRONE_TICK', playerId: botInThroneId });
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [botInThroneId, dispatchGame]);
+
+  const handleStartOffline = ({ mode, players }) => {
+    setOfflineMode(mode);
+    setPeekingOutside(false);
+    setLocalGame(createMountainGame({ players, seed: Math.floor(Math.random() * 900000) + 1000 }));
+  };
+
+  const handleRematch = () => {
+    if (isOnlineMatch) {
+      if (online.isHost) online.startOnlineMatch(0);
+    } else if (localGame) {
+      setPeekingOutside(false);
+      const players = localGame.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        isBot: p.isBot,
+        avatar: { color: p.color, cloak: p.cloak, hat: p.hat, accent: p.accent, name: p.name },
+      }));
+      setLocalGame(createMountainGame({ players, seed: Math.floor(Math.random() * 900000) + 1000 }));
+    }
+  };
+
+  const handleLeave = () => {
+    setPeekingOutside(false);
+    if (isOnlineMatch) online.leaveRoom();
+    else {
+      setLocalGame(null);
+      setOfflineMode(null);
+    }
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    mountainAudio.setMuted(next);
+  };
+
+  const handleCopyRoom = async () => {
+    if (!online.roomCode) return;
+    try {
+      await navigator.clipboard.writeText(buildMMInviteUrl(online.roomCode));
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  if (!inMatch) {
+    return (
+      <MountainLobby
+        initialRoomCode={initialRoomCode}
+        online={online}
+        onStartOffline={handleStartOffline}
+      />
+    );
+  }
+
+  // Should we show the Real-Time 3D Castle Throne Room right now?
+  const showThroneRoom = Boolean(
+    myPlayer?.inThroneRoom && game.phase !== 'finished' && !peekingOutside
+  );
+  const winnerPlayer = game.winnerId ? game.players.find((p) => p.id === game.winnerId) : null;
+  const rivalsOfCurrent = game.players.filter((p) => p.id !== currentPlayer?.id);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#0d1321] text-slate-100 lg:h-screen lg:overflow-hidden">
+      {/* Top Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/90 px-4 py-2.5">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleLeave}
+            className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-slate-600 hover:text-white"
+          >
+            ← {isOnlineMatch ? 'Leave Room' : 'Lobby'}
+          </button>
+          <div className="flex items-center gap-2">
+            <MountainMonogram size={26} />
+            <span className="text-sm font-extrabold tracking-tight text-white">
+              Mountain Madness
+            </span>
+          </div>
+          {isOnlineMatch && (
+            <button
+              type="button"
+              onClick={handleCopyRoom}
+              className="rounded-lg border border-sky-400/35 bg-sky-400/10 px-2.5 py-1 font-mono text-xs font-bold text-sky-200 hover:bg-sky-400/20"
+            >
+              Room {online.roomCode} {copiedCode ? '✓' : '↗'}
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {myPlayer?.inThroneRoom && game.phase !== 'finished' && (
+            <button
+              type="button"
+              onClick={() => setPeekingOutside((v) => !v)}
+              className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 shadow hover:bg-amber-300"
+            >
+              {peekingOutside ? '🏰 Return to 3D Throne Room' : '🏔️ Peek Mountain'}
+            </button>
+          )}
+
+          {!showThroneRoom && (
+            <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                className={`rounded-md px-3 py-1 text-xs font-bold transition ${
+                  viewMode === '3d' ? 'bg-sky-400 text-slate-950' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                3D Peak
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('2d')}
+                className={`rounded-md px-3 py-1 text-xs font-bold transition ${
+                  viewMode === '2d' ? 'bg-sky-400 text-slate-950' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                2D Map
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleMute}
+            className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white"
+          >
+            {muted ? '🔇 Muted' : '🔊 Sound'}
+          </button>
+
+          {game.phase === 'finished' && (!isOnlineMatch || online.isHost) && (
+            <button
+              type="button"
+              onClick={handleRematch}
+              className="rounded-lg bg-gradient-to-r from-sky-400 to-rose-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950"
+            >
+              Climb Again
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Split: Mountain / 3D Throne Room Viewport + Right Interactive Deck Stack & Secret Pocket */}
+      <div className="flex flex-1 flex-col lg:flex-row lg:overflow-hidden">
+        <main className="relative min-h-[58vh] flex-1 lg:min-h-0">
+          {showThroneRoom ? (
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-[#241c3b] text-sm text-amber-200">
+                  Opening Castle Throne Room...
+                </div>
+              }
+            >
+              <ThroneRoom3D
+                player={myPlayer}
+                relic={game.throneRoom.relic}
+                relicPropId={game.throneRoom.relicPropId}
+                inspectedPropIds={game.throneRoom.inspectedByPlayer[myPlayer.id] || []}
+                rivals={game.players.filter((p) => p.id !== myPlayer.id)}
+                lastMessage={game.lastEvent?.text || ''}
+                onInspectProp={(propId) =>
+                  dispatchGame({ type: 'INSPECT_THRONE_PROP', playerId: myPlayer.id, propId })
+                }
+                onPeekMountain={() => setPeekingOutside(true)}
+              />
+            </Suspense>
+          ) : viewMode === '3d' ? (
+            <Suspense
+              fallback={
+                <div className="flex h-full w-full items-center justify-center bg-[#101828] text-sm text-sky-200">
+                  Sculpting the Mountain...
+                </div>
+              }
+            >
+              <Board3D game={game} isRaining={isRaining} onFallback2D={() => setViewMode('2d')} />
+            </Suspense>
+          ) : (
+            <Board2D game={game} />
+          )}
+
+          {/* Rare Alpine Rain HUD Banner */}
+          {!showThroneRoom && isRaining && game.phase !== 'finished' && (
+            <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-xl border border-sky-300/45 bg-slate-950/82 px-3.5 py-2 text-xs font-semibold text-sky-200 shadow-xl backdrop-blur">
+              <span>🌧️ Alpine Shower · {rainSecondsLeft}s left</span>
+              <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+                Slip in {10 - (rainTickCounter % 10)}s
+              </span>
+            </div>
+          )}
+
+          {/* Center-Screen Animated Illustrated Card Reveal Overlay */}
+          {!showThroneRoom && game.phase !== 'finished' && (
+            <DrawnCardOverlay
+              phase={game.phase}
+              activeCard={game.activeCard}
+              currentPlayer={currentPlayer}
+              canAct={canActTurn}
+              rivals={rivalsOfCurrent}
+              onResolveCard={() => dispatchGame({ type: 'RESOLVE_DRAWN_CARD' })}
+              onPocketCard={() => {
+                mountainAudio.playPocket();
+                dispatchGame({ type: 'POCKET_DRAWN_CARD' });
+              }}
+              onPlaySpecial={() => dispatchGame({ type: 'PLAY_DRAWN_SPECIAL' })}
+              onChooseTarget={(targetId) => dispatchGame({ type: 'RESOLVE_TARGET', targetId })}
+            />
+          )}
+
+          {/* Winner Celebration Overlay */}
+          {winnerPlayer && (
+            <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+              <div className="w-full max-w-md rounded-3xl border border-amber-300/50 bg-gradient-to-b from-slate-900 to-slate-950 p-7 text-center shadow-2xl">
+                <div className="text-5xl">{game.throneRoom.relic.icon}</div>
+                <p className="mt-3 text-xs font-bold uppercase tracking-[0.25em] text-amber-300">
+                  Summit Conquered!
+                </p>
+                <h2 className="mt-1 text-3xl font-extrabold text-white">
+                  {winnerPlayer.name} Wins!
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                  Found the <strong className="text-amber-200">{game.throneRoom.relic.name}</strong>{' '}
+                  inside the Castle Throne Room above the clouds!
+                </p>
+                <div className="mt-6 flex justify-center gap-3">
+                  {(!isOnlineMatch || online.isHost) && (
+                    <button
+                      type="button"
+                      onClick={handleRematch}
+                      className="rounded-xl bg-gradient-to-r from-sky-400 to-rose-400 px-5 py-2.5 text-xs font-extrabold text-slate-950"
+                    >
+                      Play Again
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLeave}
+                    className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-xs font-bold text-slate-200"
+                  >
+                    Back to Lobby
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* Right Interactive Sidebar: Climber Standings + Shrinking Deck Stack + Secret Pocket + Log */}
+        <aside className="flex w-full flex-col gap-3 overflow-y-auto border-t border-slate-800/90 bg-[#0d1321] p-3.5 lg:w-80 lg:border-l lg:border-t-0 xl:w-96">
+          {/* Active Turn Banner */}
+          <div className="rounded-xl border border-sky-400/30 bg-slate-900/90 px-3.5 py-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-white">
+                {game.phase === 'finished'
+                  ? `🏆 ${winnerPlayer?.name || 'Winner'} conquered the peak!`
+                  : `${currentPlayer?.name}'s Turn`}
+              </span>
+              {currentPlayer?.doubleArmed && (
+                <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                  ×2 ARMED
+                </span>
+              )}
+            </div>
+            {game.lastEvent?.text && (
+              <p className="mt-1 text-[11px] leading-snug text-slate-300">{game.lastEvent.text}</p>
+            )}
+          </div>
+
+          {/* Interactive Shrinking Physical Card Stack */}
+          <DeckStack
+            deckCount={game.deck.length}
+            discardCount={game.discard.length}
+            reshuffleCount={game.reshuffleCount}
+            phase={game.phase}
+            activeCard={game.activeCard}
+            canAct={canActTurn}
+            currentPlayer={currentPlayer}
+            rivals={rivalsOfCurrent}
+            onDraw={() => {
+              mountainAudio.playCardFlip();
+              if (game.deck.length === 0) mountainAudio.playShuffle();
+              dispatchGame({ type: 'DRAW_CARD' });
+            }}
+            onPocketCard={() => {
+              mountainAudio.playPocket();
+              dispatchGame({ type: 'POCKET_DRAWN_CARD' });
+            }}
+            onPlaySpecial={() => dispatchGame({ type: 'PLAY_DRAWN_SPECIAL' })}
+            onChooseTarget={(targetId) => dispatchGame({ type: 'RESOLVE_TARGET', targetId })}
+          />
+
+          {/* Discreet Multi-Card Secret Pocket */}
+          {myPlayer && (
+            <SecretPocket
+              player={myPlayer}
+              canPlayPocket={canActTurn && game.phase === 'draw' && currentPlayer?.id === myPlayer.id}
+              isLocalPassAndPlay={offlineMode === 'local'}
+              onPlayPocketCard={(cardUid) =>
+                dispatchGame({ type: 'PLAY_POCKET_CARD', cardUid })
+              }
+            />
+          )}
+
+          {/* Climber Altitude Leaderboard (Notice: pockets stay discreet!) */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3 text-xs">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Mountain Altitude (0 → {TOTAL_TILES - 1})
+            </p>
+            <div className="mt-2 space-y-1.5">
+              {[...game.players]
+                .sort((a, b) => b.tile - a.tile)
+                .map((pl) => {
+                  const pct = Math.round((pl.tile / (TOTAL_TILES - 1)) * 100);
+                  const isTurn = pl.id === currentPlayer?.id && game.phase !== 'finished';
+                  return (
+                    <div
+                      key={pl.id}
+                      className={`rounded-xl border px-2.5 py-2 ${
+                        isTurn
+                          ? 'border-sky-400/60 bg-sky-400/10'
+                          : 'border-slate-800 bg-slate-950/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-2 font-semibold text-white">
+                          <span
+                            className="inline-block h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: pl.color }}
+                          />
+                          {pl.name}
+                          {pl.shielded && <span title="Pitons Shield">🛡️</span>}
+                          {pl.inThroneRoom && (
+                            <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                              🏰 Inside Castle
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-300">
+                          Circle {pl.tile}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%`, backgroundColor: pl.color }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+
+          {/* Trail Feed */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3 text-[11px]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Climb Feed
+            </p>
+            <div className="mt-1.5 max-h-28 space-y-1 overflow-y-auto text-slate-300">
+              {[...game.log].reverse().slice(0, 8).map((line, i) => (
+                <p key={i} className="leading-snug">
+                  • {line}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          {/* Online Room Chat */}
+          {isOnlineMatch && (
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3 text-xs">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Base Camp Radio
+              </p>
+              <div className="mt-1.5 max-h-24 space-y-1 overflow-y-auto text-[11px]">
+                {online.chat.map((m) => (
+                  <div key={m.id}>
+                    <span className="font-bold text-sky-300">{m.name}: </span>
+                    <span className="text-slate-200">{m.text}</span>
+                  </div>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!chatInput.trim()) return;
+                  online.postChat(chatInput);
+                  setChatInput('');
+                }}
+                className="mt-2 flex gap-1.5"
+              >
+                <input
+                  type="text"
+                  maxLength={220}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Chat..."
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-sky-400 px-3 py-1 text-xs font-bold text-slate-950"
+                >
+                  Send
+                </button>
+              </form>
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

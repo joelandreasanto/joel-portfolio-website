@@ -116,6 +116,15 @@ const Icons = {
       <path d="M9 6l6 6-6 6" />
     </IconBase>
   ),
+  Shuffle: (p) => (
+    <IconBase {...p}>
+      <path d="M16 3h5v5" />
+      <path d="M4 20L21 3" />
+      <path d="M21 16v5h-5" />
+      <path d="M15 15l6 6" />
+      <path d="M4 4l5 5" />
+    </IconBase>
+  ),
   ExternalLink: (p) => (
     <IconBase {...p}>
       <path d="M14 5h5v5" />
@@ -3132,13 +3141,84 @@ const AUTO_GALLERY_ITEMS = (() => {
   return [...localItems, ...externalItems];
 })();
 
+function shuffleGalleryItems(list) {
+  if (!Array.isArray(list) || list.length <= 1) return [...(list || [])];
+  const byCat = new Map();
+  for (const item of list) {
+    const key = item.cat || 'other';
+    if (!byCat.has(key)) byCat.set(key, []);
+    byCat.get(key).push(item);
+  }
+
+  // Fisher-Yates inside each category, then scatter categories evenly across [0, 1]
+  // so no single category clumps together while still feeling genuinely randomized.
+  const weighted = [];
+  for (const group of byCat.values()) {
+    for (let i = group.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [group[i], group[j]] = [group[j], group[i]];
+    }
+    const phase = Math.random();
+    const n = group.length;
+    for (let i = 0; i < n; i += 1) {
+      const jitter = (Math.random() - 0.5) * (0.65 / n);
+      const pos = ((i + 0.5) / n + phase + jitter + 1) % 1;
+      weighted.push({ item: group[i], pos });
+    }
+  }
+
+  weighted.sort((a, b) => a.pos - b.pos);
+  return weighted.map((w) => w.item);
+}
+
+// Interlocking 10-card editorial Bento rhythm on a 6-column desktop grid (zero orphan gaps per 5-card spread).
+const BENTO_PATTERN = [
+  { cls: 'col-span-1 row-span-3 sm:col-span-2 sm:row-span-3 lg:col-span-4 lg:row-span-3', featured: true },
+  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-4', featured: true },
+  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-3', featured: false },
+  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-2 lg:col-span-2 lg:row-span-3', featured: false },
+  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-2 lg:col-span-2 lg:row-span-2', featured: false },
+  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-4', featured: true },
+  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-3 lg:col-span-4 lg:row-span-2', featured: true },
+  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-2 lg:col-span-2 lg:row-span-2', featured: false },
+  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-4', featured: true },
+  { cls: 'col-span-1 row-span-2 sm:col-span-2 sm:row-span-2 lg:col-span-4 lg:row-span-2', featured: true },
+];
+
+function getBentoSlot(idx, total, spreadOffset = 0) {
+  if (total === 1) {
+    return { cls: 'col-span-1 row-span-3 sm:col-span-2 sm:row-span-4 lg:col-span-4 lg:row-span-4', featured: true };
+  }
+  if (total === 2) {
+    return idx === 0
+      ? { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-4 lg:row-span-3', featured: true }
+      : { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-3', featured: false };
+  }
+  if (total === 3) {
+    if (idx === 0) return { cls: 'col-span-1 row-span-3 sm:col-span-2 sm:row-span-3 lg:col-span-3 lg:row-span-4', featured: true };
+    return { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-2 lg:col-span-3 lg:row-span-2', featured: false };
+  }
+  return BENTO_PATTERN[(idx + spreadOffset) % BENTO_PATTERN.length];
+}
+
+const INITIAL_SHUFFLED_GALLERY = shuffleGalleryItems(
+  AUTO_GALLERY_ITEMS.length > 0 ? AUTO_GALLERY_ITEMS : GALLERY_ITEMS
+);
+
 function PhotographyPage({ lang, onNavigateContact }) {
   const t = TRANSLATIONS[lang].photography;
   const [filter, setFilter] = useState('all');
   const [activeItem, setActiveItem] = useState(null);
+  const [orderedItems, setOrderedItems] = useState(INITIAL_SHUFFLED_GALLERY);
+  const [spreadOffset, setSpreadOffset] = useState(0);
 
   const hasRealMedia = AUTO_GALLERY_ITEMS.length > 0;
-  const items = hasRealMedia ? AUTO_GALLERY_ITEMS : GALLERY_ITEMS;
+  const items = orderedItems;
+
+  const handleShuffle = useCallback(() => {
+    setOrderedItems((prev) => shuffleGalleryItems(prev));
+    setSpreadOffset((prev) => (prev === 0 ? 5 : 0));
+  }, []);
 
   const filterKeys = useMemo(() => {
     const present = new Set(items.map((i) => i.cat));
@@ -3189,7 +3269,7 @@ function PhotographyPage({ lang, onNavigateContact }) {
   }, [activeItem, stepLightbox]);
 
   return (
-    <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-10">
+    <div className="max-w-6xl mx-auto px-6 pt-28 pb-28 space-y-10">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-2">
           <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-[#5EEAD4]">{t.tag}</div>
@@ -3205,33 +3285,46 @@ function PhotographyPage({ lang, onNavigateContact }) {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {filterKeys.map((key) => (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {filterKeys.map((key) => (
+            <button
+              key={key}
+              onClick={() => setFilter(key)}
+              className={`px-3.5 py-1.5 rounded-full text-xs border transition inline-flex items-center gap-1.5 ${
+                activeFilter === key
+                  ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4] font-semibold'
+                  : 'bg-[#1E2229] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/40'
+              }`}
+            >
+              <span>{formatCategoryLabel(key, lang)}</span>
+              {hasRealMedia && (
+                <span
+                  className={`text-[10px] font-mono ${
+                    activeFilter === key ? 'text-[#16191E]/75' : 'text-[#64748B]'
+                  }`}
+                >
+                  {categoryCounts[key] || 0}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        {visible.length > 1 && (
           <button
-            key={key}
-            onClick={() => setFilter(key)}
-            className={`px-3.5 py-1.5 rounded-full text-xs border transition inline-flex items-center gap-1.5 ${
-              activeFilter === key
-                ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4] font-semibold'
-                : 'bg-[#1E2229] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/40'
-            }`}
+            onClick={handleShuffle}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs bg-[#1E2229] text-[#94A3B8] border border-[#2A303B] hover:border-[#5EEAD4]/45 hover:text-[#5EEAD4] transition"
+            title={lang === 'de' ? 'Reihenfolge neu mischen' : 'Shuffle gallery layout'}
           >
-            <span>{formatCategoryLabel(key, lang)}</span>
-            {hasRealMedia && (
-              <span
-                className={`text-[10px] font-mono ${
-                  activeFilter === key ? 'text-[#16191E]/75' : 'text-[#64748B]'
-                }`}
-              >
-                {categoryCounts[key] || 0}
-              </span>
-            )}
+            <Icons.Shuffle className="w-3.5 h-3.5" />
+            <span>{lang === 'de' ? 'Mischen' : 'Shuffle'}</span>
           </button>
-        ))}
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {visible.map((item) => {
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 auto-rows-[105px] sm:auto-rows-[110px] grid-flow-dense gap-4">
+        {visible.map((item, idx) => {
+          const slot = getBentoSlot(idx, visible.length, spreadOffset);
           const catLabel = formatCategoryLabel(item.cat, lang);
           const subtitleLine = [item.loc || catLabel, item.specs].filter(Boolean).join(' · ');
           const hasVisual = Boolean(item.thumb || item.src);
@@ -3239,7 +3332,7 @@ function PhotographyPage({ lang, onNavigateContact }) {
             <button
               key={item.id}
               onClick={() => setActiveItem(item)}
-              className={`group relative h-60 rounded-2xl overflow-hidden border border-[#2A303B] hover:border-[#5EEAD4]/55 bg-gradient-to-br ${item.grad} p-5 flex flex-col justify-between text-left transition-all hover:-translate-y-1`}
+              className={`group relative rounded-2xl overflow-hidden border border-[#2A303B]/90 hover:border-[#5EEAD4]/60 hover:shadow-[0_14px_38px_-14px_rgba(94,234,212,0.24)] bg-gradient-to-br ${item.grad} p-4 sm:p-5 flex flex-col justify-between text-left transition-all duration-300 hover:-translate-y-0.5 ${slot.cls}`}
             >
               {item.thumb && (
                 <img
@@ -3247,7 +3340,7 @@ function PhotographyPage({ lang, onNavigateContact }) {
                   alt={item.title[lang]}
                   loading="lazy"
                   decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045]"
                 />
               )}
               {!item.thumb && item.src && item.isVideo && (
@@ -3256,25 +3349,31 @@ function PhotographyPage({ lang, onNavigateContact }) {
                   muted
                   playsInline
                   preload="metadata"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045]"
                 />
               )}
               {hasVisual && (
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/85 via-[#0B0D11]/15 to-[#0B0D11]/35" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/88 via-[#0B0D11]/12 to-transparent transition-opacity duration-300 group-hover:from-[#0B0D11]/92" />
               )}
               <div className="relative z-10 flex items-center justify-between w-full">
-                <span className="px-2.5 py-1 rounded-full bg-[#16191E]/80 text-[10px] font-mono text-[#5EEAD4] uppercase">
+                <span className="px-2.5 py-1 rounded-full bg-[#0B0D11]/55 backdrop-blur-md border border-white/10 text-[10px] font-mono text-[#5EEAD4] uppercase tracking-wider">
                   {catLabel}
                 </span>
                 {(item.isVideo || item.cat === 'drone') && (
-                  <span className="w-7 h-7 rounded-full bg-[#16191E]/75 border border-[#2A303B] flex items-center justify-center">
-                    <Icons.Play className="w-3.5 h-3.5 text-[#CBD5E1] group-hover:text-[#5EEAD4]" />
+                  <span className="w-8 h-8 rounded-full bg-[#0B0D11]/65 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:border-[#5EEAD4]/60 transition">
+                    <Icons.Play className="w-3.5 h-3.5 text-[#F1F5F9] group-hover:text-[#5EEAD4]" />
                   </span>
                 )}
               </div>
-              <div className="relative z-10 space-y-1">
-                <div className="text-sm font-medium text-[#F1F5F9]">{item.title[lang]}</div>
-                <div className="text-[11px] text-[#94A3B8]">{subtitleLine}</div>
+              <div className="relative z-10 space-y-0.5 pt-6">
+                <div
+                  className={`${
+                    slot.featured ? 'text-base sm:text-lg' : 'text-sm'
+                  } font-medium text-[#F1F5F9] leading-snug drop-shadow-sm`}
+                >
+                  {item.title[lang]}
+                </div>
+                <div className="text-[11px] text-[#CBD5E1]/85 drop-shadow-sm">{subtitleLine}</div>
               </div>
             </button>
           );

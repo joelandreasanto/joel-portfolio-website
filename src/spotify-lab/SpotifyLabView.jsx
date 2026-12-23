@@ -1,18 +1,20 @@
 /* ============================================================================
-   SPOTIFY LAB — SUPERCHARGED DURATION-WEIGHTED ANALYTICS + LIVE PKCE SYNC
+   SPOTIFY LAB — DURATION-WEIGHTED ANALYTICS + YEAR FILTER + 24/7 AUTO-LOG
    - Native `.zip` / `.json` drag-and-drop & file picker (100% browser-local)
-   - 5 Deep Views:
-     1. Overview & Artists (Top 25 duration-weighted artists vs. play-count rank,
-        interactive clickable Artist Deep-Dive drawer with yearly arc & top tracks,
-        Listening by Year + Discovery count, Day-of-Week rhythm, Epic Index & 24h Clock)
-     2. Top Tracks & Albums (Top 25 Songs + Top 25 Concept Albums + Peak Day + Platforms)
-     3. Library Explorer (live instant search & sort across all ~15,000 tracks!)
-     4. Playlist Staging (filter, stage, and 1-click Export to Spotify when connected!)
-     5. Live Spotify Sync (real browser PKCE OAuth 2.0: Now Playing + auto-merge
-        Recently Played 50 tracks directly into IndexedDB without duplicates!)
+   - Instant Year Filtering (`All Time | 2026 | 2025 | ...`) driving EVERY view
+   - 24/7 Hands-Off Auto-Log via Last.fm's built-in Spotify Scrobbling bridge
+     (unlimited tracks, zero 50-track cap, zero backend secrets, auto-catches
+     up months of listening whenever you open Spotify Lab) + optional Direct
+     Spotify PKCE OAuth 2.0 for 1-click Private Playlist Export!
    ============================================================================ */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  clearLastFmConfig,
+  fetchLastFmScrobblesSince,
+  loadLastFmConfig,
+  saveLastFmConfig,
+} from './lastfmSync.js';
 import {
   clearSpotifyAuth,
   completeSpotifyCallbackIfPresent,
@@ -29,6 +31,7 @@ import {
   SPOTIFY_SCHEMA_VERSION,
   clearCachedSpotifyHistory,
   loadCachedSpotifyHistory,
+  mergeLastFmScrobbles,
   mergeLiveRecentlyPlayed,
   parseSpotifyHistoryFiles,
   saveCachedSpotifyHistory,
@@ -51,10 +54,12 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function SpotifyLabView({ onBackToHub, onLock }) {
   const [dataset, setDataset] = useState(null);
+  const [cacheLoaded, setCacheLoaded] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'tracks' | 'explorer' | 'staging' | 'live'
+  const [selectedYear, setSelectedYear] = useState('all'); // 'all' | '2026' | '2025' | ...
   const [selectedArtist, setSelectedArtist] = useState('');
 
   // Explorer & Staging filters
@@ -66,7 +71,16 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   const [playlistTitle, setPlaylistTitle] = useState('Spotify Lab Epics');
   const [exportStatus, setExportStatus] = useState('');
 
-  // Live PKCE OAuth state
+  // 24/7 Last.fm Scrobble Bridge state
+  const [lastfmConfig, setLastfmConfig] = useState(() => loadLastFmConfig());
+  const [lastfmUserInput, setLastfmUserInput] = useState(() => loadLastFmConfig()?.username || '');
+  const [lastfmKeyInput, setLastfmKeyInput] = useState(() => loadLastFmConfig()?.apiKey || '');
+  const [lastfmNowPlaying, setLastfmNowPlaying] = useState(null);
+  const [lastfmRecent, setLastfmRecent] = useState([]);
+  const [lastfmStatus, setLastfmStatus] = useState('');
+  const [syncingLastfm, setSyncingLastfm] = useState(false);
+
+  // Direct Spotify PKCE OAuth state
   const [clientId, setClientId] = useState(() => loadSavedClientId());
   const [auth, setAuth] = useState(() => loadSpotifyAuth());
   const [profile, setProfile] = useState(null);
@@ -82,11 +96,96 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     datasetRef.current = dataset;
   }, [dataset]);
 
-  const streams = dataset?.tracks || DEMO_SPOTIFY_STREAMS;
   const isDemo = !dataset;
-  const needsRescanForV2 = Boolean(dataset && (dataset.schemaVersion || 1) < SPOTIFY_SCHEMA_VERSION);
+  const needsRescanForV3 = Boolean(dataset && (dataset.schemaVersion || 1) < SPOTIFY_SCHEMA_VERSION);
+  const hasYearFilterData = Boolean(dataset?.yearDetails && Object.keys(dataset.yearDetails).length > 0);
 
-  // Sync live Spotify profile, Now Playing & Recently Played into IndexedDB!
+  // Available years descending for the Year Filter bar
+  const availableYears = useMemo(() => {
+    if (!dataset?.yearly?.length) return [];
+    return [...dataset.yearly]
+      .map((y) => String(y.year))
+      .sort((a, b) => Number(b) - Number(a));
+  }, [dataset]);
+
+  // Effective selectedYear falls back cleanly to 'all' if dataset changes
+  const activeYear =
+    selectedYear !== 'all' && availableYears.includes(selectedYear) && hasYearFilterData ? selectedYear : 'all';
+
+  // Scoped tracks for the selected year (or All Time)
+  const streams = useMemo(() => {
+    const raw = dataset?.tracks || DEMO_SPOTIFY_STREAMS;
+    if (activeYear === 'all') return raw;
+    const out = [];
+    for (const t of raw) {
+      const yb = t.byYear?.[activeYear];
+      if (!yb || yb.plays <= 0) continue;
+      out.push({
+        ...t,
+        totalMs: yb.ms,
+        plays: yb.plays,
+        skips: yb.skips || 0,
+        ms: Math.round(yb.ms / Math.max(1, yb.plays)),
+      });
+    }
+    return out;
+  }, [dataset, activeYear]);
+
+  // Sync 24/7 Last.fm Scrobbles into IndexedDB (unlimited catch-up!)
+  const runLastFmSync = useCallback(async (overrideConfig = null, overrideDataset = null) => {
+    const cfg = overrideConfig || loadLastFmConfig();
+    if (!cfg?.username || !cfg?.apiKey) return;
+
+    setSyncingLastfm(true);
+    setLastfmStatus('Connecting to Last.fm 24/7 scrobble log...');
+    try {
+      const cur = overrideDataset !== null ? overrideDataset : datasetRef.current;
+      // Pull only scrobbles strictly newer than our latest merged play or zip end!
+      const sinceIso = cur?.meta?.lastLiveEventTs || cur?.meta?.latestTimestamp || '';
+      const res = await fetchLastFmScrobblesSince({
+        username: cfg.username,
+        apiKey: cfg.apiKey,
+        sinceIso,
+        maxPages: 25,
+        onProgress: (msg) => setLastfmStatus(msg),
+      });
+
+      setLastfmNowPlaying(res.nowPlaying);
+      if (res.scrobbles.length > 0) {
+        setLastfmRecent([...res.scrobbles].reverse().slice(0, 60));
+      }
+
+      if (cur && res.scrobbles.length > 0) {
+        const { dataset: merged, added } = mergeLastFmScrobbles(cur, res.scrobbles);
+        if (added > 0) {
+          setDataset(merged);
+          datasetRef.current = merged;
+          await saveCachedSpotifyHistory(merged);
+          setLastfmStatus(
+            `24/7 Sync complete (@${cfg.username}): merged ${added.toLocaleString()} new scrobble(s) into your permanent IndexedDB log!${res.capped ? ' Click Sync again to pull even older plays.' : ''}`
+          );
+        } else {
+          setLastfmStatus(
+            `24/7 Sync (@${cfg.username}): checked ${res.scrobbles.length.toLocaleString()} scrobble(s) — your complete log is 100% up to date.`
+          );
+        }
+      } else if (cur) {
+        setLastfmStatus(
+          `24/7 Sync (@${cfg.username}): no new scrobbles since your last update — your log is 100% up to date.`
+        );
+      } else {
+        setLastfmStatus(
+          `24/7 Sync connected (@${cfg.username})! Found ${res.scrobbles.length.toLocaleString()} scrobble(s). Drop your Spotify .zip anytime to merge your full historical archive.`
+        );
+      }
+    } catch (err) {
+      setLastfmStatus(err?.message || 'Last.fm 24/7 sync failed.');
+    } finally {
+      setSyncingLastfm(false);
+    }
+  }, []);
+
+  // Sync live Spotify PKCE profile, Now Playing & Recently Played into IndexedDB
   const runLiveSync = useCallback(async () => {
     setSyncingLive(true);
     setLiveStatus('Syncing live Spotify listening data...');
@@ -105,10 +204,15 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         const { dataset: merged, added } = mergeLiveRecentlyPlayed(cur, recent);
         if (added > 0) {
           setDataset(merged);
+          datasetRef.current = merged;
           await saveCachedSpotifyHistory(merged);
-          setLiveStatus(`Connected as ${me.display_name}! Merged ${added} brand-new play(s) into your IndexedDB history.`);
+          setLiveStatus(
+            `Connected as ${me.display_name}! Merged ${added} brand-new play(s) into your IndexedDB history.`
+          );
         } else {
-          setLiveStatus(`Connected as ${me.display_name}! Checked last ${recent.length} plays — your history is completely up to date.`);
+          setLiveStatus(
+            `Connected as ${me.display_name}! Checked last ${recent.length} plays — your history is completely up to date.`
+          );
         }
       } else {
         setLiveStatus(`Connected as ${me.display_name}! Pulled ${recent.length} recent plays.`);
@@ -120,19 +224,22 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     }
   }, []);
 
-  // Load cached IndexedDB dataset + complete PKCE callback if returning from Spotify!
+  // Load cached IndexedDB dataset + complete PKCE callback if returning from Spotify
   useEffect(() => {
     let active = true;
     (async () => {
       const cached = await loadCachedSpotifyHistory();
       if (active && cached?.tracks?.length) {
         setDataset(cached);
+        datasetRef.current = cached;
         if (cached.meta) {
           setUploadStatus(
             `Restored ${cached.meta.totalEvents.toLocaleString()} streams (${cached.meta.totalHours.toLocaleString()}h · ${cached.meta.yearRange}) from local IndexedDB.`
           );
         }
       }
+      if (active) setCacheLoaded(true);
+
       try {
         const cbAuth = await completeSpotifyCallbackIfPresent();
         if (active && cbAuth) {
@@ -151,9 +258,21 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     };
   }, []);
 
-  // Automatically pull live Now Playing & Recently Played when authenticated
+  // Auto-sync Last.fm 24/7 log once IndexedDB cache has finished restoring
   useEffect(() => {
-    if (!auth?.accessToken) return undefined;
+    if (!cacheLoaded || !lastfmConfig?.username || !lastfmConfig?.apiKey) return undefined;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) runLastFmSync(lastfmConfig);
+    });
+    return () => {
+      active = false;
+    };
+  }, [cacheLoaded, lastfmConfig, runLastFmSync]);
+
+  // Auto-sync Spotify PKCE when authenticated
+  useEffect(() => {
+    if (!cacheLoaded || !auth?.accessToken) return undefined;
     let active = true;
     Promise.resolve().then(() => {
       if (active) runLiveSync();
@@ -161,27 +280,38 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     return () => {
       active = false;
     };
-  }, [auth?.accessToken, runLiveSync]);
+  }, [cacheLoaded, auth?.accessToken, runLiveSync]);
 
-  const ingestFiles = useCallback(async (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
+  const ingestFiles = useCallback(
+    async (fileList) => {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
 
-    setIsParsing(true);
-    setUploadStatus('Reading Spotify archive locally in your browser...');
-    try {
-      const parsed = await parseSpotifyHistoryFiles(files, (msg) => setUploadStatus(msg));
-      setDataset(parsed);
-      await saveCachedSpotifyHistory(parsed);
-      setUploadStatus(
-        `Loaded ${parsed.meta.totalEvents.toLocaleString()} streams (${parsed.meta.totalHours.toLocaleString()}h across ${parsed.meta.uniqueTracks.toLocaleString()} unique tracks, ${parsed.meta.yearRange}) from ${parsed.meta.filesParsed} JSON file(s). Saved privately in IndexedDB.`
-      );
-    } catch (err) {
-      setUploadStatus(err?.message || 'Could not read Spotify archive.');
-    } finally {
-      setIsParsing(false);
-    }
-  }, []);
+      setIsParsing(true);
+      setUploadStatus('Reading Spotify archive locally in your browser...');
+      try {
+        const parsed = await parseSpotifyHistoryFiles(files, (msg) => setUploadStatus(msg));
+        setDataset(parsed);
+        datasetRef.current = parsed;
+        setSelectedYear('all');
+        await saveCachedSpotifyHistory(parsed);
+        setUploadStatus(
+          `Loaded ${parsed.meta.totalEvents.toLocaleString()} streams (${parsed.meta.totalHours.toLocaleString()}h across ${parsed.meta.uniqueTracks.toLocaleString()} unique tracks, ${parsed.meta.yearRange}) from ${parsed.meta.filesParsed} JSON file(s). Year Filtering & Deep Analytics unlocked!`
+        );
+
+        // Immediately stitch in any 24/7 Last.fm scrobbles logged after the .zip's final date!
+        const cfg = loadLastFmConfig();
+        if (cfg) {
+          runLastFmSync(cfg, parsed);
+        }
+      } catch (err) {
+        setUploadStatus(err?.message || 'Could not read Spotify archive.');
+      } finally {
+        setIsParsing(false);
+      }
+    },
+    [runLastFmSync]
+  );
 
   const handleFileUpload = async (e) => {
     await ingestFiles(e.target.files);
@@ -191,8 +321,29 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   const handleClearSaved = async () => {
     await clearCachedSpotifyHistory();
     setDataset(null);
+    datasetRef.current = null;
+    setSelectedYear('all');
     setSelectedArtist('');
     setUploadStatus('Cleared local IndexedDB cache and returned to Demo Dataset.');
+  };
+
+  const handleConnectLastFm = async (e) => {
+    e.preventDefault();
+    try {
+      const saved = saveLastFmConfig({ username: lastfmUserInput, apiKey: lastfmKeyInput });
+      setLastfmConfig(saved);
+      await runLastFmSync(saved);
+    } catch (err) {
+      setLastfmStatus(err?.message || 'Could not save Last.fm settings.');
+    }
+  };
+
+  const handleDisconnectLastFm = () => {
+    clearLastFmConfig();
+    setLastfmConfig(null);
+    setLastfmNowPlaying(null);
+    setLastfmRecent([]);
+    setLastfmStatus('Disconnected Last.fm 24/7 bridge. Your local IndexedDB history remains intact.');
   };
 
   // Drag & Drop handlers
@@ -220,6 +371,23 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     setIsDragging(false);
     if (e.dataTransfer?.files?.length) await ingestFiles(e.dataTransfer.files);
   };
+
+  // Scoped KPI metadata (All Time vs. Selected Year)
+  const scopedMeta = useMemo(() => {
+    if (!dataset?.meta) return null;
+    if (activeYear === 'all') return dataset.meta;
+    const yd = dataset.yearDetails?.[activeYear];
+    if (!yd) return dataset.meta;
+    const uniqueArtistsSet = new Set();
+    for (const s of streams) uniqueArtistsSet.add(s.artist);
+    return {
+      ...yd,
+      uniqueArtists: uniqueArtistsSet.size,
+      uniqueTracks: streams.length,
+      yearRange: activeYear,
+      liveSyncedCount: dataset.meta.liveSyncedCount || 0,
+    };
+  }, [dataset, activeYear, streams]);
 
   // Top 25 Duration-Weighted Artists vs. Play-Count Rank Delta
   const artistStats = useMemo(() => {
@@ -253,13 +421,14 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     });
   }, [streams]);
 
-  // Selected Artist Deep-Dive data
+  // Selected Artist Deep-Dive data (scoped tracks + full multi-year arc!)
   const artistDeepDive = useMemo(() => {
     if (!selectedArtist) return null;
     const tracks = streams
       .filter((s) => s.artist === selectedArtist)
       .sort((a, b) => (b.totalMs || b.ms * b.plays) - (a.totalMs || a.ms * a.plays))
       .slice(0, 12);
+    if (tracks.length === 0) return null;
     const arc = dataset?.artistArcs?.[selectedArtist] || null;
     return { artist: selectedArtist, tracks, arc };
   }, [selectedArtist, streams, dataset]);
@@ -277,9 +446,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
       }));
   }, [streams]);
 
-  // Top 25 Concept Albums (from v2 parser or computed on the fly)
+  // Top 25 Albums (recomputed directly from scoped streams when filtering by year!)
   const topAlbums = useMemo(() => {
-    if (dataset?.albums?.length) return dataset.albums.slice(0, 25);
+    if (activeYear === 'all' && dataset?.albums?.length) return dataset.albums.slice(0, 25);
     const map = new Map();
     for (const s of streams) {
       if (!s.album) continue;
@@ -292,8 +461,13 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     return Array.from(map.values())
       .sort((a, b) => b.totalMs - a.totalMs)
       .slice(0, 25)
-      .map((a) => ({ artist: a.artist, album: a.album, hours: +(a.totalMs / 3600000).toFixed(1), plays: a.plays }));
-  }, [dataset, streams]);
+      .map((a) => ({
+        artist: a.artist,
+        album: a.album,
+        hours: +(a.totalMs / 3600000).toFixed(1),
+        plays: a.plays,
+      }));
+  }, [dataset, streams, activeYear]);
 
   // Epic Index buckets
   const epicBuckets = useMemo(() => {
@@ -314,13 +488,15 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     return buckets.map((b) => ({ ...b, hours: +b.hours.toFixed(1), pct: Math.round((b.hours / maxH) * 100) }));
   }, [streams]);
 
-  // 24h Clock
+  // Scoped 24h Clock
   const hourlyClock = useMemo(() => {
+    const srcHourly =
+      activeYear !== 'all' ? dataset?.yearDetails?.[activeYear]?.hourlyMs : dataset?.hourlyMs;
     const hrs = Array.from({ length: 24 }, (_, h) => ({
       hour: h,
-      hours: dataset?.hourlyMs ? dataset.hourlyMs[h] / 3600000 : 0,
+      hours: srcHourly ? srcHourly[h] / 3600000 : 0,
     }));
-    if (!dataset?.hourlyMs) {
+    if (!srcHourly) {
       streams.forEach((s) => {
         const h = Math.max(0, Math.min(23, s.hour ?? 18));
         hrs[h].hours += (s.totalMs || s.ms * s.plays) / 3600000;
@@ -328,20 +504,28 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     }
     const maxH = Math.max(0.1, ...hrs.map((x) => x.hours));
     return hrs.map((x) => ({ ...x, pct: Math.round((x.hours / maxH) * 100) }));
-  }, [streams, dataset]);
+  }, [streams, dataset, activeYear]);
 
-  // Day-of-Week Rhythm
+  // Scoped Day-of-Week Rhythm
   const weekdayBars = useMemo(() => {
-    const arr = dataset?.weekdayMs || [1, 1, 1, 1, 1.3, 1.6, 1.4];
+    const srcWeekday =
+      activeYear !== 'all' ? dataset?.yearDetails?.[activeYear]?.weekdayMs : dataset?.weekdayMs;
+    const arr = srcWeekday || [1, 1, 1, 1, 1.3, 1.6, 1.4];
     const hrs = arr.map((ms, idx) => ({
       label: WEEKDAYS[idx],
-      hours: dataset?.weekdayMs ? +(ms / 3600000).toFixed(1) : +ms.toFixed(1),
+      hours: srcWeekday ? +(ms / 3600000).toFixed(1) : +ms.toFixed(1),
     }));
     const maxH = Math.max(0.1, ...hrs.map((x) => x.hours));
     return hrs.map((x) => ({ ...x, pct: Math.round((x.hours / maxH) * 100) }));
-  }, [dataset]);
+  }, [dataset, activeYear]);
 
-  // Full Library Explorer (Search + Sort across all ~15,000 tracks!)
+  // Scoped Platforms
+  const scopedPlatforms = useMemo(() => {
+    if (activeYear !== 'all') return dataset?.yearDetails?.[activeYear]?.platforms || [];
+    return dataset?.platforms || [];
+  }, [dataset, activeYear]);
+
+  // Full Library Explorer (Search + Sort across scoped tracks)
   const explorerResults = useMemo(() => {
     const q = explorerQuery.trim().toLowerCase();
     const filtered = q
@@ -391,7 +575,59 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     }
   };
 
-  const meta = dataset?.meta || null;
+  // Unified Live Now Playing banner (Spotify PKCE takes priority, else Last.fm 24/7!)
+  const activeNowPlaying = useMemo(() => {
+    if (nowPlaying?.item) {
+      return {
+        track: nowPlaying.item.name,
+        artist: nowPlaying.item.artists?.map((a) => a.name).join(', ') || '',
+        image: nowPlaying.item.album?.images?.[2]?.url || '',
+        isPlaying: Boolean(nowPlaying.is_playing),
+        source: 'Spotify Live',
+      };
+    }
+    if (lastfmNowPlaying) {
+      return lastfmNowPlaying;
+    }
+    return null;
+  }, [nowPlaying, lastfmNowPlaying]);
+
+  // Unified recent live feed for Tab 5
+  const unifiedFeed = useMemo(() => {
+    const rows = [];
+    for (const sc of lastfmRecent) {
+      rows.push({
+        key: `lfm_${sc.playedAt}_${sc.track}`,
+        track: sc.track,
+        artist: sc.artist,
+        playedAt: sc.playedAt,
+        source: '24/7 Log',
+      });
+    }
+    for (const it of recentItems) {
+      rows.push({
+        key: `sp_${it.played_at}_${it.track?.name}`,
+        track: it.track?.name || '',
+        artist: it.track?.artists?.map((a) => a.name).join(', ') || '',
+        playedAt: it.played_at,
+        source: 'Spotify API',
+      });
+    }
+    rows.sort((a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt));
+    // Deduplicate visual rows within the same minute
+    const out = [];
+    const seen = new Set();
+    for (const r of rows) {
+      const sig = `${String(r.playedAt).slice(0, 16)}|${r.track.toLowerCase()}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      out.push(r);
+      if (out.length >= 80) break;
+    }
+    return out;
+  }, [lastfmRecent, recentItems]);
+
+  const anyLiveConnected = Boolean(lastfmConfig || auth);
 
   return (
     <div
@@ -423,24 +659,39 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
             ← Private Hub
           </button>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-100 flex items-center gap-2">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-100 flex flex-wrap items-center gap-2">
               <span className="text-[#5EEAD4]">♪</span>
               <span>Spotify Lab</span>
-              {profile && (
+              {lastfmConfig && (
                 <span className="rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                  Live: {profile.display_name}
+                  ● 24/7 Log: @{lastfmConfig.username}
+                </span>
+              )}
+              {profile && (
+                <span className="rounded-full bg-sky-400/15 border border-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                  Spotify: {profile.display_name}
                 </span>
               )}
             </h1>
             <p className="text-[11px] text-slate-400">
               {isDemo
                 ? 'Demo Dataset — Drag & drop your Spotify .zip anywhere on this page'
-                : `Extended Streaming History (${meta?.yearRange || 'Custom'}${meta?.liveSyncedCount ? ` + ${meta.liveSyncedCount} live plays` : ''} · 100% Local)`}
+                : `Extended Streaming History (${dataset.meta?.yearRange || 'Custom'}${dataset.meta?.liveSyncedCount ? ` + ${dataset.meta.liveSyncedCount.toLocaleString()} live plays` : ''} · 100% Local)`}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {lastfmConfig && (
+            <button
+              type="button"
+              disabled={syncingLastfm}
+              onClick={() => runLastFmSync()}
+              className="px-3 py-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+            >
+              {syncingLastfm ? 'Syncing 24/7...' : '↻ Sync 24/7 Log'}
+            </button>
+          )}
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#5EEAD4]/35 bg-[#5EEAD4]/15 text-xs font-medium text-[#5EEAD4] hover:bg-[#5EEAD4]/25 cursor-pointer">
             <span>{isParsing ? 'Parsing...' : 'Upload .zip / JSON'}</span>
             <input
@@ -470,105 +721,158 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-6 py-6 space-y-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-6 py-6 space-y-5">
         {uploadStatus && (
           <div className="px-4 py-2.5 rounded-xl bg-teal-500/10 border border-teal-400/25 text-xs text-teal-200">
             {uploadStatus}
           </div>
         )}
 
-        {needsRescanForV2 && (
-          <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        {needsRescanForV3 && (
+          <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong>New Deep Analytics Unlocked!</strong> Re-drop your Spotify <code>.zip</code> once to populate Top Albums, Artist Yearly Arcs, Listening Streaks, Peak Day &amp; Platform Breakdown.
+              <strong>One-Time Re-Import Needed for Year Filtering &amp; Deep Stats:</strong> Re-drop your Spotify{' '}
+              <code>.zip</code> once (takes ~2 seconds) to unlock per-year filtering across all tabs, Top Albums,
+              Streaks, Peak Day &amp; Platforms. After this one update, you will never need to re-import it again!
             </span>
           </div>
         )}
 
-        {/* Live Now Playing Strip when connected via PKCE! */}
-        {nowPlaying?.item && (
+        {/* Unified Live Now Playing Strip */}
+        {activeNowPlaying && (
           <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {nowPlaying.item.album?.images?.[2]?.url && (
+              {activeNowPlaying.image && (
                 <img
-                  src={nowPlaying.item.album.images[2].url}
+                  src={activeNowPlaying.image}
                   alt=""
                   className="w-10 h-10 rounded-lg object-cover"
                 />
               )}
               <div className="min-w-0">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                  {nowPlaying.is_playing ? '● Now Playing Live on Spotify' : '❚❚ Paused on Spotify'}
+                  {activeNowPlaying.isPlaying
+                    ? `● Now Playing Live (${activeNowPlaying.source})`
+                    : `❚❚ Paused (${activeNowPlaying.source})`}
                 </div>
                 <div className="text-sm font-semibold text-white truncate">
-                  {nowPlaying.item.name} —{' '}
-                  <span className="text-slate-300">
-                    {nowPlaying.item.artists?.map((a) => a.name).join(', ')}
-                  </span>
+                  {activeNowPlaying.track} —{' '}
+                  <span className="text-slate-300">{activeNowPlaying.artist}</span>
                 </div>
               </div>
             </div>
             <button
               type="button"
-              disabled={syncingLive}
-              onClick={runLiveSync}
+              disabled={syncingLastfm || syncingLive}
+              onClick={() => {
+                if (lastfmConfig) runLastFmSync();
+                if (auth) runLiveSync();
+              }}
               className="rounded-xl bg-emerald-400/20 border border-emerald-400/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-400/30 cursor-pointer"
             >
-              {syncingLive ? 'Syncing...' : '↻ Sync Recent Plays'}
+              {syncingLastfm || syncingLive ? 'Syncing...' : '↻ Refresh Live'}
             </button>
           </div>
         )}
 
-        {/* Rich KPI Strip */}
-        {meta && (
+        {/* Instant Year Filter Pill Bar */}
+        {availableYears.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-800/90 bg-slate-900/50 px-3.5 py-2.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1.5">
+              Year Filter:
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedYear('all')}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeYear === 'all'
+                  ? 'bg-[#5EEAD4] text-slate-950'
+                  : 'bg-slate-800/80 text-slate-300 hover:text-white'
+              }`}
+            >
+              All Time
+            </button>
+            {availableYears.map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                disabled={!hasYearFilterData}
+                onClick={() => setSelectedYear(yr)}
+                title={
+                  hasYearFilterData
+                    ? `Filter all Spotify Lab views to ${yr}`
+                    : 'Re-drop your .zip once to unlock per-year filtering'
+                }
+                className={`px-2.5 py-1 rounded-lg text-xs font-mono transition ${
+                  !hasYearFilterData
+                    ? 'bg-slate-900 text-slate-600 cursor-not-allowed'
+                    : activeYear === yr
+                      ? 'bg-[#5EEAD4] text-slate-950 font-bold cursor-pointer'
+                      : 'bg-slate-800/80 text-slate-300 hover:text-white cursor-pointer'
+                }`}
+              >
+                {yr}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Rich KPI Strip (automatically scoped to All Time or Selected Year!) */}
+        {scopedMeta && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
-              <div className="text-[10px] text-slate-400">Total Listening</div>
-              <div className="text-lg font-semibold font-mono text-[#5EEAD4]">
-                {meta.totalHours.toLocaleString()}h
+              <div className="text-[10px] text-slate-400">
+                {activeYear === 'all' ? 'Total Listening' : `${activeYear} Listening`}
               </div>
-              <div className="text-[10px] text-slate-500">{meta.yearRange}</div>
+              <div className="text-lg font-semibold font-mono text-[#5EEAD4]">
+                {scopedMeta.totalHours.toLocaleString()}h
+              </div>
+              <div className="text-[10px] text-slate-500">{scopedMeta.yearRange}</div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
               <div className="text-[10px] text-slate-400">Completed Streams</div>
               <div className="text-lg font-semibold font-mono text-white">
-                {meta.totalEvents.toLocaleString()}
+                {scopedMeta.totalEvents.toLocaleString()}
               </div>
               <div className="text-[10px] text-slate-500">
-                {meta.completionRate ? `${meta.completionRate}% finished` : `${meta.totalSkips.toLocaleString()} skips`}
+                {scopedMeta.completionRate
+                  ? `${scopedMeta.completionRate}% finished`
+                  : `${(scopedMeta.totalSkips || 0).toLocaleString()} skips`}
               </div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
               <div className="text-[10px] text-slate-400">Unique Artists</div>
               <div className="text-lg font-semibold font-mono text-white">
-                {meta.uniqueArtists.toLocaleString()}
+                {scopedMeta.uniqueArtists.toLocaleString()}
               </div>
-              <div className="text-[10px] text-slate-500">{meta.uniqueTracks.toLocaleString()} tracks</div>
+              <div className="text-[10px] text-slate-500">{scopedMeta.uniqueTracks.toLocaleString()} tracks</div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
               <div className="text-[10px] text-slate-400">Avg Track Length</div>
               <div className="text-lg font-semibold font-mono text-amber-300">
-                {meta.avgTrackMin || '—'} min
+                {scopedMeta.avgTrackMin || '—'} min
               </div>
               <div className="text-[10px] text-slate-500">
-                {typeof meta.shuffleRate === 'number' ? `${meta.shuffleRate}% shuffle` : 'Duration weighted'}
+                {typeof scopedMeta.shuffleRate === 'number' ? `${scopedMeta.shuffleRate}% shuffle` : 'Duration weighted'}
               </div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
               <div className="text-[10px] text-slate-400">Longest Streak</div>
               <div className="text-lg font-semibold font-mono text-sky-300">
-                {meta.longestStreak ? `${meta.longestStreak}d` : '—'}
+                {scopedMeta.longestStreak ? `${scopedMeta.longestStreak}d` : '—'}
               </div>
               <div className="text-[10px] text-slate-500">
-                {meta.activeDays ? `${meta.activeDays.toLocaleString()} active days` : 'Re-drop .zip'}
+                {scopedMeta.activeDays ? `${scopedMeta.activeDays.toLocaleString()} active days` : 'Re-drop .zip'}
               </div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
-              <div className="text-[10px] text-slate-400">Biggest Day Ever</div>
-              <div className="text-lg font-semibold font-mono text-rose-300">
-                {meta.peakDay ? `${meta.peakDay.hours}h` : '—'}
+              <div className="text-[10px] text-slate-400">
+                {activeYear === 'all' ? 'Biggest Day Ever' : `Biggest Day (${activeYear})`}
               </div>
-              <div className="text-[10px] text-slate-500">{meta.peakDay?.date || 'Re-drop .zip'}</div>
+              <div className="text-lg font-semibold font-mono text-rose-300">
+                {scopedMeta.peakDay ? `${scopedMeta.peakDay.hours}h` : '—'}
+              </div>
+              <div className="text-[10px] text-slate-500">{scopedMeta.peakDay?.date || 'Re-drop .zip'}</div>
             </div>
           </div>
         )}
@@ -580,7 +884,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
             { id: 'tracks', label: 'Top Songs & Albums' },
             { id: 'explorer', label: `Library Explorer (${streams.length.toLocaleString()})` },
             { id: 'staging', label: 'Playlist Staging' },
-            { id: 'live', label: auth ? '● Live Spotify Sync' : 'Connect Live Spotify' },
+            { id: 'live', label: anyLiveConnected ? '● 24/7 & Live Sync' : 'Setup 24/7 Auto-Log' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -603,13 +907,18 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
             <div className="lg:col-span-2 space-y-5">
               {/* Clickable Top 25 Artists */}
               <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-                <div className="mb-4">
-                  <h2 className="text-sm font-semibold text-slate-100">
-                    Duration-Weighted Top 25 Artists (Click any artist to inspect!)
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Green rank delta = artists undervalued by Spotify&apos;s play-count ranking due to longer songs.
-                  </p>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-100">
+                      Duration-Weighted Top 25 Artists{' '}
+                      <span className="text-[#5EEAD4] font-mono">
+                        ({activeYear === 'all' ? 'All Time' : activeYear})
+                      </span>
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Click any artist to inspect. Green rank delta = undervalued by Spotify&apos;s play-count ranking.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-2.5">
@@ -668,7 +977,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                   <div className="flex items-center justify-between">
                     <div>
                       <div className="text-[10px] uppercase tracking-wider text-[#5EEAD4] font-bold">
-                        Artist Deep-Dive
+                        Artist Deep-Dive ({activeYear === 'all' ? 'All Time' : activeYear})
                       </div>
                       <h3 className="text-base font-bold text-white">
                         {artistDeepDive.artist}
@@ -694,16 +1003,23 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                       <div className="flex items-end gap-1.5 h-20">
                         {(() => {
                           const maxY = Math.max(0.1, ...artistDeepDive.arc.years.map((y) => y.hours));
-                          return artistDeepDive.arc.years.map((y) => (
-                            <div key={y.year} className="flex-1 flex flex-col items-center gap-1">
-                              <div
-                                className="w-full rounded-t bg-sky-400/80"
-                                style={{ height: `${Math.max(8, Math.round((y.hours / maxY) * 60))}px` }}
-                                title={`${y.year}: ${y.hours}h`}
-                              />
-                              <span className="text-[9px] font-mono text-slate-500">{String(y.year).slice(2)}</span>
-                            </div>
-                          ));
+                          return artistDeepDive.arc.years.map((y) => {
+                            const isYrMatch = activeYear === String(y.year);
+                            return (
+                              <div key={y.year} className="flex-1 flex flex-col items-center gap-1">
+                                <div
+                                  className={`w-full rounded-t ${isYrMatch ? 'bg-[#5EEAD4]' : 'bg-sky-400/75'}`}
+                                  style={{ height: `${Math.max(8, Math.round((y.hours / maxY) * 60))}px` }}
+                                  title={`${y.year}: ${y.hours}h`}
+                                />
+                                <span
+                                  className={`text-[9px] font-mono ${isYrMatch ? 'text-[#5EEAD4] font-bold' : 'text-slate-500'}`}
+                                >
+                                  {String(y.year).slice(2)}
+                                </span>
+                              </div>
+                            );
+                          });
                         })()}
                       </div>
                     </div>
@@ -726,39 +1042,61 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
               )}
             </div>
 
-            {/* Right Column: Yearly + Discovery, Day of Week, Epic Index & 24h Clock */}
+            {/* Right Column: Yearly + Discovery (clickable!), Day of Week, Epic Index & 24h Clock */}
             <div className="space-y-5">
               {dataset?.yearly?.length > 0 && (
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
                   <h2 className="text-sm font-semibold text-slate-100 mb-1">Yearly Hours &amp; Discovery</h2>
-                  <p className="text-xs text-slate-400 mb-3">Hours listened + brand-new artists discovered each year.</p>
-                  <div className="space-y-2">
+                  <p className="text-xs text-slate-400 mb-3">
+                    Click any year to filter all charts. Green = brand-new artists discovered.
+                  </p>
+                  <div className="space-y-1.5">
                     {(() => {
                       const maxY = Math.max(0.1, ...dataset.yearly.map((y) => y.hours));
-                      return dataset.yearly.map((y) => (
-                        <div key={y.year} className="flex items-center gap-2 text-xs">
-                          <span className="w-9 font-mono text-slate-400">{y.year}</span>
-                          <div className="flex-1 h-2.5 rounded-full bg-slate-950 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-sky-400/85"
-                              style={{ width: `${Math.round((y.hours / maxY) * 100)}%` }}
-                            />
-                          </div>
-                          <span className="w-12 text-right font-mono text-slate-200">{y.hours}h</span>
-                          {typeof y.newArtists === 'number' && (
-                            <span className="w-12 text-right font-mono text-[10px] text-emerald-400">
-                              +{y.newArtists}
+                      return dataset.yearly.map((y) => {
+                        const yStr = String(y.year);
+                        const isYr = activeYear === yStr;
+                        return (
+                          <button
+                            key={y.year}
+                            type="button"
+                            disabled={!hasYearFilterData}
+                            onClick={() => setSelectedYear(isYr ? 'all' : yStr)}
+                            className={`w-full flex items-center gap-2 text-xs rounded-lg px-1.5 py-1 transition ${
+                              isYr
+                                ? 'bg-[#5EEAD4]/15 border border-[#5EEAD4]/40'
+                                : hasYearFilterData
+                                  ? 'hover:bg-slate-800/60 cursor-pointer'
+                                  : ''
+                            }`}
+                          >
+                            <span className={`w-9 font-mono text-left ${isYr ? 'text-[#5EEAD4] font-bold' : 'text-slate-400'}`}>
+                              {y.year}
                             </span>
-                          )}
-                        </div>
-                      ));
+                            <div className="flex-1 h-2.5 rounded-full bg-slate-950 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${isYr ? 'bg-[#5EEAD4]' : 'bg-sky-400/85'}`}
+                                style={{ width: `${Math.round((y.hours / maxY) * 100)}%` }}
+                              />
+                            </div>
+                            <span className="w-12 text-right font-mono text-slate-200">{y.hours}h</span>
+                            {typeof y.newArtists === 'number' && (
+                              <span className="w-11 text-right font-mono text-[10px] text-emerald-400">
+                                +{y.newArtists}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      });
                     })()}
                   </div>
                 </div>
               )}
 
               <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-                <h2 className="text-sm font-semibold text-slate-100 mb-1">Day-of-Week Rhythm</h2>
+                <h2 className="text-sm font-semibold text-slate-100 mb-1">
+                  Day-of-Week Rhythm ({activeYear === 'all' ? 'All Time' : activeYear})
+                </h2>
                 <p className="text-xs text-slate-400 mb-3">Total hours across Monday–Sunday.</p>
                 <div className="flex items-end gap-2 h-24 pt-2">
                   {weekdayBars.map((d) => (
@@ -791,7 +1129,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
               </div>
 
               <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-                <h2 className="text-sm font-semibold text-slate-100 mb-1">24h Listening Clock</h2>
+                <h2 className="text-sm font-semibold text-slate-100 mb-1">
+                  24h Listening Clock ({activeYear === 'all' ? 'All Time' : activeYear})
+                </h2>
                 <div className="flex items-end gap-1 h-24 pt-2">
                   {hourlyClock.map((h) => (
                     <div
@@ -818,7 +1158,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         {activeTab === 'tracks' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-              <h2 className="text-sm font-semibold text-white mb-1">Top 25 Songs (by Total Hours)</h2>
+              <h2 className="text-sm font-semibold text-white mb-1">
+                Top 25 Songs ({activeYear === 'all' ? 'All Time' : activeYear})
+              </h2>
               <p className="text-xs text-slate-400 mb-4">True time invested — long epics shine alongside repeats.</p>
               <div className="divide-y divide-slate-800/70">
                 {topTracks.map((t) => (
@@ -845,7 +1187,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
 
             <div className="space-y-6">
               <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-                <h2 className="text-sm font-semibold text-white mb-1">Top 25 Albums (by Listening Hours)</h2>
+                <h2 className="text-sm font-semibold text-white mb-1">
+                  Top 25 Albums ({activeYear === 'all' ? 'All Time' : activeYear})
+                </h2>
                 <p className="text-xs text-slate-400 mb-4">Your most-listened full records &amp; concept albums.</p>
                 <div className="divide-y divide-slate-800/70 max-h-[520px] overflow-y-auto pr-1">
                   {topAlbums.map((a, idx) => (
@@ -866,11 +1210,13 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                 </div>
               </div>
 
-              {dataset?.platforms?.length > 0 && (
+              {scopedPlatforms.length > 0 && (
                 <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-                  <h2 className="text-sm font-semibold text-white mb-3">Listening Platforms</h2>
+                  <h2 className="text-sm font-semibold text-white mb-3">
+                    Listening Platforms ({activeYear === 'all' ? 'All Time' : activeYear})
+                  </h2>
                   <div className="space-y-2">
-                    {dataset.platforms.map((p) => (
+                    {scopedPlatforms.map((p) => (
                       <div key={p.name} className="flex items-center gap-3 text-xs">
                         <span className="w-24 text-slate-300">{p.name}</span>
                         <div className="flex-1 h-2 rounded-full bg-slate-950 overflow-hidden">
@@ -896,7 +1242,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                 type="text"
                 value={explorerQuery}
                 onChange={(e) => setExplorerQuery(e.target.value)}
-                placeholder="Search any artist, song, or album across your entire library..."
+                placeholder={`Search any artist, song, or album (${activeYear === 'all' ? 'All Time' : activeYear})...`}
                 className="flex-1 min-w-[240px] rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-[#5EEAD4] focus:outline-none"
               />
               <div className="flex items-center gap-1.5 text-xs">
@@ -950,7 +1296,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-white">Rule-Based Playlist Staging</h2>
+                <h2 className="text-sm font-semibold text-white">
+                  Rule-Based Playlist Staging ({activeYear === 'all' ? 'All Time' : activeYear})
+                </h2>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
                   <input
                     type="text"
@@ -1031,7 +1379,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                   onClick={handleExportPlaylist}
                   className="w-full py-2.5 rounded-xl bg-[#5EEAD4] text-slate-950 text-xs font-bold hover:bg-teal-300 disabled:opacity-40 cursor-pointer"
                 >
-                  {auth ? 'Export Private Playlist to Spotify' : 'Connect Live Spotify to Export'}
+                  {auth ? 'Export Private Playlist to Spotify' : 'Connect Spotify PKCE to Export'}
                 </button>
                 {stagedTracks.length > 0 && (
                   <button
@@ -1047,132 +1395,264 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
           </div>
         )}
 
-        {/* TAB 5: REAL WORKING LIVE SPOTIFY PKCE OAUTH 2.0 CONNECTOR */}
+        {/* TAB 5: 24/7 HANDS-OFF AUTO-LOG (LAST.FM) + DIRECT SPOTIFY PKCE */}
         {activeTab === 'live' && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-6 space-y-4">
-              <h2 className="text-sm font-semibold text-white">
-                Live Spotify Connection (Browser PKCE OAuth 2.0 — Zero Backend)
-              </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Connect your real Spotify account to show <strong>Now Playing</strong> live, pull your{' '}
-                <strong>last 50 played tracks</strong>, and automatically merge every new listen into your local
-                IndexedDB history (deduplicated by timestamp!).
-              </p>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* CARD A: 24/7 HANDS-OFF LAST.FM SCROBBLE BRIDGE (RECOMMENDED!) */}
+              <div className="rounded-2xl border border-emerald-400/35 bg-slate-900/75 p-6 space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      Recommended · Unlimited · 100% Free
+                    </div>
+                    <h2 className="text-sm font-semibold text-white mt-0.5">
+                      24/7 Hands-Off Auto-Log (Last.fm Scrobble Bridge)
+                    </h2>
+                  </div>
+                  {lastfmConfig && (
+                    <span className="rounded-full bg-emerald-400/15 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      Active
+                    </span>
+                  )}
+                </div>
 
-              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-[11px] text-slate-300 space-y-1.5">
-                <div className="font-semibold text-[#5EEAD4]">One-time 2-minute setup:</div>
-                <div>
-                  1. Open{' '}
-                  <a
-                    href="https://developer.spotify.com/dashboard"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[#5EEAD4] underline"
-                  >
-                    developer.spotify.com/dashboard
-                  </a>{' '}
-                  and click <strong>Create App</strong>.
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Spotify has an official built-in connection to Last.fm that silently records{' '}
+                  <strong>every single song 24/7</strong> across phone, PC, and speakers with{' '}
+                  <strong>no 50-track limit</strong>. Even if you don&apos;t open this page for months, opening Spotify
+                  Lab automatically pulls every missing play since your <code>.zip</code> ended and merges it into your
+                  complete Year-Filterable timeline.
+                </p>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3.5 text-[11px] text-slate-300 space-y-1.5">
+                  <div className="font-semibold text-emerald-300">One-time 2-minute setup:</div>
+                  <div>
+                    1. Create a free account at{' '}
+                    <a
+                      href="https://www.last.fm/join"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-300 underline"
+                    >
+                      last.fm/join
+                    </a>
+                    , then open{' '}
+                    <a
+                      href="https://www.last.fm/settings/applications"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-300 underline"
+                    >
+                      last.fm/settings/applications
+                    </a>{' '}
+                    and click <strong>Connect</strong> next to <strong>Spotify Scrobbling</strong>.
+                  </div>
+                  <div>
+                    2. Create a free read-only API key at{' '}
+                    <a
+                      href="https://www.last.fm/api/account/create"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-emerald-300 underline"
+                    >
+                      last.fm/api/account/create
+                    </a>{' '}
+                    (Application name: <code>Spotify Lab</code>, leave Callback URL blank) and copy the{' '}
+                    <strong>API key</strong>.
+                  </div>
+                  <div>
+                    3. Paste your <strong>Last.fm Username</strong> and <strong>API key</strong> below (saved strictly
+                    in your browser).
+                  </div>
                 </div>
-                <div>
-                  2. Set <strong>Redirect URI</strong> to:{' '}
-                  <code className="text-amber-300">{getSpotifyRedirectUri()}</code>
-                </div>
-                <div>3. Check <strong>Web API</strong>, save, and paste your <strong>Client ID</strong> below (stays only in your browser).</div>
+
+                <form onSubmit={handleConnectLastFm} className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                      Last.fm Username
+                    </label>
+                    <input
+                      type="text"
+                      value={lastfmUserInput}
+                      onChange={(e) => setLastfmUserInput(e.target.value)}
+                      placeholder="e.g. joelsanto"
+                      className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                      Last.fm API Key
+                    </label>
+                    <input
+                      type="text"
+                      value={lastfmKeyInput}
+                      onChange={(e) => setLastfmKeyInput(e.target.value)}
+                      placeholder="Paste 32-character Last.fm API key..."
+                      className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none"
+                    />
+                  </div>
+
+                  {lastfmStatus && (
+                    <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">
+                      {lastfmStatus}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={syncingLastfm || !lastfmUserInput.trim() || !lastfmKeyInput.trim()}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold hover:bg-emerald-300 disabled:opacity-40 cursor-pointer"
+                    >
+                      {syncingLastfm
+                        ? 'Syncing 24/7 Log...'
+                        : lastfmConfig
+                          ? '↻ Save & Sync 24/7 Log Now'
+                          : 'Connect & Sync 24/7 Log →'}
+                    </button>
+                    {lastfmConfig && (
+                      <button
+                        type="button"
+                        onClick={handleDisconnectLastFm}
+                        className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-300 hover:text-rose-300 cursor-pointer"
+                      >
+                        Disconnect
+                      </button>
+                    )}
+                  </div>
+                </form>
               </div>
 
-              <div>
-                <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1.5">
-                  Spotify Client ID
-                </label>
-                <input
-                  type="text"
-                  value={clientId}
-                  onChange={(e) => setClientId(e.target.value)}
-                  placeholder="Paste Client ID from Spotify Developer Dashboard..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#5EEAD4] focus:outline-none"
-                />
-              </div>
-
-              {liveStatus && (
-                <div className="rounded-xl border border-teal-400/25 bg-teal-500/10 px-3.5 py-2 text-xs text-teal-200">
-                  {liveStatus}
+              {/* CARD B: OPTIONAL DIRECT SPOTIFY PKCE OAUTH 2.0 (FOR PLAYLIST EXPORT) */}
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-6 space-y-4">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Optional · Direct Spotify API
+                  </div>
+                  <h2 className="text-sm font-semibold text-white mt-0.5">
+                    Direct Spotify Connection (Playlist Export &amp; Last 50 Plays)
+                  </h2>
                 </div>
-              )}
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Optional browser-only Spotify OAuth 2.0 connection. Useful if you want{' '}
+                  <strong>1-click Private Playlist Export</strong> from the Playlist Staging tab or direct live playback
+                  detection from Spotify&apos;s API.
+                </p>
 
-              <div className="flex flex-wrap gap-2">
-                {!auth ? (
-                  <button
-                    type="button"
-                    disabled={!clientId.trim()}
-                    onClick={() => startSpotifyPkceLogin(clientId)}
-                    className="px-4 py-2.5 rounded-xl bg-[#5EEAD4] text-slate-950 text-xs font-bold hover:bg-teal-300 disabled:opacity-40 cursor-pointer"
-                  >
-                    Connect Live Spotify Account →
-                  </button>
-                ) : (
-                  <>
+                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-[11px] text-slate-300 space-y-1.5">
+                  <div className="font-semibold text-[#5EEAD4]">Optional Spotify App Setup:</div>
+                  <div>
+                    1. Open{' '}
+                    <a
+                      href="https://developer.spotify.com/dashboard"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[#5EEAD4] underline"
+                    >
+                      developer.spotify.com/dashboard
+                    </a>{' '}
+                    and click <strong>Create App</strong>.
+                  </div>
+                  <div>
+                    2. Set <strong>Redirect URI</strong> to:{' '}
+                    <code className="text-amber-300">{getSpotifyRedirectUri()}</code>
+                  </div>
+                  <div>
+                    3. Check <strong>Web API</strong>, save, and paste your <strong>Client ID</strong> below.
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                    Spotify Client ID
+                  </label>
+                  <input
+                    type="text"
+                    value={clientId}
+                    onChange={(e) => setClientId(e.target.value)}
+                    placeholder="Paste Client ID from Spotify Developer Dashboard..."
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-[#5EEAD4] focus:outline-none"
+                  />
+                </div>
+
+                {liveStatus && (
+                  <div className="rounded-xl border border-teal-400/25 bg-teal-500/10 px-3.5 py-2 text-xs text-teal-200">
+                    {liveStatus}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {!auth ? (
                     <button
                       type="button"
-                      disabled={syncingLive}
-                      onClick={runLiveSync}
+                      disabled={!clientId.trim()}
+                      onClick={() => startSpotifyPkceLogin(clientId)}
                       className="px-4 py-2.5 rounded-xl bg-[#5EEAD4] text-slate-950 text-xs font-bold hover:bg-teal-300 disabled:opacity-40 cursor-pointer"
                     >
-                      {syncingLive ? 'Syncing...' : '↻ Sync Recent 50 Plays Now'}
+                      Connect Spotify Account →
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearSpotifyAuth();
-                        setAuth(null);
-                        setProfile(null);
-                        setNowPlaying(null);
-                        setRecentItems([]);
-                        setLiveStatus('Disconnected Spotify session.');
-                      }}
-                      className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-300 hover:text-rose-300 cursor-pointer"
-                    >
-                      Disconnect
-                    </button>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={syncingLive}
+                        onClick={runLiveSync}
+                        className="px-4 py-2.5 rounded-xl bg-[#5EEAD4] text-slate-950 text-xs font-bold hover:bg-teal-300 disabled:opacity-40 cursor-pointer"
+                      >
+                        {syncingLive ? 'Syncing...' : '↻ Sync Recent 50 Plays'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearSpotifyAuth();
+                          setAuth(null);
+                          setProfile(null);
+                          setNowPlaying(null);
+                          setRecentItems([]);
+                          setLiveStatus('Disconnected Spotify session.');
+                        }}
+                        className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-300 hover:text-rose-300 cursor-pointer"
+                      >
+                        Disconnect
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                <strong>Note on 24/7 background recording:</strong> Spotify&apos;s API exposes your last 50 played
-                tracks at a time. Opening Spotify Lab once every ~1–2 days captures everything automatically! If you
-                later want 100% hands-off 24/7 recording while your browser is closed, we can wire a tiny free Vercel
-                Cron job or Last.fm scrobble bridge.
-              </p>
             </div>
 
+            {/* Unified Recently Synced Live Feed */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-6 space-y-3">
               <h2 className="text-sm font-semibold text-white">
-                Recently Played Live Feed ({recentItems.length})
+                Recently Synced Live Plays ({unifiedFeed.length})
               </h2>
-              {recentItems.length === 0 ? (
+              {unifiedFeed.length === 0 ? (
                 <p className="text-xs text-slate-500 italic">
-                  Connect your Spotify account on the left to see your live listening stream and auto-merge new plays
-                  into your history.
+                  Connect your 24/7 Last.fm Auto-Log above (or Spotify PKCE) to see your live listening stream and
+                  auto-merge every new play into your permanent timeline.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-800/80 max-h-[420px] overflow-y-auto text-xs">
-                  {recentItems.map((it) => (
-                    <div key={it.played_at} className="py-2 flex items-center justify-between gap-3">
+                <div className="divide-y divide-slate-800/80 max-h-[380px] overflow-y-auto text-xs">
+                  {unifiedFeed.map((it) => (
+                    <div key={it.key} className="py-2 flex items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="font-medium text-slate-100 truncate">{it.track?.name}</div>
-                        <div className="text-[11px] text-slate-400 truncate">
-                          {it.track?.artists?.map((a) => a.name).join(', ')}
-                        </div>
+                        <div className="font-medium text-slate-100 truncate">{it.track}</div>
+                        <div className="text-[11px] text-slate-400 truncate">{it.artist}</div>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-500 shrink-0">
-                        {new Date(it.played_at).toLocaleString([], {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="rounded px-1.5 py-0.5 text-[9px] font-mono bg-slate-800 text-slate-400">
+                          {it.source}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-500">
+                          {new Date(it.playedAt).toLocaleString([], {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </div>

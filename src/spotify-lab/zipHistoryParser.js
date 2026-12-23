@@ -1,20 +1,21 @@
 /* ============================================================================
-   SPOTIFY LAB — 100% CLIENT-SIDE ZIP + JSON DEEP ANALYTICS & LIVE MERGE
+   SPOTIFY LAB — 100% CLIENT-SIDE ZIP + JSON DEEP ANALYTICS (SCHEMA v3)
    - Parses Spotify Extended Streaming History `.zip` or `.json` files in memory
      (pure-JS PKZIP Central Directory + `DecompressionStream('deflate-raw')`)
    - Strips sensitive metadata (`ip_addr`, user agent) completely!
-   - Computes rich analytics: Top Tracks, Top Concept Albums, Duration-Weighted
-     Artists, Artist Yearly Arcs, Listening Streaks, Peak Day, Day-of-Week
-     Rhythm, Completion vs Skip %, Shuffle %, Platforms & Discovery per Year!
-   - Supports live deduplicated merging of Spotify `/me/player/recently-played`
-     streams right into the IndexedDB history!
+   - Full **Per-Year Breakdown** (`byYear` on tracks/albums/hours/weekdays/
+     streaks/platforms) so clicking ANY year (`All Time | 2026 | 2025 | ...`)
+     instantly recomputes EVERY chart, KPI, Top Artists, Songs & Albums!
+   - Supports deduplicated live merging from BOTH:
+     1. **Last.fm 24/7 Scrobbler** (`mergeLastFmScrobbles`) — unlimited history!
+     2. **Spotify PKCE Recently Played** (`mergeLiveRecentlyPlayed`) — exact ms!
    ============================================================================ */
 
 const IDB_NAME = 'joel-spotify-lab-v1';
 const IDB_STORE = 'datasets';
 const IDB_KEY = 'extended-history';
 
-export const SPOTIFY_SCHEMA_VERSION = 2;
+export const SPOTIFY_SCHEMA_VERSION = 3;
 
 async function inflateRawBytes(compressedBytes) {
   const ds = new DecompressionStream('deflate-raw');
@@ -104,6 +105,8 @@ function normalizePlatform(raw) {
   if (s.includes('os x') || s.includes('mac')) return 'macOS';
   if (s.includes('web')) return 'Web';
   if (s.includes('sonos') || s.includes('cast') || s.includes('tv')) return 'Speaker / TV';
+  if (s.includes('last.fm')) return 'Last.fm 24/7';
+  if (s.includes('spotify live')) return 'Spotify Live';
   return 'Other';
 }
 
@@ -145,6 +148,31 @@ function computeStreakStats(dayMsMap) {
   };
 }
 
+function makeEmptyYearBucket() {
+  return {
+    hourlyMs: Array.from({ length: 24 }, () => 0),
+    weekdayMs: Array.from({ length: 7 }, () => 0),
+    dayMs: new Map(),
+    platformMs: new Map(),
+    rawPlays: 0,
+    completed: 0,
+    shuffle: 0,
+    skips: 0,
+    events: 0,
+    totalMs: 0,
+  };
+}
+
+function finalizePlatforms(map, totalMs) {
+  return Array.from(map.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, ms]) => ({
+      name,
+      hours: +(ms / 3600000).toFixed(1),
+      pct: Math.round((ms / Math.max(1, totalMs)) * 100),
+    }));
+}
+
 export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   const files = Array.from(fileList || []);
   const jsonPayloads = [];
@@ -170,10 +198,11 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   const trackMap = new Map();
   const albumMap = new Map();
   const artistFirstYear = new Map();
-  const artistYearMs = new Map(); // artist -> Map<year, ms>
+  const artistYearMs = new Map();
   const hourlyMs = Array.from({ length: 24 }, () => 0);
-  const weekdayMs = Array.from({ length: 7 }, () => 0); // 0=Mon..6=Sun
+  const weekdayMs = Array.from({ length: 7 }, () => 0);
   const yearlyMap = new Map();
+  const yearDetailsMap = new Map();
   const dayMsMap = new Map();
   const platformMsMap = new Map();
 
@@ -185,6 +214,15 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   let shuffleCount = 0;
   let filesParsed = 0;
   let latestTimestamp = '';
+
+  const getYearDetail = (yr) => {
+    let yd = yearDetailsMap.get(yr);
+    if (!yd) {
+      yd = makeEmptyYearBucket();
+      yearDetailsMap.set(yr, yd);
+    }
+    return yd;
+  };
 
   for (let idx = 0; idx < jsonPayloads.length; idx += 1) {
     const item = jsonPayloads[idx];
@@ -207,53 +245,80 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
       if (!artist || !track) continue;
 
       fileHadAudio = true;
-      totalRawPlays += 1;
-      const skipped = Boolean(row.skipped) || row.reason_end === 'fwdbtn' || (ms > 0 && ms < 30000);
-      if (skipped) totalSkips += 1;
-      if (row.reason_end === 'trackdone' || (!skipped && ms >= 30000)) completedCount += 1;
-      if (row.shuffle) shuffleCount += 1;
-
-      if (ms < 15000) continue;
-
-      totalEvents += 1;
-      totalMsAll += ms;
-
-      const plat = normalizePlatform(row.platform);
-      platformMsMap.set(plat, (platformMsMap.get(plat) || 0) + ms);
-
       const tsRaw = row.ts || row.endTime || '';
-      if (tsRaw && tsRaw > latestTimestamp) latestTimestamp = tsRaw;
-
       let hour = 18;
       let year = null;
+      let wd = 0;
+      let isoDay = '';
       if (tsRaw) {
         const dt = new Date(tsRaw);
         if (!Number.isNaN(dt.getTime())) {
           hour = dt.getHours();
           year = dt.getFullYear();
-          const wd = (dt.getDay() + 6) % 7; // Mon=0 .. Sun=6
-          weekdayMs[wd] += ms;
-          const isoDay = dt.toISOString().slice(0, 10);
-          dayMsMap.set(isoDay, (dayMsMap.get(isoDay) || 0) + ms);
+          wd = (dt.getDay() + 6) % 7;
+          isoDay = dt.toISOString().slice(0, 10);
         }
       }
-      hourlyMs[hour] += ms;
+      const validYear = year && year >= 2006 && year <= 2035 ? year : null;
+      const yd = validYear ? getYearDetail(validYear) : null;
 
-      if (year && year >= 2006 && year <= 2035) {
-        const yEntry = yearlyMap.get(year) || { year, ms: 0, plays: 0, newArtists: 0 };
+      totalRawPlays += 1;
+      if (yd) yd.rawPlays += 1;
+
+      const skipped = Boolean(row.skipped) || row.reason_end === 'fwdbtn' || (ms > 0 && ms < 30000);
+      if (skipped) {
+        totalSkips += 1;
+        if (yd) yd.skips += 1;
+      }
+      if (row.reason_end === 'trackdone' || (!skipped && ms >= 30000)) {
+        completedCount += 1;
+        if (yd) yd.completed += 1;
+      }
+      if (row.shuffle) {
+        shuffleCount += 1;
+        if (yd) yd.shuffle += 1;
+      }
+
+      if (ms < 15000) continue;
+
+      totalEvents += 1;
+      totalMsAll += ms;
+      if (tsRaw && tsRaw > latestTimestamp) latestTimestamp = tsRaw;
+
+      const plat = normalizePlatform(row.platform);
+      platformMsMap.set(plat, (platformMsMap.get(plat) || 0) + ms);
+      hourlyMs[hour] += ms;
+      if (isoDay) {
+        weekdayMs[wd] += ms;
+        dayMsMap.set(isoDay, (dayMsMap.get(isoDay) || 0) + ms);
+      }
+
+      if (yd) {
+        yd.events += 1;
+        yd.totalMs += ms;
+        yd.hourlyMs[hour] += ms;
+        if (isoDay) {
+          yd.weekdayMs[wd] += ms;
+          yd.dayMs.set(isoDay, (yd.dayMs.get(isoDay) || 0) + ms);
+        }
+        yd.platformMs.set(plat, (yd.platformMs.get(plat) || 0) + ms);
+      }
+
+      if (validYear) {
+        const yEntry = yearlyMap.get(validYear) || { year: validYear, ms: 0, plays: 0, newArtists: 0 };
         yEntry.ms += ms;
         yEntry.plays += 1;
-        yearlyMap.set(year, yEntry);
+        yearlyMap.set(validYear, yEntry);
 
         const prevFirst = artistFirstYear.get(artist);
-        if (!prevFirst || year < prevFirst) artistFirstYear.set(artist, year);
+        if (!prevFirst || validYear < prevFirst) artistFirstYear.set(artist, validYear);
 
         let aym = artistYearMs.get(artist);
         if (!aym) {
           aym = new Map();
           artistYearMs.set(artist, aym);
         }
-        aym.set(year, (aym.get(year) || 0) + ms);
+        aym.set(validYear, (aym.get(validYear) || 0) + ms);
       }
 
       const album = row.master_metadata_album_album_name || '';
@@ -269,9 +334,9 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
       }
 
       const key = `${artist}|||${track}`;
-      const existing = trackMap.get(key);
+      let existing = trackMap.get(key);
       if (!existing) {
-        trackMap.set(key, {
+        existing = {
           artist,
           track,
           album,
@@ -281,9 +346,11 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
           plays: 1,
           skips: skipped ? 1 : 0,
           hour,
-          firstYear: year || null,
-          lastYear: year || null,
-        });
+          firstYear: validYear,
+          lastYear: validYear,
+          byYear: {},
+        };
+        trackMap.set(key, existing);
       } else {
         existing.plays += 1;
         existing.totalMs += ms;
@@ -291,10 +358,19 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
         existing.genre = existing.ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
         if (skipped) existing.skips += 1;
         if (!existing.album && album) existing.album = album;
-        if (year) {
-          if (!existing.firstYear || year < existing.firstYear) existing.firstYear = year;
-          if (!existing.lastYear || year > existing.lastYear) existing.lastYear = year;
+        if (validYear) {
+          if (!existing.firstYear || validYear < existing.firstYear) existing.firstYear = validYear;
+          if (!existing.lastYear || validYear > existing.lastYear) existing.lastYear = validYear;
         }
+      }
+
+      if (validYear) {
+        const yk = String(validYear);
+        const yb = existing.byYear[yk] || { ms: 0, plays: 0, skips: 0 };
+        yb.ms += ms;
+        yb.plays += 1;
+        if (skipped) yb.skips += 1;
+        existing.byYear[yk] = yb;
       }
     }
 
@@ -306,7 +382,6 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     throw new Error('No valid Spotify audio listening entries were found.');
   }
 
-  // Attribute each artist's discovery year to `yearlyMap`
   for (const fy of artistFirstYear.values()) {
     const ye = yearlyMap.get(fy);
     if (ye) ye.newArtists += 1;
@@ -321,6 +396,26 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
       newArtists: y.newArtists,
     }));
 
+  // Build compact per-year detail slices for instant Year Filtering!
+  const yearDetails = {};
+  for (const [yr, yd] of yearDetailsMap.entries()) {
+    const st = computeStreakStats(yd.dayMs);
+    yearDetails[String(yr)] = {
+      hourlyMs: yd.hourlyMs,
+      weekdayMs: yd.weekdayMs,
+      platforms: finalizePlatforms(yd.platformMs, yd.totalMs),
+      totalHours: +(yd.totalMs / 3600000).toFixed(1),
+      totalEvents: yd.events,
+      totalSkips: yd.skips,
+      completionRate: Math.round((yd.completed / Math.max(1, yd.rawPlays)) * 100),
+      shuffleRate: Math.round((yd.shuffle / Math.max(1, yd.rawPlays)) * 100),
+      avgTrackMin: +(yd.totalMs / Math.max(1, yd.events) / 60000).toFixed(1),
+      longestStreak: st.longestStreak,
+      activeDays: st.activeDays,
+      peakDay: st.peakDay,
+    };
+  }
+
   const albums = Array.from(albumMap.values())
     .sort((a, b) => b.totalMs - a.totalMs)
     .slice(0, 40)
@@ -331,7 +426,6 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
       plays: a.plays,
     }));
 
-  // Keep yearly arcs for the top 45 artists by total hours so Artist Deep-Dive is instant!
   const artistTotals = Array.from(artistYearMs.entries())
     .map(([artist, ym]) => {
       let tot = 0;
@@ -339,7 +433,7 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
       return { artist, tot, ym };
     })
     .sort((a, b) => b.tot - a.tot)
-    .slice(0, 45);
+    .slice(0, 60);
 
   const artistArcs = {};
   for (const item of artistTotals) {
@@ -351,14 +445,7 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     };
   }
 
-  const platforms = Array.from(platformMsMap.entries())
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, ms]) => ({
-      name,
-      hours: +(ms / 3600000).toFixed(1),
-      pct: Math.round((ms / Math.max(1, totalMsAll)) * 100),
-    }));
-
+  const platforms = finalizePlatforms(platformMsMap, totalMsAll);
   const streaks = computeStreakStats(dayMsMap);
   const yearRange =
     yearly.length >= 2
@@ -375,6 +462,7 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     hourlyMs,
     weekdayMs,
     yearly,
+    yearDetails,
     platforms,
     liveSeenTimestamps: [],
     meta: {
@@ -399,50 +487,64 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
 }
 
 /**
- * Merges live plays fetched from Spotify `GET /v1/me/player/recently-played`
- * directly into an existing dataset (deduplicated by `played_at` timestamp!).
+ * Unified deduplicated live event merger used by BOTH Last.fm 24/7 Scrobble Sync
+ * AND Spotify PKCE Recently Played! Updates `tracks`, `byYear`, `yearly`,
+ * `yearDetails`, `hourlyMs`, `weekdayMs`, and `meta` cleanly!
  */
-export function mergeLiveRecentlyPlayed(dataset, liveItems) {
-  if (!dataset || !Array.isArray(liveItems) || liveItems.length === 0) {
+export function mergeLivePlayEvents(dataset, normalizedEvents) {
+  if (!dataset || !Array.isArray(normalizedEvents) || normalizedEvents.length === 0) {
     return { dataset, added: 0 };
   }
 
   const seen = new Set(dataset.liveSeenTimestamps || []);
   const latestExport = dataset.meta?.latestTimestamp || '';
+  const latestExportMs = latestExport ? Date.parse(latestExport) : NaN;
 
   const trackMap = new Map();
   for (const t of dataset.tracks || []) {
-    trackMap.set(`${t.artist}|||${t.track}`, { ...t });
+    trackMap.set(`${t.artist.toLowerCase()}|||${t.track.toLowerCase()}`, {
+      ...t,
+      byYear: { ...(t.byYear || {}) },
+    });
   }
+
   const hourlyMs = [...(dataset.hourlyMs || Array.from({ length: 24 }, () => 0))];
   const weekdayMs = [...(dataset.weekdayMs || Array.from({ length: 7 }, () => 0))];
   const yearlyMap = new Map();
   for (const y of dataset.yearly || []) {
     yearlyMap.set(y.year, { ...y, ms: Math.round(y.hours * 3600000) });
   }
+  const yearDetails = { ...(dataset.yearDetails || {}) };
 
   let added = 0;
   let addedMs = 0;
+  let newestTs = dataset.meta?.lastLiveEventTs || latestExport || '';
 
-  for (const item of liveItems) {
-    const playedAt = item?.played_at;
-    const tr = item?.track;
-    if (!playedAt || !tr || !tr.name || !tr.artists?.[0]?.name) continue;
-    if (seen.has(playedAt)) continue;
-    if (latestExport && playedAt <= latestExport) continue;
+  for (const ev of normalizedEvents) {
+    if (!ev?.playedAt || !ev.artist || !ev.track) continue;
+    // Deduplicate by exact playedAt ISO string (rounded to nearest minute key for cross-source safety)
+    const dedupeKey = `${ev.playedAt.slice(0, 16)}|${ev.artist.toLowerCase()}|${ev.track.toLowerCase()}`;
+    if (seen.has(dedupeKey) || seen.has(ev.playedAt)) continue;
+    const evMs = Date.parse(ev.playedAt);
+    if (!Number.isNaN(latestExportMs) && !Number.isNaN(evMs) && evMs <= latestExportMs) continue;
 
-    seen.add(playedAt);
+    seen.add(dedupeKey);
     added += 1;
-    const ms = Number(tr.duration_ms || 180000);
+    if (!newestTs || (!Number.isNaN(evMs) && (Number.isNaN(Date.parse(newestTs)) || evMs > Date.parse(newestTs)))) {
+      newestTs = ev.playedAt;
+    }
+
+    const lookupKey = `${ev.artist.toLowerCase()}|||${ev.track.toLowerCase()}`;
+    const existing = trackMap.get(lookupKey);
+    // Use exact `durationMs` if provided (Spotify API), else match known duration from library, else 3.8 min
+    const ms = Number(ev.durationMs) || (existing?.ms > 20000 ? existing.ms : 228000);
     addedMs += ms;
 
-    const artist = tr.artists[0].name;
-    const track = tr.name;
-    const album = tr.album?.name || '';
-    const dt = new Date(playedAt);
+    const dt = new Date(ev.playedAt);
     const hour = Number.isNaN(dt.getTime()) ? 18 : dt.getHours();
     const year = Number.isNaN(dt.getTime()) ? new Date().getFullYear() : dt.getFullYear();
     const wd = Number.isNaN(dt.getTime()) ? 0 : (dt.getDay() + 6) % 7;
+    const yk = String(year);
 
     hourlyMs[hour] += ms;
     weekdayMs[wd] += ms;
@@ -452,13 +554,40 @@ export function mergeLiveRecentlyPlayed(dataset, liveItems) {
     ye.plays += 1;
     yearlyMap.set(year, ye);
 
-    const key = `${artist}|||${track}`;
-    const existing = trackMap.get(key);
+    // Update per-year slice cleanly!
+    const prevYd = yearDetails[yk] || {
+      hourlyMs: Array.from({ length: 24 }, () => 0),
+      weekdayMs: Array.from({ length: 7 }, () => 0),
+      platforms: [],
+      totalHours: 0,
+      totalEvents: 0,
+      totalSkips: 0,
+      completionRate: 100,
+      shuffleRate: 0,
+      avgTrackMin: 3.8,
+      longestStreak: 1,
+      activeDays: 1,
+      peakDay: null,
+    };
+    const nextEvents = prevYd.totalEvents + 1;
+    const nextHours = +(prevYd.totalHours + ms / 3600000).toFixed(1);
+    const nextYd = {
+      ...prevYd,
+      hourlyMs: [...prevYd.hourlyMs],
+      weekdayMs: [...prevYd.weekdayMs],
+      totalEvents: nextEvents,
+      totalHours: nextHours,
+      avgTrackMin: +((nextHours * 60) / Math.max(1, nextEvents)).toFixed(1),
+    };
+    nextYd.hourlyMs[hour] += ms;
+    nextYd.weekdayMs[wd] += ms;
+    yearDetails[yk] = nextYd;
+
     if (!existing) {
-      trackMap.set(key, {
-        artist,
-        track,
-        album,
+      trackMap.set(lookupKey, {
+        artist: ev.artist,
+        track: ev.track,
+        album: ev.album || '',
         genre: ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
         ms,
         totalMs: ms,
@@ -467,12 +596,16 @@ export function mergeLiveRecentlyPlayed(dataset, liveItems) {
         hour,
         firstYear: year,
         lastYear: year,
+        byYear: { [yk]: { ms, plays: 1, skips: 0 } },
       });
     } else {
       existing.plays += 1;
       existing.totalMs += ms;
       existing.ms = Math.round(existing.totalMs / existing.plays);
       existing.lastYear = Math.max(existing.lastYear || year, year);
+      if (!existing.album && ev.album) existing.album = ev.album;
+      const yb = existing.byYear[yk] || { ms: 0, plays: 0, skips: 0 };
+      existing.byYear[yk] = { ms: yb.ms + ms, plays: yb.plays + 1, skips: yb.skips };
     }
   }
 
@@ -488,24 +621,60 @@ export function mergeLiveRecentlyPlayed(dataset, liveItems) {
       newArtists: y.newArtists || 0,
     }));
 
+  const yearRange =
+    nextYearly.length >= 2
+      ? `${nextYearly[0].year}–${nextYearly[nextYearly.length - 1].year}`
+      : dataset.meta?.yearRange || 'Custom';
+
   const nextDataset = {
     ...dataset,
     tracks: nextTracks,
     hourlyMs,
     weekdayMs,
     yearly: nextYearly,
-    liveSeenTimestamps: Array.from(seen).slice(-500),
+    yearDetails,
+    liveSeenTimestamps: Array.from(seen).slice(-8000),
     meta: {
       ...(dataset.meta || {}),
       totalEvents: (dataset.meta?.totalEvents || 0) + added,
       totalHours: +((dataset.meta?.totalHours || 0) + addedMs / 3600000).toFixed(1),
       uniqueTracks: nextTracks.length,
+      yearRange,
       liveSyncedCount: (dataset.meta?.liveSyncedCount || 0) + added,
+      lastLiveEventTs: newestTs,
       lastLiveSync: new Date().toISOString(),
     },
   };
 
   return { dataset: nextDataset, added };
+}
+
+export function mergeLiveRecentlyPlayed(dataset, liveItems) {
+  const events = (liveItems || [])
+    .filter((it) => it?.played_at && it?.track?.name && it?.track?.artists?.[0]?.name)
+    .map((it) => ({
+      playedAt: it.played_at,
+      artist: it.track.artists[0].name,
+      track: it.track.name,
+      album: it.track.album?.name || '',
+      durationMs: Number(it.track.duration_ms || 0),
+      source: 'Spotify Live',
+    }));
+  return mergeLivePlayEvents(dataset, events);
+}
+
+export function mergeLastFmScrobbles(dataset, scrobbles) {
+  const events = (scrobbles || [])
+    .filter((sc) => sc?.playedAt && sc.artist && sc.track)
+    .map((sc) => ({
+      playedAt: sc.playedAt,
+      artist: sc.artist,
+      track: sc.track,
+      album: sc.album || '',
+      durationMs: 0, // Automatically matched to library track length (or 3.8 min fallback)!
+      source: 'Last.fm 24/7',
+    }));
+  return mergeLivePlayEvents(dataset, events);
 }
 
 function openSpotifyDb() {

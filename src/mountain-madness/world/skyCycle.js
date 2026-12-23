@@ -54,10 +54,6 @@ function smoothstep01(t) {
   return x * x * (3 - 2 * x);
 }
 
-function lerpCol(a, b, t, out) {
-  return out.copy(a).lerp(b, smoothstep01(t));
-}
-
 /**
  * Builds an organic, vertex-colored, snow-capped distant alpine mountain peak
  * (varied multi-ridge silhouette + natural snow-line draping down upper crags).
@@ -269,64 +265,212 @@ export function buildMountainSky(scene) {
   rimLight.position.set(-75, 75, -65);
   scene.add(rimLight);
 
-  const P = {
-    sunrise: {
-      top: new THREE.Color('#3b3a72'),
+  // Continuous periodic keyframes around [0, 1] for ultra-smooth C1 transitions:
+  // Deep Night -> Pre-Dawn -> Alpine Sunrise -> Morning -> High Day -> Golden Hour -> Sunset -> Blue-Hour Dusk -> Deep Night
+  const KEYFRAMES = [
+    {
+      p: 0.0,
+      top: new THREE.Color('#050816'),
+      mid: new THREE.Color('#101736'),
+      hor: new THREE.Color('#23204f'),
+      mist: new THREE.Color('#111730'),
+      sun: new THREE.Color('#93c5fd'),
+      fog: new THREE.Color('#121832'),
+      peak: new THREE.Color('#445486'),
+      rim: new THREE.Color('#6366f1'),
+      sunInt: 0.66,
+      hemiInt: 0.45,
+      rimInt: 0.34,
+      starOp: 0.96,
+      moonOp: 0.95,
+      glowStr: 0.12,
+    },
+    {
+      p: 0.032,
+      top: new THREE.Color('#1b1d4a'),
+      mid: new THREE.Color('#6b3b7c'),
+      hor: new THREE.Color('#f4978e'),
+      mist: new THREE.Color('#62476b'),
+      sun: new THREE.Color('#fda4af'),
+      fog: new THREE.Color('#6d4b6e'),
+      peak: new THREE.Color('#b086a2'),
+      rim: new THREE.Color('#f472b6'),
+      sunInt: 0.55,
+      hemiInt: 0.58,
+      rimInt: 0.44,
+      starOp: 0.48,
+      moonOp: 0.42,
+      glowStr: 0.72,
+    },
+    {
+      p: 0.072,
+      top: new THREE.Color('#354482'),
       mid: new THREE.Color('#f472b6'),
       hor: new THREE.Color('#fed7aa'),
       mist: new THREE.Color('#c89bb4'),
       sun: new THREE.Color('#ffedd5'),
       fog: new THREE.Color('#e8b8c8'),
       peak: new THREE.Color('#ffe0d2'),
+      rim: new THREE.Color('#fbcfe8'),
+      sunInt: 1.38,
+      hemiInt: 0.86,
+      rimInt: 0.54,
+      starOp: 0.04,
+      moonOp: 0.04,
+      glowStr: 1.24,
     },
-    day: {
-      top: new THREE.Color('#1d4ed8'),
+    {
+      p: 0.135,
+      top: new THREE.Color('#2563eb'),
       mid: new THREE.Color('#7dd3fc'),
+      hor: new THREE.Color('#e0f2fe'),
+      mist: new THREE.Color('#97c4da'),
+      sun: new THREE.Color('#fffbeb'),
+      fog: new THREE.Color('#cceafa'),
+      peak: new THREE.Color('#f2f7ff'),
+      rim: new THREE.Color('#bae6fd'),
+      sunInt: 1.98,
+      hemiInt: 1.08,
+      rimInt: 0.48,
+      starOp: 0.0,
+      moonOp: 0.0,
+      glowStr: 0.96,
+    },
+    {
+      p: 0.36,
+      top: new THREE.Color('#1d4ed8'),
+      mid: new THREE.Color('#67c8f8'),
       hor: new THREE.Color('#dff4ff'),
       mist: new THREE.Color('#8cbcd4'),
-      sun: new THREE.Color('#fffbeb'),
+      sun: new THREE.Color('#fffef5'),
       fog: new THREE.Color('#c5e8fa'),
-      peak: new THREE.Color('#f0f6ff'),
+      peak: new THREE.Color('#f5f9ff'),
+      rim: new THREE.Color('#e0f2fe'),
+      sunInt: 2.22,
+      hemiInt: 1.22,
+      rimInt: 0.46,
+      starOp: 0.0,
+      moonOp: 0.0,
+      glowStr: 0.88,
     },
-    sunset: {
+    {
+      p: 0.565,
+      top: new THREE.Color('#2855b8'),
+      mid: new THREE.Color('#93c5fd'),
+      hor: new THREE.Color('#fde68a'),
+      mist: new THREE.Color('#b6b2b0'),
+      sun: new THREE.Color('#fef08a'),
+      fog: new THREE.Color('#dfd5c8'),
+      peak: new THREE.Color('#fff1dc'),
+      rim: new THREE.Color('#fde68a'),
+      sunInt: 1.95,
+      hemiInt: 1.05,
+      rimInt: 0.54,
+      starOp: 0.0,
+      moonOp: 0.0,
+      glowStr: 1.12,
+    },
+    {
+      p: 0.675,
       top: new THREE.Color('#312e81'),
       mid: new THREE.Color('#fb7185'),
       hor: new THREE.Color('#fbbf24'),
       mist: new THREE.Color('#b67892'),
       sun: new THREE.Color('#fde047'),
-      fog: new THREE.Color('#e89e92'),
+      fog: new THREE.Color('#e59b8f'),
       peak: new THREE.Color('#ffd3c0'),
+      rim: new THREE.Color('#fb7185'),
+      sunInt: 1.32,
+      hemiInt: 0.82,
+      rimInt: 0.62,
+      starOp: 0.14,
+      moonOp: 0.12,
+      glowStr: 1.38,
     },
-    night: {
-      top: new THREE.Color('#060918'),
-      mid: new THREE.Color('#131938'),
-      hor: new THREE.Color('#272252'),
-      mist: new THREE.Color('#131933'),
-      sun: new THREE.Color('#a5b4fc'),
-      fog: new THREE.Color('#141a34'),
-      peak: new THREE.Color('#47568a'),
+    {
+      p: 0.748,
+      top: new THREE.Color('#161642'),
+      mid: new THREE.Color('#5a2d6b'),
+      hor: new THREE.Color('#b85d79'),
+      mist: new THREE.Color('#3b2c52'),
+      sun: new THREE.Color('#f9a8d4'),
+      fog: new THREE.Color('#423058'),
+      peak: new THREE.Color('#806694'),
+      rim: new THREE.Color('#c084fc'),
+      sunInt: 0.52,
+      hemiInt: 0.55,
+      rimInt: 0.44,
+      starOp: 0.62,
+      moonOp: 0.58,
+      glowStr: 0.58,
     },
-    rainTint: new THREE.Color('#475569'),
-  };
+    {
+      p: 0.825,
+      top: new THREE.Color('#050816'),
+      mid: new THREE.Color('#101736'),
+      hor: new THREE.Color('#23204f'),
+      mist: new THREE.Color('#111730'),
+      sun: new THREE.Color('#93c5fd'),
+      fog: new THREE.Color('#121832'),
+      peak: new THREE.Color('#445486'),
+      rim: new THREE.Color('#6366f1'),
+      sunInt: 0.66,
+      hemiInt: 0.45,
+      rimInt: 0.34,
+      starOp: 0.96,
+      moonOp: 0.95,
+      glowStr: 0.12,
+    },
+  ];
+  const rainTint = new THREE.Color('#475569');
 
-  let cyclePos = 0.22;
+  let cyclePos = 0.24;
   let timeMode = 'auto';
   let rainBlend = 0;
 
   const MODE_TARGETS = {
-    sunrise: 0.045,
-    day: 0.34,
-    sunset: 0.705,
-    night: 0.88,
+    sunrise: 0.072,
+    day: 0.36,
+    sunset: 0.675,
+    night: 0.9,
   };
 
   const tmpFog = new THREE.Color();
   const tmpPeak = new THREE.Color();
+  const tmpRim = new THREE.Color();
+
+  function cosineEase(t) {
+    const x = Math.max(0, Math.min(1, t));
+    return 0.5 - 0.5 * Math.cos(x * Math.PI);
+  }
+
+  function sampleKeyframes(p) {
+    let idxA = KEYFRAMES.length - 1;
+    let idxB = 0;
+    let span = 1 - KEYFRAMES[idxA].p + KEYFRAMES[0].p;
+    let localT = 0;
+
+    for (let i = 0; i < KEYFRAMES.length - 1; i += 1) {
+      if (p >= KEYFRAMES[i].p && p <= KEYFRAMES[i + 1].p) {
+        idxA = i;
+        idxB = i + 1;
+        span = KEYFRAMES[idxB].p - KEYFRAMES[idxA].p;
+        localT = (p - KEYFRAMES[idxA].p) / Math.max(0.0001, span);
+        break;
+      }
+    }
+    if (idxB === 0) {
+      const distFromA = p >= KEYFRAMES[idxA].p ? p - KEYFRAMES[idxA].p : 1 - KEYFRAMES[idxA].p + p;
+      localT = distFromA / Math.max(0.0001, span);
+    }
+
+    return { a: KEYFRAMES[idxA], b: KEYFRAMES[idxB], k: cosineEase(localT) };
+  }
 
   function getPhaseLabel(p) {
-    if (p < 0.085) return 'Sunrise';
-    if (p < 0.651) return 'Day';
-    if (p < 0.755) return 'Sunset';
+    if (p >= 0.025 && p < 0.115) return 'Sunrise';
+    if (p >= 0.115 && p < 0.61) return 'Day';
+    if (p >= 0.61 && p < 0.77) return 'Sunset';
     return 'Night';
   }
 
@@ -334,111 +478,71 @@ export function buildMountainSky(scene) {
     if (timeMode === 'auto') {
       cyclePos = (cyclePos + dt / CYCLE_SECONDS) % 1;
     } else {
-      const target = MODE_TARGETS[timeMode] ?? 0.34;
+      const target = MODE_TARGETS[timeMode] ?? 0.36;
       let diff = target - cyclePos;
       if (diff > 0.5) diff -= 1;
       if (diff < -0.5) diff += 1;
-      cyclePos = (cyclePos + diff * Math.min(1, dt * 2.4) + 1) % 1;
+      // Smooth glide when switching presets (no jarring snap!)
+      cyclePos = (cyclePos + diff * Math.min(1, dt * 1.45) + 1) % 1;
     }
 
     // Smooth atmospheric rain blend
     const rainTarget = isRaining ? 1 : 0;
-    rainBlend += (rainTarget - rainBlend) * Math.min(1, dt * 1.8);
+    rainBlend += (rainTarget - rainBlend) * Math.min(1, dt * 1.6);
 
     const p = cyclePos;
-    let starOp = 0;
-    let moonOp = 0;
-    let glowStr = 1.0;
-    let sunX = 110;
-    let sunY = 145;
-    let sunZ = 85;
-    let sunInt = 2.05;
-    let hemiInt = 1.12;
+    const { a, b, k } = sampleKeyframes(p);
 
-    if (p < 0.085) {
-      const t = p / 0.085;
-      const from = t < 0.5 ? P.night : P.sunrise;
-      const to = t < 0.5 ? P.sunrise : P.day;
-      const k = t < 0.5 ? t * 2 : (t - 0.5) * 2;
-      lerpCol(from.top, to.top, k, skyUniforms.uTopColor.value);
-      lerpCol(from.mid, to.mid, k, skyUniforms.uMidColor.value);
-      lerpCol(from.hor, to.hor, k, skyUniforms.uHorizonColor.value);
-      lerpCol(from.mist, to.mist, k, skyUniforms.uGroundMistColor.value);
-      lerpCol(from.sun, to.sun, k, skyUniforms.uSunGlowColor.value);
-      lerpCol(from.fog, to.fog, k, tmpFog);
-      lerpCol(from.peak, to.peak, k, tmpPeak);
+    skyUniforms.uTopColor.value.copy(a.top).lerp(b.top, k);
+    skyUniforms.uMidColor.value.copy(a.mid).lerp(b.mid, k);
+    skyUniforms.uHorizonColor.value.copy(a.hor).lerp(b.hor, k);
+    skyUniforms.uGroundMistColor.value.copy(a.mist).lerp(b.mist, k);
+    skyUniforms.uSunGlowColor.value.copy(a.sun).lerp(b.sun, k);
+    tmpFog.copy(a.fog).lerp(b.fog, k);
+    tmpPeak.copy(a.peak).lerp(b.peak, k);
+    tmpRim.copy(a.rim).lerp(b.rim, k);
 
-      sunX = 150 - t * 35;
-      sunY = 26 + t * 70;
-      sunZ = -60 + t * 75;
-      sunInt = 0.85 + smoothstep01(t) * 1.2;
-      hemiInt = 0.55 + smoothstep01(t) * 0.57;
-      starOp = Math.max(0, 1 - t * 1.7);
-      moonOp = Math.max(0, 1 - t * 1.9);
-      glowStr = 1.25;
-    } else if (p < 0.651) {
-      const t = (p - 0.085) / (0.651 - 0.085);
-      skyUniforms.uTopColor.value.copy(P.day.top);
-      skyUniforms.uMidColor.value.copy(P.day.mid);
-      skyUniforms.uHorizonColor.value.copy(P.day.hor);
-      skyUniforms.uGroundMistColor.value.copy(P.day.mist);
-      skyUniforms.uSunGlowColor.value.copy(P.day.sun);
-      tmpFog.copy(P.day.fog);
-      tmpPeak.copy(P.day.peak);
+    let sunInt = a.sunInt + (b.sunInt - a.sunInt) * k;
+    const hemiInt = a.hemiInt + (b.hemiInt - a.hemiInt) * k;
+    const rimInt = a.rimInt + (b.rimInt - a.rimInt) * k;
+    let starOp = a.starOp + (b.starOp - a.starOp) * k;
+    const moonOp = a.moonOp + (b.moonOp - a.moonOp) * k;
+    let glowStr = a.glowStr + (b.glowStr - a.glowStr) * k;
 
-      const arc = t * Math.PI;
-      sunX = Math.cos(arc) * 135;
-      sunY = 78 + Math.sin(arc) * 78;
-      sunZ = 72 - Math.sin(arc) * 25;
-      sunInt = 1.95 + Math.sin(arc) * 0.28;
-      hemiInt = 1.06 + Math.sin(arc) * 0.16;
-      glowStr = 0.92;
-    } else if (p < 0.755) {
-      const t = (p - 0.651) / (0.755 - 0.651);
-      const from = t < 0.52 ? P.day : P.sunset;
-      const to = t < 0.52 ? P.sunset : P.night;
-      const k = t < 0.52 ? t / 0.52 : (t - 0.52) / 0.48;
-      lerpCol(from.top, to.top, k, skyUniforms.uTopColor.value);
-      lerpCol(from.mid, to.mid, k, skyUniforms.uMidColor.value);
-      lerpCol(from.hor, to.hor, k, skyUniforms.uHorizonColor.value);
-      lerpCol(from.mist, to.mist, k, skyUniforms.uGroundMistColor.value);
-      lerpCol(from.sun, to.sun, k, skyUniforms.uSunGlowColor.value);
-      lerpCol(from.fog, to.fog, k, tmpFog);
-      lerpCol(from.peak, to.peak, k, tmpPeak);
-
-      sunX = -135 - t * 25;
-      sunY = 68 - t * 48;
-      sunZ = -55;
-      sunInt = 1.9 - smoothstep01(t) * 1.25;
-      hemiInt = 1.0 - smoothstep01(t) * 0.55;
-      starOp = Math.max(0, (t - 0.4) / 0.6);
-      moonOp = Math.max(0, (t - 0.5) / 0.5);
-      glowStr = 1.45 - t * 0.9;
-    } else {
-      skyUniforms.uTopColor.value.copy(P.night.top);
-      skyUniforms.uMidColor.value.copy(P.night.mid);
-      skyUniforms.uHorizonColor.value.copy(P.night.hor);
-      skyUniforms.uGroundMistColor.value.copy(P.night.mist);
-      skyUniforms.uSunGlowColor.value.copy(P.night.sun);
-      tmpFog.copy(P.night.fog);
-      tmpPeak.copy(P.night.peak);
-
-      sunX = -85;
-      sunY = 120;
-      sunZ = 55;
-      sunInt = 0.72;
-      hemiInt = 0.48;
-      starOp = 0.94 + Math.sin(elapsed * 2.2) * 0.06;
-      moonOp = 0.95;
-      glowStr = 0.14;
+    // Subtle twinkle at night
+    if (starOp > 0.1) {
+      starOp = Math.min(1, starOp * (0.94 + Math.sin(elapsed * 2.1) * 0.06));
     }
 
-    // Soft overcast mist tint during rare Alpine Rain showers
+    // Continuous celestial arc — ZERO position jumps across any boundary!
+    // Map full cycle smoothly around a tilted solar ellipse so sunrise rises East,
+    // high day arcs overhead South-Front, sunset sets West, and gentle moonlight rises softly at night.
+    const dayPhase = ((p - 0.035 + 1) % 1) / 0.72; // 0 at dawn -> 0.5 at midday -> 1.0 at dusk
+    let sunX;
+    let sunY;
+    let sunZ;
+    if (p >= 0.035 && p <= 0.755) {
+      const arc = dayPhase * Math.PI;
+      sunX = Math.cos(arc) * 148;
+      sunY = 18 + Math.sin(arc) * 138;
+      sunZ = -22 + Math.sin(arc) * 102;
+    } else {
+      // Smooth nocturnal transition arc (moonlight glides gently without snapping)
+      const nightSpan = 0.28;
+      const nightElapsed = p > 0.755 ? p - 0.755 : p + (1 - 0.755);
+      const nt = Math.max(0, Math.min(1, nightElapsed / nightSpan));
+      const smoothNt = cosineEase(nt);
+      sunX = -148 + smoothNt * 296;
+      sunY = 18 + Math.sin(smoothNt * Math.PI) * 105;
+      sunZ = -22 + Math.sin(smoothNt * Math.PI) * 76;
+    }
+
+    // Soft overcast mist tint during Alpine Rain showers
     if (rainBlend > 0.01) {
-      skyUniforms.uTopColor.value.lerp(P.rainTint, rainBlend * 0.45);
-      skyUniforms.uMidColor.value.lerp(P.rainTint, rainBlend * 0.52);
-      skyUniforms.uGroundMistColor.value.lerp(P.rainTint, rainBlend * 0.55);
-      tmpFog.lerp(P.rainTint, rainBlend * 0.55);
+      skyUniforms.uTopColor.value.lerp(rainTint, rainBlend * 0.45);
+      skyUniforms.uMidColor.value.lerp(rainTint, rainBlend * 0.52);
+      skyUniforms.uGroundMistColor.value.lerp(rainTint, rainBlend * 0.55);
+      tmpFog.lerp(rainTint, rainBlend * 0.55);
       sunInt *= 1 - rainBlend * 0.35;
       glowStr *= 1 - rainBlend * 0.6;
     }
@@ -450,6 +554,8 @@ export function buildMountainSky(scene) {
     sunLight.color.copy(skyUniforms.uSunGlowColor.value);
     sunLight.intensity = sunInt;
     hemi.intensity = hemiInt;
+    rimLight.color.copy(tmpRim);
+    rimLight.intensity = rimInt;
 
     if (scene.fog) scene.fog.color.copy(tmpFog);
     horizonMats.forEach(({ mat, tintScale }) => {

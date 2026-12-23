@@ -1478,27 +1478,27 @@ export function createMountainWorld(
   worldGroup.add(castle.group);
 
   // 5. RARE 3D ALPINE RAIN STREAKS (VISIBLE ONLY DURING RAIN SHOWERS!)
-  const rainCount = 900;
+  const rainCount = 1350;
   const rainGeo = new THREE.BufferGeometry();
   const rainPos = new Float32Array(rainCount * 6);
   const rainSeeds = [];
   for (let r = 0; r < rainCount; r += 1) {
-    const rx = (Math.random() - 0.5) * 120;
-    const ry = Math.random() * 140;
-    const rz = (Math.random() - 0.5) * 90 + 18;
-    rainSeeds.push({ x: rx, y: ry, z: rz, speed: 58 + Math.random() * 24 });
+    const rx = (Math.random() - 0.5) * 130;
+    const ry = Math.random() * 145;
+    const rz = (Math.random() - 0.5) * 100 + 20;
+    rainSeeds.push({ x: rx, y: ry, z: rz, speed: 62 + Math.random() * 26 });
     rainPos[r * 6] = rx;
     rainPos[r * 6 + 1] = ry;
     rainPos[r * 6 + 2] = rz;
-    rainPos[r * 6 + 3] = rx - 0.4;
-    rainPos[r * 6 + 4] = ry - 2.6;
+    rainPos[r * 6 + 3] = rx - 0.55;
+    rainPos[r * 6 + 4] = ry - 3.4;
     rainPos[r * 6 + 5] = rz;
   }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
   const rainMat = new THREE.LineBasicMaterial({
-    color: '#bae6fd',
+    color: '#dbeafe',
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.78,
   });
   const rainLines = new THREE.LineSegments(rainGeo, rainMat);
   rainLines.visible = false;
@@ -1508,6 +1508,7 @@ export function createMountainWorld(
   const pawnMap = new Map();
   const prevTileByPlayer = new Map();
   const activeAnims = new Map();
+  let lastProcessedEventId = -1;
 
   function tileSlotPos(tileIdx, slotOffsetIdx, totalOnTile) {
     const t = MOUNTAIN_TILES[Math.max(0, Math.min(TOTAL_TILES - 1, tileIdx))];
@@ -1526,6 +1527,10 @@ export function createMountainWorld(
   }
 
   function syncPawns(game, immediate = false) {
+    const ev = game.lastEvent;
+    const isFreshEvent = Boolean(ev && ev.id !== lastProcessedEventId);
+    if (ev?.id != null) lastProcessedEventId = ev.id;
+
     const occ = new Map();
     for (const pl of game.players) {
       const list = occ.get(pl.tile) || [];
@@ -1557,10 +1562,11 @@ export function createMountainWorld(
         continue;
       }
 
-      if (oldTile === pl.tile) continue;
+      const isActor = isFreshEvent && ev?.actorId === pl.id;
+      const movedThenReturned = isActor && typeof ev?.landTile === 'number' && ev.landTile !== oldTile;
+      if (oldTile === pl.tile && !movedThenReturned) continue;
 
-      const ev = game.lastEvent;
-      if (ev?.kind === 'rain_slip') {
+      if (isFreshEvent && ev?.kind === 'rain_slip') {
         mountainAudio.playRainSlip();
         activeAnims.set(pl.id, {
           kind: 'slide',
@@ -1572,8 +1578,7 @@ export function createMountainWorld(
         continue;
       }
 
-      const isActor = ev?.actorId === pl.id;
-      const isSwitch = (ev?.actorId === pl.id || ev?.targetId === pl.id) && ev?.kind === 'switch';
+      const isSwitch = isFreshEvent && (ev?.actorId === pl.id || ev?.targetId === pl.id) && ev?.kind === 'switch';
       if (isSwitch) {
         mountainAudio.playSwitch();
         activeAnims.set(pl.id, {
@@ -1631,7 +1636,7 @@ export function createMountainWorld(
   let wasAnimating = false;
   syncPawns(initialGame, true);
 
-  // 7. WIDE-FREEDOM CAMERA (ZOOM OUT TO 245u + STEEP UPWARD LOOK DOWN TO -0.48!)
+  // 7. WIDE-FREEDOM CAMERA (MY CLIMBER, 3RD PERSON 360° POV, FULL MOUNTAIN & CASTLE PEAK)
   const orbit = {
     yaw: 0.08,
     pitch: 0.14,
@@ -1645,6 +1650,10 @@ export function createMountainWorld(
       orbit.yaw = 0.08;
       orbit.pitch = 0.14;
       orbit.distance = 54;
+    } else if (preset === 'third_person') {
+      orbit.yaw = 0;
+      orbit.pitch = 0.08;
+      orbit.distance = 13.5;
     } else if (preset === 'overview') {
       orbit.yaw = 0.06;
       orbit.pitch = 0.1;
@@ -1659,6 +1668,7 @@ export function createMountainWorld(
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
+  const pressedKeys = new Set();
 
   const onPointerDown = (e) => {
     dragging = true;
@@ -1671,22 +1681,64 @@ export function createMountainWorld(
     const dy = e.clientY - lastY;
     lastX = e.clientX;
     lastY = e.clientY;
-    orbit.yaw -= dx * 0.0065;
-    // Wide upward gaze freedom (-0.48 lets you look right up at the sky & peak from Base Camp!)
-    orbit.pitch = Math.max(-0.48, Math.min(1.05, orbit.pitch + dy * 0.0052));
+    if (orbit.mode === 'third_person') {
+      // Unbounded 360°+ look-around in 3rd Person POV
+      orbit.yaw += dx * 0.0065;
+      orbit.pitch = Math.max(-0.82, Math.min(0.88, orbit.pitch - dy * 0.0052));
+    } else {
+      orbit.yaw -= dx * 0.0065;
+      // Wide upward gaze freedom (-0.48 lets you look right up at the sky & peak from Base Camp!)
+      orbit.pitch = Math.max(-0.48, Math.min(1.05, orbit.pitch + dy * 0.0052));
+    }
   };
   const onPointerUp = () => {
     dragging = false;
   };
   const onWheel = (e) => {
     e.preventDefault();
-    orbit.distance = Math.max(20, Math.min(245, orbit.distance * (1 + e.deltaY * 0.0009)));
+    if (orbit.mode === 'third_person') {
+      // Two-finger touchpad horizontal swipe smoothly rotates 360°, vertical scrolls zoom!
+      if (Math.abs(e.deltaX) > 1) {
+        orbit.yaw += e.deltaX * 0.0045;
+      }
+      if (Math.abs(e.deltaY) > 0.5) {
+        orbit.distance = Math.max(5.5, Math.min(38, orbit.distance * (1 + e.deltaY * 0.001)));
+      }
+    } else {
+      if (Math.abs(e.deltaX) > 1) {
+        orbit.yaw -= e.deltaX * 0.0035;
+      }
+      orbit.distance = Math.max(20, Math.min(245, orbit.distance * (1 + e.deltaY * 0.0009)));
+    }
+  };
+
+  const onKeyDown = (e) => {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+    if (
+      e.key === 'ArrowLeft' ||
+      e.key === 'ArrowRight' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'ArrowDown'
+    ) {
+      e.preventDefault();
+      pressedKeys.add(e.key);
+    }
+  };
+  const onKeyUp = (e) => {
+    pressedKeys.delete(e.key);
+  };
+  const onWindowBlur = () => {
+    pressedKeys.clear();
   };
 
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onWindowBlur);
 
   const resizeObserver = new ResizeObserver(() => {
     const w = Math.max(container.clientWidth, 320);
@@ -1780,7 +1832,7 @@ export function createMountainWorld(
     // Smart cloud transparency: fade clouds right around YOUR climber or zoomed-in camera
     // so you can ALWAYS clearly see your figurine & tiles at cloud altitude!
     const inCloudView =
-      orbit.mode === 'follow' &&
+      (orbit.mode === 'follow' || orbit.mode === 'third_person') &&
       focusMesh &&
       focusMesh.position.y >= cloudMidY - 14 &&
       focusMesh.position.y <= cloudMidY + 14;
@@ -1825,12 +1877,12 @@ export function createMountainWorld(
       for (let r = 0; r < rainCount; r += 1) {
         const rs = rainSeeds[r];
         rs.y -= rs.speed * dt;
-        if (rs.y < 0) rs.y = 140;
+        if (rs.y < 0) rs.y = 145;
         arr[r * 6] = rs.x;
         arr[r * 6 + 1] = rs.y;
         arr[r * 6 + 2] = rs.z;
-        arr[r * 6 + 3] = rs.x - 0.45;
-        arr[r * 6 + 4] = rs.y - 2.8;
+        arr[r * 6 + 3] = rs.x - 0.55;
+        arr[r * 6 + 4] = rs.y - 3.4;
         arr[r * 6 + 5] = rs.z;
       }
       rainGeo.attributes.position.needsUpdate = true;
@@ -1984,35 +2036,70 @@ export function createMountainWorld(
       onAnimatingChange?.(nowAnimating);
     }
 
-    // Camera framing: "My Climber" ALWAYS centers cleanly on YOUR own figurine!
-    let lookX = 0;
-    let lookY = 58;
-    let lookZ = 10;
-    if (orbit.mode === 'summit') {
-      lookX = 0;
-      lookY = summitTile.y + 4.0;
-      lookZ = summitTile.z - 3.0;
-    } else if (orbit.mode === 'follow') {
-      if (focusMesh) {
+    // Continuous Arrow-Key 360° look-around (Left/Right spin unbounded, Up/Down look up & down!)
+    const yawSpeed = 1.9 * dt;
+    const pitchSpeed = 1.35 * dt;
+    if (orbit.mode === 'third_person') {
+      if (pressedKeys.has('ArrowLeft')) orbit.yaw -= yawSpeed;
+      if (pressedKeys.has('ArrowRight')) orbit.yaw += yawSpeed;
+      if (pressedKeys.has('ArrowUp')) orbit.pitch = Math.min(0.88, orbit.pitch + pitchSpeed);
+      if (pressedKeys.has('ArrowDown')) orbit.pitch = Math.max(-0.82, orbit.pitch - pitchSpeed);
+    } else {
+      if (pressedKeys.has('ArrowLeft')) orbit.yaw -= yawSpeed;
+      if (pressedKeys.has('ArrowRight')) orbit.yaw += yawSpeed;
+      if (pressedKeys.has('ArrowUp')) orbit.pitch = Math.max(-0.48, orbit.pitch - pitchSpeed);
+      if (pressedKeys.has('ArrowDown')) orbit.pitch = Math.min(1.05, orbit.pitch + pitchSpeed);
+    }
+
+    // Camera framing: 3rd Person POV right behind YOUR climber, or Orbit views!
+    if (orbit.mode === 'third_person' && focusMesh) {
+      const anchorX = focusMesh.position.x;
+      const anchorY = focusMesh.position.y + 2.6;
+      const anchorZ = focusMesh.position.z;
+      const cosP = Math.cos(orbit.pitch);
+      const fwdX = Math.sin(orbit.yaw) * cosP;
+      const fwdY = Math.sin(orbit.pitch);
+      const fwdZ = -Math.cos(orbit.yaw) * cosP;
+
+      desiredPos.set(
+        anchorX - fwdX * orbit.distance,
+        Math.max(1.8, anchorY - fwdY * orbit.distance + 0.85),
+        anchorZ - fwdZ * orbit.distance
+      );
+      desiredLook.set(
+        anchorX + fwdX * 22,
+        anchorY + fwdY * 22,
+        anchorZ + fwdZ * 22
+      );
+    } else {
+      let lookX = 0;
+      let lookY = 58;
+      let lookZ = 10;
+      if (orbit.mode === 'summit') {
+        lookX = 0;
+        lookY = summitTile.y + 4.0;
+        lookZ = summitTile.z - 3.0;
+      } else if (orbit.mode === 'follow' && focusMesh) {
         lookX = focusMesh.position.x;
         lookY = focusMesh.position.y + 2.2;
         lookZ = focusMesh.position.z;
       }
+
+      const skyLift = orbit.pitch < 0.08 ? (0.08 - orbit.pitch) * 68 : 0;
+      const effPitch = Math.max(0.03, orbit.pitch);
+      const horiz = Math.cos(effPitch) * orbit.distance;
+
+      desiredPos.set(
+        lookX + Math.sin(orbit.yaw) * horiz,
+        Math.max(4.5, lookY + Math.sin(effPitch) * orbit.distance),
+        lookZ + Math.cos(orbit.yaw) * horiz
+      );
+      desiredLook.set(lookX, lookY + skyLift, lookZ);
     }
 
-    const skyLift = orbit.pitch < 0.08 ? (0.08 - orbit.pitch) * 68 : 0;
-    const effPitch = Math.max(0.03, orbit.pitch);
-    const horiz = Math.cos(effPitch) * orbit.distance;
-
-    desiredPos.set(
-      lookX + Math.sin(orbit.yaw) * horiz,
-      Math.max(4.5, lookY + Math.sin(effPitch) * orbit.distance),
-      lookZ + Math.cos(orbit.yaw) * horiz
-    );
-    desiredLook.set(lookX, lookY + skyLift, lookZ);
-
-    camSmoothPos.lerp(desiredPos, Math.min(1, dt * 4.5));
-    camSmoothLook.lerp(desiredLook, Math.min(1, dt * 4.5));
+    const camLerp = orbit.mode === 'third_person' ? Math.min(1, dt * 7.5) : Math.min(1, dt * 4.5);
+    camSmoothPos.lerp(desiredPos, camLerp);
+    camSmoothLook.lerp(desiredLook, camLerp);
     camera.position.copy(camSmoothPos);
     camera.lookAt(camSmoothLook);
 
@@ -2050,6 +2137,9 @@ export function createMountainWorld(
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
       renderer.dispose();
     },
   };

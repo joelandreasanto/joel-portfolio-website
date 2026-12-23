@@ -1,13 +1,14 @@
 /* ============================================================================
-   MOUNTAIN MADNESS — CENTER-SCREEN ILLUSTRATED CARD & UNO COUNTER OVERLAY
+   MOUNTAIN MADNESS — CENTER-SCREEN ILLUSTRATED CARD & COUNTER-CHAIN OVERLAY
    - Shows every drawn card with a tactile 650ms flip-in
-   - Handles Uno-Style Minus Counter-Stacking (`phase === 'counter_chain'`):
-     Target player can counter with Minus + Double ×2 cards from their pocket
-     (multiplying the entire running sum!) or block with Shield or take the hit!
+   - Handles Stackable Minus Counter-Chains (`phase === 'counter_chain'`):
+     Target player can stack Minus + Double ×2 cards from their pocket
+     (multiplying the running total and passing it straight to the next climber
+     in turn order!) or block with Shield or take the hit!
    ============================================================================ */
 
 import React, { useEffect, useState } from 'react';
-import { MAX_POCKET_SIZE } from '../engine/mountainEngine.js';
+import { MAX_POCKET_SIZE, nextMinusTargetIndex } from '../engine/mountainEngine.js';
 import CardArt from './CardArt.jsx';
 
 export default function DrawnCardOverlay({
@@ -35,7 +36,6 @@ export default function DrawnCardOverlay({
   const cardUid = activeCard?.uid || '';
   const [settledUid, setSettledUid] = useState('');
   const [selectedCounterUids, setSelectedCounterUids] = useState([]);
-  const [counterTargetId, setCounterTargetId] = useState('');
   const flipped = Boolean(cardUid && settledUid === cardUid);
 
   useEffect(() => {
@@ -57,16 +57,15 @@ export default function DrawnCardOverlay({
   }, [isCardPhase, canAct, phase, flipped, onResolveCard]);
 
   // =========================================================================
-  // UNO-STYLE COUNTER-STACKING OVERLAY (`phase === 'counter_chain'`)
+  // STACKABLE MINUS COUNTER-CHAIN OVERLAY (`phase === 'counter_chain'`)
   // =========================================================================
   if (isCounterPhase) {
-    const responder = players.find((p) => p.id === attackChain.targetId);
+    const respIdx = players.findIndex((p) => p.id === attackChain.targetId);
+    const responder = respIdx !== -1 ? players[respIdx] : null;
     const attacker = players.find((p) => p.id === attackChain.attackerId);
-    const respRivals = players.filter((p) => p.id !== responder?.id);
-    const defaultBounceId =
-      respRivals.find((r) => r.id === attackChain.attackerId)?.id || respRivals[0]?.id || '';
-    const effectiveNextTargetId =
-      respRivals.some((r) => r.id === counterTargetId) ? counterTargetId : defaultBounceId;
+    const nextIdx = respIdx !== -1 ? nextMinusTargetIndex(players, respIdx) : -1;
+    const nextInLine =
+      nextIdx !== -1 ? players[nextIdx] : players.find((p) => p.id !== responder?.id) || null;
 
     const stackableCards = (responder?.pocket || []).filter(
       (c) => c.kind === 'give_minus' || c.kind === 'double'
@@ -74,7 +73,7 @@ export default function DrawnCardOverlay({
     const hasShield = Boolean(responder?.shielded || (responder?.pocket || []).some((c) => c.kind === 'shield'));
     const validSelected = selectedCounterUids.filter((uid) => stackableCards.some((c) => c.uid === uid));
 
-    // Preview exact Uno math if responder plays the selected cards!
+    // Preview exact stacked math if responder plays the selected cards!
     let previewBase = attackChain.baseMinus;
     let previewMult = attackChain.multiplier;
     for (const uid of validSelected) {
@@ -95,13 +94,13 @@ export default function DrawnCardOverlay({
       <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4">
         <div className="pointer-events-auto flex w-full max-w-sm flex-col items-center rounded-3xl border-2 border-rose-400/65 bg-slate-950/92 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.82)] backdrop-blur-md">
           <div className="rounded-full bg-rose-500/20 border border-rose-400/40 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-rose-300">
-            ⚡ Uno Minus Chain!
+            ⚡ Minus Counter Chain!
           </div>
 
           <div className="mt-2 text-center">
             <div className="font-mono text-4xl font-black text-rose-400">-{currentDrop} Tiles</div>
             <div className="mt-0.5 font-mono text-xs text-amber-300">
-              (-{attackChain.baseMinus} × {attackChain.multiplier}) hurled by {attacker?.name} →{' '}
+              (-{attackChain.baseMinus} × {attackChain.multiplier}) passed from {attacker?.name} →{' '}
               <strong className="text-white">{responder?.name}</strong>
             </div>
           </div>
@@ -123,7 +122,7 @@ export default function DrawnCardOverlay({
               {stackableCards.length > 0 && (
                 <div className="space-y-2 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3">
                   <p className="text-[11px] font-bold text-amber-200">
-                    Counter-Stack from your Secret Pocket (select Minus &amp;/or ×2):
+                    Stack &amp; Pass On (select Minus &amp;/or ×2 from your pocket):
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {stackableCards.map((c) => {
@@ -145,36 +144,16 @@ export default function DrawnCardOverlay({
                     })}
                   </div>
 
-                  {validSelected.length > 0 && respRivals.length > 1 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
-                      <span className="text-slate-300">Bounce to:</span>
-                      {respRivals.map((rv) => (
-                        <button
-                          key={rv.id}
-                          type="button"
-                          onClick={() => setCounterTargetId(rv.id)}
-                          className={`rounded-lg border px-2 py-0.5 font-bold cursor-pointer ${
-                            effectiveNextTargetId === rv.id
-                              ? 'border-rose-400 bg-rose-500/30 text-white'
-                              : 'border-slate-700 bg-slate-900 text-slate-400'
-                          }`}
-                        >
-                          {rv.name} (Tile {rv.tile})
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
                   {validSelected.length > 0 && (
                     <button
                       type="button"
                       onClick={() => {
-                        onCounterStack?.(validSelected, effectiveNextTargetId);
+                        onCounterStack?.(validSelected);
                         setSelectedCounterUids([]);
                       }}
                       className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 py-2 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 cursor-pointer"
                     >
-                      🔥 Counter-Stack! Send -{previewDrop} Tiles (-{previewBase} × {previewMult}) →
+                      🔥 Pass -{previewDrop} Tiles (-{previewBase} × {previewMult}) → {nextInLine?.name || 'Next'}
                     </button>
                   )}
                 </div>
@@ -287,9 +266,7 @@ export default function DrawnCardOverlay({
         {canAct && phase === 'choose_target' && (
           <div className="mt-4 w-full space-y-1.5">
             <p className="text-center text-[11px] font-semibold text-rose-200">
-              {activeCard.kind === 'switch'
-                ? 'Choose who you MUST switch tiles with:'
-                : 'Choose who to hurl this Minus at:'}
+              Choose who you MUST switch tiles with:
             </p>
             {rivals.map((rv) => (
               <button

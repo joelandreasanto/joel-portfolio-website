@@ -102,36 +102,58 @@ for (let trial = 0; trial < 20; trial += 1) {
 }
 assert.ok(seenOutputs.size >= 4, `Expected varied random portal outputs, got ${seenOutputs.size}`);
 
-// 6. Test Uno-Style Counter-Stacking math: ×2 + (-2), countered by (-4) => -(2+4)*2 = -12 tiles!
-let uno = createMountainGame({
+// 6. Test Turn-Order Stackable Minus Counter-Chain:
+//    In a 3-player game (A -> B -> C), A plays ×2 + (-2), which automatically targets B (next in line!),
+//    B stacks (-4) which automatically passes -(2+4)*2 = -12 to C (next in line!), and C takes the hit!
+let chain = createMountainGame({
   seed: 555,
+  players: [
+    { id: 'p0', name: 'A', isBot: false, avatar: CLIMBER_ROSTER[0] },
+    { id: 'p1', name: 'B', isBot: false, avatar: CLIMBER_ROSTER[1] },
+    { id: 'p2', name: 'C', isBot: false, avatar: CLIMBER_ROSTER[2] },
+  ],
+});
+chain.players[0].tile = 30;
+chain.players[1].tile = 35;
+chain.players[2].tile = 40;
+chain.players[0].pocket = [
+  { uid: 'u_dbl', kind: 'double', value: 2, title: 'Double ×2', pocketable: true },
+  { uid: 'u_m2', kind: 'give_minus', value: -2, title: 'Shove -2', pocketable: true },
+];
+chain.players[1].pocket = [
+  { uid: 'u_m4', kind: 'give_minus', value: -4, title: 'Avalanche -4', pocketable: true },
+];
+chain = mountainReducer(chain, { type: 'PLAY_POCKET_CARD', cardUid: 'u_dbl' });
+chain = mountainReducer(chain, { type: 'PLAY_POCKET_CARD', cardUid: 'u_m2' });
+assert.equal(chain.phase, 'counter_chain', 'Minus card must launch counter_chain directly without target picker');
+assert.equal(chain.attackChain.targetId, 'p1', 'Must automatically target next climber in turn order (p1)');
+assert.equal(chain.attackChain.baseMinus * chain.attackChain.multiplier, 4);
+chain = mountainReducer(chain, { type: 'COUNTER_STACK', cardUids: ['u_m4'] });
+assert.equal(chain.phase, 'counter_chain');
+assert.equal(chain.attackChain.targetId, 'p2', 'Counter-stack must automatically pass to next climber in turn order (p2)');
+assert.equal(chain.attackChain.baseMinus, 6);
+assert.equal(chain.attackChain.multiplier, 2);
+assert.equal(chain.attackChain.baseMinus * chain.attackChain.multiplier, 12);
+chain = mountainReducer(chain, { type: 'ACCEPT_COUNTER_HIT' });
+assert.equal(chain.phase, 'draw');
+assert.equal(chain.players[2].tile, 28, `Expected 40 - 12 = 28, got ${chain.players[2].tile}`);
+
+// 6b. Test Glacier Trapdoor return-to-origin (91 + 5*2 = 101 -> Trapdoor back to 91) preserves landTile = 101!
+let td = createMountainGame({
+  seed: 777,
   players: [
     { id: 'p0', name: 'A', isBot: false, avatar: CLIMBER_ROSTER[0] },
     { id: 'p1', name: 'B', isBot: false, avatar: CLIMBER_ROSTER[1] },
   ],
 });
-uno.players[0].tile = 30;
-uno.players[1].tile = 35;
-uno.players[0].pocket = [
-  { uid: 'u_dbl', kind: 'double', value: 2, title: 'Double ×2', pocketable: true },
-  { uid: 'u_m2', kind: 'give_minus', value: -2, title: 'Shove -2', pocketable: true },
-];
-uno.players[1].pocket = [
-  { uid: 'u_m4', kind: 'give_minus', value: -4, title: 'Avalanche -4', pocketable: true },
-];
-uno = mountainReducer(uno, { type: 'PLAY_POCKET_CARD', cardUid: 'u_dbl' });
-uno = mountainReducer(uno, { type: 'PLAY_POCKET_CARD', cardUid: 'u_m2' });
-uno = mountainReducer(uno, { type: 'RESOLVE_TARGET', targetId: 'p1' });
-assert.equal(uno.phase, 'counter_chain');
-assert.equal(uno.attackChain.baseMinus * uno.attackChain.multiplier, 4);
-uno = mountainReducer(uno, { type: 'COUNTER_STACK', cardUids: ['u_m4'], nextTargetId: 'p0' });
-assert.equal(uno.phase, 'counter_chain');
-assert.equal(uno.attackChain.baseMinus, 6);
-assert.equal(uno.attackChain.multiplier, 2);
-assert.equal(uno.attackChain.baseMinus * uno.attackChain.multiplier, 12);
-uno = mountainReducer(uno, { type: 'ACCEPT_COUNTER_HIT' });
-assert.equal(uno.phase, 'draw');
-assert.equal(uno.players[0].tile, 18, `Expected 30 - 12 = 18, got ${uno.players[0].tile}`);
+td.players[0].tile = 91;
+td.players[0].doubleArmed = true;
+td.deck.push({ uid: 'td_p5', kind: 'move', value: 5, title: 'Sprint +5', pocketable: false });
+td = mountainReducer(td, { type: 'DRAW_CARD' });
+td = mountainReducer(td, { type: 'RESOLVE_DRAWN_CARD' });
+assert.equal(td.lastEvent.landTile, 101);
+assert.equal(td.lastEvent.hazardKind, 'trapdoor');
+assert.equal(td.players[0].tile, 91);
 
 // 7. Test Castle Secret Mechanism -> Hidden Door Opens (NO setback trapdoors!) -> Claim Crown Victory!
 st.players[0].tile = TOTAL_TILES - 1;

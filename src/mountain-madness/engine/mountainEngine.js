@@ -2,9 +2,10 @@
    MOUNTAIN MADNESS — PURE JS DETERMINISTIC GAME ENGINE
    - Weighted 60-card bell-curve deck (+1..+10 peaking at +4/+5) + reshuffle
    - Discreet multi-card Secret Pocket (up to 4 special cards)
-   - TRUE UNO-STYLE MINUS COUNTER-STACKING (`phase: 'counter_chain'`):
-     Example: Player A plays ×2 + -2 (-4) -> Target B counters with -4 ->
-     (-2 + -4) × 2 = -12 bounced right back or passed to the next rival!
+   - STACKABLE MINUS COUNTER-CHAIN (`phase: 'counter_chain'`):
+     Always passes straight to the next climber in turn order (never target-picking!).
+     Example: Player A plays ×2 + -2 (-4) -> Next climber B counters with -4 ->
+     (-2 + -4) × 2 = -12 passed on to the next climber in turn order!
    - Reliable Trapdoors, Catapults, ±3 Mystery Portals, Updrafts & Boulders
      (with `hazardKind` preserved across every move source + clear Shield alerts!)
    - Grand Multi-Room Castle Hall Finale: NO setback trapdoors! Search close-up
@@ -140,6 +141,87 @@ function advanceTurn(state, fromIdx = state.turnIndex) {
     }
   }
   return (fromIdx + 1) % n;
+}
+
+/**
+ * Returns the next climber index in turn order who is still on the mountain
+ * (not inside the Castle). Returns -1 if no other climber is outside the Castle.
+ */
+export function nextMinusTargetIndex(players, fromIdx) {
+  const n = players.length;
+  for (let step = 1; step < n; step += 1) {
+    const idx = (fromIdx + step) % n;
+    if (!players[idx].inThroneRoom) return idx;
+  }
+  return -1;
+}
+
+function startMinusChain(state, curIdx, card, playersBefore, discardBefore, fromPocket, extraDeckFields = {}) {
+  const curPlayer = playersBefore[curIdx];
+  const targetIdx = nextMinusTargetIndex(playersBefore, curIdx);
+
+  if (targetIdx === -1) {
+    const msg = `${curPlayer.name} played ${card.title}, but all other climbers are already inside the Castle!`;
+    const nextState = {
+      ...state,
+      ...extraDeckFields,
+      seq: state.seq + 1,
+      players: playersBefore,
+      discard: [...discardBefore, card],
+      phase: 'draw',
+      activeCard: null,
+      activeCardFromPocket: false,
+      log: pushLog(state, msg),
+      lastEvent: {
+        id: state.seq + 1,
+        kind: 'minus_no_target',
+        actorId: curPlayer.id,
+        text: msg,
+      },
+    };
+    if (!fromPocket) nextState.turnIndex = advanceTurn(nextState, curIdx);
+    return nextState;
+  }
+
+  const mult = curPlayer.doubleArmed ? 2 : 1;
+  const baseMinus = Math.abs(card.value);
+  const totalDrop = baseMinus * mult;
+  const targetPl = playersBefore[targetIdx];
+
+  const players = playersBefore.map((p, i) =>
+    i === curIdx ? { ...p, doubleArmed: false } : p
+  );
+
+  const label = mult === 2 ? `×2 + ${card.title}` : card.title;
+  const msg = `⚡ ${curPlayer.name} sent ${label} (-${totalDrop} tiles) to ${targetPl.name}! Counter & pass it on, or take the hit!`;
+
+  return {
+    ...state,
+    ...extraDeckFields,
+    seq: state.seq + 1,
+    players,
+    discard: [...discardBefore, card],
+    phase: 'counter_chain',
+    activeCard: null,
+    activeCardFromPocket: false,
+    attackChain: {
+      originTurnIndex: curIdx,
+      fromPocket: Boolean(fromPocket),
+      attackerId: curPlayer.id,
+      targetId: targetPl.id,
+      baseMinus,
+      multiplier: mult,
+      cardsPlayed: [{ by: curPlayer.name, label }],
+    },
+    log: pushLog(state, msg),
+    lastEvent: {
+      id: state.seq + 1,
+      kind: 'counter_chain_start',
+      actorId: curPlayer.id,
+      targetId: targetPl.id,
+      text: msg,
+    },
+  };
 }
 
 function pullTopCard(state) {
@@ -315,18 +397,19 @@ export function mountainReducer(state, action) {
       }
 
       if (card.kind === 'give_minus') {
-        return {
-          ...state,
-          seq: state.seq + 1,
-          deck: pulled.deck,
-          discard: pulled.discard,
-          reshuffleCount: pulled.reshuffleCount,
-          nextCardSerial: pulled.nextCardSerial,
-          phase: 'choose_target',
-          activeCard: card,
-          activeCardFromPocket: false,
-          log: nextLog,
-        };
+        return startMinusChain(
+          { ...state, log: nextLog },
+          curIdx,
+          card,
+          state.players,
+          pulled.discard,
+          false,
+          {
+            deck: pulled.deck,
+            reshuffleCount: pulled.reshuffleCount,
+            nextCardSerial: pulled.nextCardSerial,
+          }
+        );
       }
 
       if (card.kind === 'double' || card.kind === 'shield') {
@@ -449,11 +532,7 @@ export function mountainReducer(state, action) {
       const card = state.activeCard;
 
       if (card.kind === 'give_minus') {
-        return {
-          ...state,
-          seq: state.seq + 1,
-          phase: 'choose_target',
-        };
+        return startMinusChain(state, curIdx, card, state.players, state.discard, false);
       }
       if (card.kind === 'double') {
         const players = state.players.map((p, i) =>
@@ -547,14 +626,7 @@ export function mountainReducer(state, action) {
         const players = state.players.map((p, i) =>
           i === curIdx ? { ...p, pocket: nextPocket } : p
         );
-        return {
-          ...state,
-          seq: state.seq + 1,
-          players,
-          phase: 'choose_target',
-          activeCard: card,
-          activeCardFromPocket: true,
-        };
+        return startMinusChain(state, curIdx, card, players, state.discard, true);
       }
 
       return state;
@@ -577,7 +649,8 @@ export function mountainReducer(state, action) {
         if (players[targetIdx].tile >= TOTAL_TILES - 1) players[targetIdx].inThroneRoom = true;
         else players[targetIdx].inThroneRoom = false;
 
-        const msg = `${players[curIdx].name} swapped places with ${players[targetIdx].name} (Tile ${aTile} ↔ Tile ${bTile})!`;
+        const armedNote = players[curIdx].doubleArmed ? ' (×2 boost stays armed for next move!)' : '';
+        const msg = `${players[curIdx].name} swapped places with ${players[targetIdx].name} (Tile ${aTile} ↔ Tile ${bTile})!${armedNote}`;
         const nextState = {
           ...state,
           seq: state.seq + 1,
@@ -602,53 +675,22 @@ export function mountainReducer(state, action) {
       }
 
       if (card.kind === 'give_minus') {
-        // LAUNCH UNO-STYLE COUNTER-STACKING CHAIN!
-        // Target gets a chance to Counter-Stack with Minus / ×2, Block with Shield, or Accept!
-        const mult = curPlayer.doubleArmed ? 2 : 1;
-        const baseMinus = Math.abs(card.value);
-        const totalDrop = baseMinus * mult;
-        const targetPl = state.players[targetIdx];
-
-        const players = state.players.map((p, i) =>
-          i === curIdx ? { ...p, doubleArmed: false } : p
+        return startMinusChain(
+          state,
+          curIdx,
+          card,
+          state.players,
+          state.discard,
+          Boolean(state.activeCardFromPocket)
         );
-
-        const label = mult === 2 ? `×2 + ${card.title}` : card.title;
-        const msg = `⚡ ${curPlayer.name} launched ${label} (-${totalDrop} tiles) at ${targetPl.name}! Counter or take the hit!`;
-
-        return {
-          ...state,
-          seq: state.seq + 1,
-          players,
-          discard: [...state.discard, card],
-          phase: 'counter_chain',
-          activeCard: null,
-          activeCardFromPocket: false,
-          attackChain: {
-            originTurnIndex: curIdx,
-            fromPocket: Boolean(state.activeCardFromPocket),
-            attackerId: curPlayer.id,
-            targetId: targetPl.id,
-            baseMinus,
-            multiplier: mult,
-            cardsPlayed: [{ by: curPlayer.name, label }],
-          },
-          log: pushLog(state, msg),
-          lastEvent: {
-            id: state.seq + 1,
-            kind: 'counter_chain_start',
-            actorId: curPlayer.id,
-            targetId: targetPl.id,
-            text: msg,
-          },
-        };
       }
 
       return state;
     }
 
     case 'COUNTER_STACK': {
-      // Target player counters an incoming Uno Minus chain with a Minus card and/or Double ×2!
+      // Target player counters an incoming Minus chain with Minus and/or Double ×2,
+      // always passing straight to the next climber in turn order!
       if (state.phase !== 'counter_chain' || !state.attackChain) return state;
       const chain = state.attackChain;
       const respIdx = state.players.findIndex((p) => p.id === chain.targetId);
@@ -681,12 +723,12 @@ export function mountainReducer(state, action) {
         if (c.kind === 'double') nextMult *= 2;
       }
 
-      // Pick next target (explicitly chosen rival, or bounce straight back to previous attacker!)
-      let nextTarget = state.players.find((p) => p.id === action.nextTargetId && p.id !== resp.id);
-      if (!nextTarget) {
-        nextTarget = state.players.find((p) => p.id === chain.attackerId && p.id !== resp.id)
-          || state.players.find((p) => p.id !== resp.id);
-      }
+      // Always pass round-robin to the next climber in turn order (never target-picking!)
+      const nextTargetIdx = nextMinusTargetIndex(state.players, respIdx);
+      const nextTarget =
+        nextTargetIdx !== -1
+          ? state.players[nextTargetIdx]
+          : state.players.find((p) => p.id !== resp.id);
       if (!nextTarget) return state;
 
       const totalDrop = nextBase * nextMult;
@@ -695,7 +737,7 @@ export function mountainReducer(state, action) {
         i === respIdx ? { ...p, pocket: nextPocket } : p
       );
 
-      const msg = `🔥 UNO COUNTER! ${resp.name} stacked ${comboLabel} → -${totalDrop} tiles (${nextBase} × ${nextMult}) hurled at ${nextTarget.name}!`;
+      const msg = `🔥 COUNTER-STACK! ${resp.name} stacked ${comboLabel} → -${totalDrop} tiles (${nextBase} × ${nextMult}) passed on to ${nextTarget.name}!`;
 
       return {
         ...state,
@@ -901,12 +943,12 @@ export function mountainReducer(state, action) {
 }
 
 /**
- * Smart AI Bot turn & Uno Counter-Stack decision helper!
+ * Smart AI Bot turn & Minus Counter-Chain decision helper!
  */
 export function chooseBotAction(state) {
   if (state.phase === 'finished') return null;
 
-  // Handle Uno Counter-Chain response if a bot is the current target!
+  // Handle Minus Counter-Chain response if a bot is the current target!
   if (state.phase === 'counter_chain' && state.attackChain) {
     const resp = state.players.find((p) => p.id === state.attackChain.targetId);
     if (!resp?.isBot) return null;
@@ -914,10 +956,8 @@ export function chooseBotAction(state) {
     const minusCard = resp.pocket.find((c) => c.kind === 'give_minus');
     const doubleCard = resp.pocket.find((c) => c.kind === 'double');
     const shieldCard = resp.pocket.find((c) => c.kind === 'shield');
-    const rivals = state.players.filter((p) => p.id !== resp.id);
-    const leader = [...rivals].sort((a, b) => b.tile - a.tile)[0];
 
-    // Counter-stack Uno-style if bot holds a Minus or Double card!
+    // Counter-stack & pass along in turn order if bot holds a Minus or Double card!
     if (minusCard || doubleCard) {
       const cardUids = [];
       if (minusCard) cardUids.push(minusCard.uid);
@@ -925,7 +965,6 @@ export function chooseBotAction(state) {
       return {
         type: 'COUNTER_STACK',
         cardUids,
-        nextTargetId: leader?.id || state.attackChain.attackerId,
       };
     }
     if (resp.shielded || shieldCard) {
@@ -939,6 +978,8 @@ export function chooseBotAction(state) {
 
   const rivals = state.players.filter((p) => p.id !== cur.id);
   const leader = [...rivals].sort((a, b) => b.tile - a.tile)[0];
+  const nextTargetIdx = nextMinusTargetIndex(state.players, state.turnIndex);
+  const nextClimber = nextTargetIdx !== -1 ? state.players[nextTargetIdx] : null;
 
   if (state.phase === 'draw') {
     const doubleCard = cur.pocket.find((c) => c.kind === 'double');
@@ -948,10 +989,10 @@ export function chooseBotAction(state) {
     if (shieldCard && !cur.shielded && cur.tile >= 14) {
       return { type: 'PLAY_POCKET_CARD', cardUid: shieldCard.uid };
     }
-    if (doubleCard && minusCard && leader && leader.tile >= Math.max(20, cur.tile + 3) && !cur.doubleArmed) {
+    if (doubleCard && minusCard && nextClimber && nextClimber.tile >= Math.max(20, cur.tile + 3) && !cur.doubleArmed) {
       return { type: 'PLAY_POCKET_CARD', cardUid: doubleCard.uid };
     }
-    if (minusCard && leader && (cur.doubleArmed || leader.tile >= cur.tile + 10 || leader.tile >= TOTAL_TILES - 18)) {
+    if (minusCard && nextClimber && (cur.doubleArmed || nextClimber.tile >= cur.tile + 10 || nextClimber.tile >= TOTAL_TILES - 18)) {
       return { type: 'PLAY_POCKET_CARD', cardUid: minusCard.uid };
     }
     if (doubleCard && !cur.doubleArmed && cur.tile >= TOTAL_TILES - 24) {
@@ -966,7 +1007,7 @@ export function chooseBotAction(state) {
 
   if (state.phase === 'card_choice' && state.activeCard) {
     if (cur.pocket.length < MAX_POCKET_SIZE && (state.activeCard.kind === 'double' || state.activeCard.kind === 'give_minus')) {
-      if (state.activeCard.kind === 'give_minus' && leader && leader.tile >= cur.tile + 12) {
+      if (state.activeCard.kind === 'give_minus' && nextClimber && nextClimber.tile >= cur.tile + 12) {
         return { type: 'PLAY_DRAWN_SPECIAL' };
       }
       return { type: 'POCKET_DRAWN_CARD' };

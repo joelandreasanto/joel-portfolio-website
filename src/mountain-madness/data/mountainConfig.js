@@ -180,7 +180,7 @@ export const MOUNTAIN_TILES = RAW_POINTS.map((pt) => {
 /**
  * Statistically calibrated 60-card bell-curve deck for the 120-tile climb!
  * Forward cards span +1..+10 with heavyweight center at +4 / +5 (mean ~4.98 tiles)
- * and rare exciting extremes (+1 and +10), plus Uno-stackable Minus & Double ×2 cards!
+ * and rare exciting extremes (+1 and +10), plus stackable Minus & Double ×2 cards!
  */
 export const CARD_BLUEPRINT = [
   { kind: 'move', value: 1, count: 2, title: 'Cautious +1', subtitle: 'One careful tile forward', accent: '#64748B', pocketable: false },
@@ -199,11 +199,11 @@ export const CARD_BLUEPRINT = [
 
   { kind: 'switch', value: 0, count: 3, title: 'Switch Places!', subtitle: 'Must swap tiles with another climber', accent: '#A78BFA', pocketable: false },
 
-  // Uno-stackable Sabotage & Counter Cards (tuck in Secret Pocket to build chains!)
-  { kind: 'give_minus', value: -2, count: 3, title: 'Shove -2', subtitle: 'Send a rival -2 tiles (stacks Uno-style!)', accent: '#FB7185', pocketable: true },
-  { kind: 'give_minus', value: -3, count: 3, title: 'Hex -3', subtitle: 'Send a rival -3 tiles (stacks Uno-style!)', accent: '#FB7185', pocketable: true },
-  { kind: 'give_minus', value: -4, count: 2, title: 'Avalanche -4', subtitle: 'Blast a rival -4 tiles (stacks Uno-style!)', accent: '#F43F5E', pocketable: true },
-  { kind: 'give_minus', value: -5, count: 1, title: 'Blizzard -5', subtitle: 'Rare -5 tile strike (stacks Uno-style!)', accent: '#E11D48', pocketable: true },
+  // Stackable Minus & Counter Cards (tuck in Secret Pocket — always passes to next climber in turn order!)
+  { kind: 'give_minus', value: -2, count: 3, title: 'Shove -2', subtitle: 'Pass -2 tiles to next in line (stackable!)', accent: '#FB7185', pocketable: true },
+  { kind: 'give_minus', value: -3, count: 3, title: 'Hex -3', subtitle: 'Pass -3 tiles to next in line (stackable!)', accent: '#FB7185', pocketable: true },
+  { kind: 'give_minus', value: -4, count: 2, title: 'Avalanche -4', subtitle: 'Pass -4 tiles to next in line (stackable!)', accent: '#F43F5E', pocketable: true },
+  { kind: 'give_minus', value: -5, count: 1, title: 'Blizzard -5', subtitle: 'Rare -5 strike to next in line (stackable!)', accent: '#E11D48', pocketable: true },
   { kind: 'double', value: 2, count: 4, title: 'Double ×2', subtitle: 'Double your Move OR multiply any Minus chain!', accent: '#FBBF24', pocketable: true },
   { kind: 'shield', value: 1, count: 2, title: 'Pitons Shield', subtitle: 'Blocks an entire Minus chain or 1 Trapdoor drop', accent: '#5EEAD4', pocketable: true },
 ];

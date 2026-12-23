@@ -66,7 +66,7 @@ export default function SecretPocket({
                 {card.kind === 'double'
                   ? 'Arm ×2 now'
                   : card.kind === 'give_minus'
-                    ? 'Throw at rival'
+                    ? 'Pass to next in line'
                     : 'Equip shield'}
               </span>
             </button>

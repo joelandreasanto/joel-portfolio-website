@@ -7,7 +7,7 @@
    - Solo vs Bots, Local 2–4P Pass-and-Play, and Firebase Online Rooms
    ============================================================================ */
 
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TOTAL_TILES } from './data/mountainConfig.js';
 import { chooseBotAction, createMountainGame, mountainReducer } from './engine/mountainEngine.js';
 import { mountainAudio } from './audio/mountainAudio.js';
@@ -106,7 +106,18 @@ export default function MountainMadness() {
     }
   }, [gameWinnerId]);
 
-  // Bot turn & Uno Counter autopilot — STRICTLY waits for `isAnimatingMove` to finish!
+  // Keep stable refs so async timers (rain, bot turns, castle exploration) NEVER reset on unrelated renders!
+  const dispatchRef = useRef(dispatchGame);
+  const latestGameRef = useRef(game);
+  useEffect(() => {
+    dispatchRef.current = dispatchGame;
+  }, [dispatchGame]);
+  useEffect(() => {
+    latestGameRef.current = game;
+  }, [game]);
+
+  // Bot turn & Counter-Chain autopilot — STRICTLY waits for `isAnimatingMove`,
+  // and is keyed ONLY on turn/phase/card/chain so Castle ticks & Rain slips NEVER stall bots!
   const botTurnActive = Boolean(
     game &&
       !isAnimatingMove &&
@@ -115,29 +126,35 @@ export default function MountainMadness() {
         (game.phase !== 'counter_chain' && currentPlayer?.isBot)) &&
       (!isOnlineMatch || online.isHost)
   );
-  const gameSeq = game?.seq ?? -1;
+  const botTurnKey = botTurnActive && game
+    ? `${game.turnIndex}|${game.phase}|${game.activeCard?.uid || ''}|${game.attackChain?.targetId || ''}|${game.attackChain?.cardsPlayed?.length || 0}`
+    : '';
+  const botPhase = game?.phase || '';
 
   useEffect(() => {
-    if (!botTurnActive || !game) return undefined;
+    if (!botTurnKey) return undefined;
     const delay =
-      game.phase === 'card_reveal'
-        ? 3400
-        : game.phase === 'counter_chain'
-          ? 2400
-          : game.phase === 'draw'
-            ? 1400
-            : 2100;
+      botPhase === 'card_reveal'
+        ? 3000
+        : botPhase === 'counter_chain'
+          ? 2200
+          : botPhase === 'draw'
+            ? 1350
+            : 1900;
     const timer = setTimeout(() => {
-      const act = chooseBotAction(game);
+      const snap = latestGameRef.current;
+      if (!snap || snap.phase === 'finished') return;
+      const act = chooseBotAction(snap);
       if (act) {
         if (act.type === 'DRAW_CARD') mountainAudio.playCardFlip();
-        dispatchGame(act);
+        dispatchRef.current(act);
       }
     }, delay);
     return () => clearTimeout(timer);
-  }, [botTurnActive, gameSeq, game, dispatchGame]);
+  }, [botTurnKey, botPhase]);
 
-  // Rare Occasional Short Alpine Rain Scheduler (10..60s duration, slips everyone -1 tile per 10s!)
+  // Occasional Short Alpine Rain Scheduler (random 10..60s duration, slips everyone -1 tile per 10s!)
+  // Uses dispatchRef so player clicks/draws NEVER reset the dry countdown timer!
   const rainControllerActive = Boolean(
     inMatch && game?.phase !== 'finished' && (!isOnlineMatch || online.isHost)
   );
@@ -146,44 +163,49 @@ export default function MountainMadness() {
   useEffect(() => {
     if (!rainControllerActive) return undefined;
     if (isRaining) {
+      let elapsedSec = 0;
       const interval = setInterval(() => {
+        elapsedSec += 1;
+        setRainTickCounter(elapsedSec);
+        if (elapsedSec % 10 === 0) {
+          dispatchRef.current({ type: 'SLIP_ALL_RAIN' });
+        }
         setRainSecondsLeft((prev) => Math.max(0, prev - 1));
-        setRainTickCounter((prev) => {
-          const next = prev + 1;
-          if (next % 10 === 0) {
-            dispatchGame({ type: 'SLIP_ALL_RAIN' });
-          }
-          return next;
-        });
       }, 1000);
       return () => clearInterval(interval);
     }
 
-    // Rare dry interval (115–185 seconds) before an occasional 10–60s alpine rain shower
-    const dryWaitMs = (115 + Math.floor(Math.random() * 70)) * 1000;
+    // Occasional dry stretch (65–125 seconds) before a random 10–60s alpine rain shower
+    const dryWaitMs = (65 + Math.floor(Math.random() * 61)) * 1000;
     const timer = setTimeout(() => {
-      const durationSec = (1 + Math.floor(Math.random() * 6)) * 10; // 10, 20, 30, 40, 50, or 60s!
+      const durationSec = 10 + Math.floor(Math.random() * 51); // random 10..60 seconds!
       setRainTickCounter(0);
       setRainSecondsLeft(durationSec);
     }, dryWaitMs);
     return () => clearTimeout(timer);
-  }, [rainControllerActive, isRaining, dispatchGame]);
+  }, [rainControllerActive, isRaining]);
 
   // Independent real-time bot exploration inside the 3D Castle Throne Room!
-  const botInThroneId = useMemo(() => {
-    if (!game || game.phase === 'finished') return null;
-    if (isOnlineMatch && !online.isHost) return null;
-    const b = game.players.find((p) => p.isBot && p.inThroneRoom);
-    return b?.id || null;
+  // Ticks ALL bots currently inside the castle without ever resetting mountain turn timers.
+  const botsInThroneKey = useMemo(() => {
+    if (!game || game.phase === 'finished') return '';
+    if (isOnlineMatch && !online.isHost) return '';
+    return game.players
+      .filter((p) => p.isBot && p.inThroneRoom)
+      .map((p) => p.id)
+      .join(',');
   }, [game, isOnlineMatch, online.isHost]);
 
   useEffect(() => {
-    if (!botInThroneId) return undefined;
+    if (!botsInThroneKey) return undefined;
+    const ids = botsInThroneKey.split(',').filter(Boolean);
     const timer = setInterval(() => {
-      dispatchGame({ type: 'BOT_THRONE_TICK', playerId: botInThroneId });
-    }, 3200);
+      for (const botId of ids) {
+        dispatchRef.current({ type: 'BOT_THRONE_TICK', playerId: botId });
+      }
+    }, 3400);
     return () => clearInterval(timer);
-  }, [botInThroneId, dispatchGame]);
+  }, [botsInThroneKey]);
 
   const handleStartOffline = ({ mode, players }) => {
     setOfflineMode(mode);
@@ -418,8 +440,8 @@ export default function MountainMadness() {
               }}
               onPlaySpecial={() => dispatchGame({ type: 'PLAY_DRAWN_SPECIAL' })}
               onChooseTarget={(targetId) => dispatchGame({ type: 'RESOLVE_TARGET', targetId })}
-              onCounterStack={(cardUids, nextTargetId) =>
-                dispatchGame({ type: 'COUNTER_STACK', cardUids, nextTargetId })
+              onCounterStack={(cardUids) =>
+                dispatchGame({ type: 'COUNTER_STACK', cardUids })
               }
               onCounterShield={() => dispatchGame({ type: 'COUNTER_SHIELD' })}
               onAcceptCounterHit={() => dispatchGame({ type: 'ACCEPT_COUNTER_HIT' })}

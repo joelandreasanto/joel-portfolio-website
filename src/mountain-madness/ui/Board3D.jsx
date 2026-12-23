@@ -134,7 +134,7 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
               ))}
             </div>
             <p className="text-[10px] leading-snug text-slate-400">
-              Auto runs realistic 5-min Day / Sunset / Starry Night / Sunrise. Drag to orbit, scroll to zoom.
+              Smooth 5-min Day / Sunset / Night / Sunrise. Drag, touchpad, or Arrow keys (← → ↑ ↓) to look 360° · Scroll to zoom.
             </p>
           </div>
         )}
@@ -152,6 +152,7 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
       <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border border-sky-300/25 bg-slate-950/80 p-1 shadow-xl backdrop-blur-md">
         {[
           { id: 'follow', label: 'My Climber' },
+          { id: 'third_person', label: '3rd Person' },
           { id: 'overview', label: 'Full Mountain' },
           { id: 'summit', label: 'Castle Peak' },
         ].map((cam) => (
@@ -159,7 +160,7 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
             key={cam.id}
             type="button"
             onClick={() => selectCam(cam.id)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
               camPreset === cam.id
                 ? 'bg-sky-400 text-slate-950 shadow'
                 : 'text-slate-200 hover:bg-slate-800'

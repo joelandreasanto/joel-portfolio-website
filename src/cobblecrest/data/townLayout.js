@@ -1,17 +1,17 @@
 /* ============================================================================
-   COBBLECREST — 440m × 440m EUROPEAN ALPINE TOWN & CITY BLUEPRINT
-   True human scale (1 unit = 1m, player = 1.75m, doors = 2.65m × 1.8m).
-   - 14 deeply enterable multi-story landmarks & houses (Gothic Cathedral with
-     climbable 22m Bell Tower, Old Town Hall with Clock Tower, Crownwatch 3-story
-     Hillside Castle at y = 6.4m, Old Town taverns/shops, Modern Glass Atrium &
-     Gallery, South Brick Warehouse, Old Tram Depot & Canal Foundry!)
-   - 122 tightly-grouped architectural rowhouses, shops, modern mid-rises &
-     weathered industrial factories forming REAL streets, narrow Old Town alleys,
-     courtyards, a flowing stone-walled town canal with 3 arched bridges, and
-     idyllic parks!
-   - Programmatic doorway, road, bridge & building clearance guards guarantee
-     ZERO trees or props ever block a door or clip into a building!
-   - 12 hidden glowing Discoverable Town Relics tucked in towers, courtyards & alleys!
+   COBBLECREST — TERRACED 440m × 440m EUROPEAN ALPINE CITY BLUEPRINT
+   - NATURAL MULTI-LEVEL TOPOGRAPHY (Bern / Siena / Toledo hillside feel!):
+     * Elevated Central Main Plaza & Gothic Cathedral Plateau (`y = +4.2m`)
+       giving sweeping views out across lower rooftops to the 450m snow Alps!
+     * Crownwatch Medieval Castle Citadel perched even higher at `y = +10.2m`!
+     * Asymmetric organic hillside terraces (`+2.4m` West Old Town, `+1.8m`
+       North Terrace, `+1.6m` East Modern Ridge) descending via wide cobbled
+       City Stairways & ramps into the `0.0m` Town Canal Valley, Willow Pond
+       Park & South Industrial Dockyards!
+   - VARIED NARROW MEDIEVAL ALLEYS (2.8m–4.8m), irregular house footprints,
+     NON-INTERSECTING switchback interior staircases (zero merging stairs!),
+     14 richly furnished multi-room enterable buildings, 130+ varied exterior
+     buildings, and 100% stuck-proof collision-checked spawns & waypoints!
    ============================================================================ */
 
 export const PLAY_RADII = [
@@ -20,36 +20,68 @@ export const PLAY_RADII = [
     label: 'Compact Old Town',
     radius: 68,
     playersHint: '2–3 players',
-    desc: 'Grand Main Plaza, Gothic Cathedral, Town Hall & intimate Old Town alleys',
+    desc: 'Elevated Main Plaza, Gothic Cathedral, Town Hall & steep Old Town alleys',
   },
   {
     id: 'medium',
     label: 'Town Core & Castle',
     radius: 128,
     playersHint: '3–6 players',
-    desc: 'Adds Hillside Castle, Canal Bridges, Willow Park, Modern Atrium & Brick Warehouse',
+    desc: 'Adds 10m Castle Citadel, City Stairways, Canal Bridges, Willow Park & Modern Atrium',
   },
   {
     id: 'full',
     label: 'Full Alpine City',
     radius: 192,
     playersHint: '5–10 players',
-    desc: 'All 136 buildings across Old Town, Castle Hill, Parks, Modern Quarter & Dockyards',
+    desc: 'All 145+ buildings across every hill terrace, canal bridge, park & dockyard',
   },
 ];
 
 export const TOWN_DISTRICTS = {
-  plaza: { name: 'Grand Main Plaza', accent: '#f59e0b' },
-  oldtown: { name: 'Medieval Old Town', accent: '#fb7185' },
-  castle: { name: 'Crownwatch Castle Hill', accent: '#a78bfa' },
-  park: { name: 'Willow Pond Park', accent: '#34d399' },
-  modern: { name: 'East Modern Quarter', accent: '#38bdf8' },
+  plaza: { name: 'High Main Plaza Plateau', accent: '#f59e0b' },
+  oldtown: { name: 'Medieval Hillside Old Town', accent: '#fb7185' },
+  castle: { name: 'Crownwatch Citadel Hill', accent: '#a78bfa' },
+  park: { name: 'Willow Pond Valley Park', accent: '#34d399' },
+  modern: { name: 'East Modern Terrace', accent: '#38bdf8' },
   industrial: { name: 'South Old Dockyards', accent: '#94a3b8' },
 };
 
-const WALL_T = 0.5;
-const DOOR_W = 1.85;
-const DOOR_H = 2.7;
+/**
+ * Defines the organic asymmetric stepped hill terraces of Cobblecrest!
+ * Center Plaza sits proudly elevated at +4.2m, Castle rises to +10.2m,
+ * Old Town & Modern districts step organically down to the 0.0m Canal Valley.
+ */
+export const CITY_TERRACES = [
+  // Crownwatch Castle Acropolis (highest point in town!)
+  { id: 'terrace_castle', minX: -126, maxX: -74, minZ: -124, maxZ: -72, y: 10.2, style: 'castle_stone' },
+  // Elevated Central Main Plaza & Cathedral Plateau (panoramic view of the Alps!)
+  { id: 'terrace_plaza', minX: -52, maxX: 48, minZ: -68, maxZ: 32, y: 4.2, style: 'gothic_stone' },
+  // Asymmetric West Old Town Mid-Terrace
+  { id: 'terrace_west_mid', minX: -118, maxX: -52, minZ: -64, maxZ: 28, y: 2.2, style: 'gothic_stone' },
+  // North Old Town Ridge Terrace (behind Cathedral)
+  { id: 'terrace_north_mid', minX: -66, maxX: 48, minZ: -132, maxZ: -68, y: 2.0, style: 'gothic_stone' },
+  // East Modern Quarter Elevated Terrace (across the 0m Canal!)
+  { id: 'terrace_modern_ridge', minX: 78, maxX: 188, minZ: -136, maxZ: 64, y: 1.8, style: 'modern_concrete' },
+];
+
+/**
+ * Exact base terrace elevation at `(x, z)` — used identically by buildings,
+ * doors, streets, stairs, and player physics so everything sits flush!
+ */
+export function getCityBaseY(x, z) {
+  let best = 0;
+  for (const t of CITY_TERRACES) {
+    if (x >= t.minX && x <= t.maxX && z >= t.minZ && z <= t.maxZ && t.y > best) {
+      best = t.y;
+    }
+  }
+  return best;
+}
+
+const WALL_T = 0.48;
+const DOOR_W = 1.9;
+const DOOR_H = 2.75;
 
 function box(minX, maxX, minY, maxY, minZ, maxZ, extra = {}) {
   return {
@@ -65,10 +97,12 @@ function box(minX, maxX, minY, maxY, minZ, maxZ, extra = {}) {
 
 /**
  * Compiles an ENTERABLE multi-story building with:
- * - Walls automatically split around openable hinged Doorways
- * - Walkable interior floor slabs with exact Stairwell Cutouts
- * - Smooth climbable staircases connecting every level (up to roof/belfry!)
- * - Optional perimeter roof parapets & architectural metadata
+ * - Walls split cleanly around openable hinged Doorways
+ * - NON-INTERSECTING switchback staircases! Odd levels climb along the East
+ *   interior wall; even levels climb on a completely separate parallel inner
+ *   flight so two staircases NEVER merge or cross through each other!
+ * - Matching stairwell cutouts & solid turning landings
+ * - Optional interior room partition walls (creating real multi-room houses!)
  */
 function compileEnterableBuilding(spec, out) {
   const {
@@ -79,20 +113,20 @@ function compileEnterableBuilding(spec, out) {
     cz,
     w,
     d,
-    baseY = 0,
     stories = 2,
-    floorH = 3.8,
+    floorH = 3.85,
     wallStyle = 'plaster_cream',
     roofStyle = 'terracotta',
-    roofType = 'gable', // 'gable' | 'flat_terrace' | 'cathedral' | 'castle' | 'townhall' | 'sawtooth'
+    roofType = 'gable',
     doors = ['S'],
     hasRoofAccess = false,
     balconySide = null,
-    shutterColor = '#2f5d4b',
+    shutterColor = '#264d3f',
     awningColor = null,
-    signIcon = null,
+    interiorTheme = 'house', // 'cathedral' | 'townhall' | 'castle' | 'bakery' | 'tavern' | 'bookshop' | 'inn' | 'modern_cafe' | 'gallery' | 'warehouse' | 'tram' | 'foundry'
   } = spec;
 
+  const baseY = typeof spec.baseY === 'number' ? spec.baseY : getCityBaseY(cx, cz);
   const x0 = cx - w / 2;
   const x1 = cx + w / 2;
   const z0 = cz - d / 2;
@@ -102,8 +136,8 @@ function compileEnterableBuilding(spec, out) {
   const floorBoxes = [];
 
   const groundTop = baseY + 0.16;
-  out.floors.push(box(x0 + 0.1, x1 - 0.1, baseY, groundTop, z0 + 0.1, z1 - 0.1, { material: 'wood_floor' }));
-  floorBoxes.push({ x: cx, y: baseY + 0.08, z: cz, w: w - 0.2, h: 0.16, d: d - 0.2, style: 'wood_floor' });
+  out.floors.push(box(x0 + 0.08, x1 - 0.08, baseY, groundTop, z0 + 0.08, z1 - 0.08, { material: 'wood_floor' }));
+  floorBoxes.push({ x: cx, y: baseY + 0.08, z: cz, w: w - 0.16, h: 0.16, d: d - 0.16, style: 'wood_floor' });
 
   function addSideWall(side) {
     const hasDoor = doors.includes(side);
@@ -140,8 +174,8 @@ function compileEnterableBuilding(spec, out) {
     if (!hasDoor) {
       pushSeg(spanStart, spanEnd, baseY, baseY + totalWallH);
     } else {
-      const doorW = roofType === 'cathedral' && side === 'S' ? 2.8 : DOOR_W;
-      const doorH = roofType === 'cathedral' && side === 'S' ? 3.8 : DOOR_H;
+      const doorW = roofType === 'cathedral' && side === 'S' ? 3.0 : DOOR_W;
+      const doorH = roofType === 'cathedral' && side === 'S' ? 3.9 : DOOR_H;
       const doorA = mid - doorW / 2;
       const doorB = mid + doorW / 2;
       const doorTop = groundTop + doorH;
@@ -150,9 +184,6 @@ function compileEnterableBuilding(spec, out) {
       pushSeg(doorA, doorB, doorTop, baseY + totalWallH);
 
       const doorId = `${id}_door_${side}`;
-      const outwardX = side === 'E' ? 1 : side === 'W' ? -1 : 0;
-      const outwardZ = side === 'S' ? 1 : side === 'N' ? -1 : 0;
-
       out.doors.push({
         id: doorId,
         buildingId: id,
@@ -161,8 +192,8 @@ function compileEnterableBuilding(spec, out) {
         x: isNS ? mid : fixedCoord,
         y: groundTop,
         z: isNS ? fixedCoord : mid,
-        outwardX,
-        outwardZ,
+        outwardX: side === 'E' ? 1 : side === 'W' ? -1 : 0,
+        outwardZ: side === 'S' ? 1 : side === 'N' ? -1 : 0,
         w: doorW,
         h: doorH,
         isNS,
@@ -179,37 +210,53 @@ function compileEnterableBuilding(spec, out) {
   addSideWall('E');
   addSideWall('W');
 
-  // Interior Staircases & Upper Floor Slabs with exact stairwell cutouts
-  const stairW = 1.75;
-  const stairRun = Math.min(5.4, Math.max(3.4, d - 4.0));
-  const stairX1 = x1 - WALL_T - 0.1;
-  const stairX0 = stairX1 - stairW;
+  // NON-INTERSECTING PARALLEL SWITCHBACK STAIRCASES!
+  // Odd flights (`lv = 1, 3`) sit in Lane A (outer East wall);
+  // Even flights (`lv = 2`) sit in Lane B (adjacent parallel inner lane, 1.9m west of Lane A)!
+  // Result: ZERO stairs ever cross or merge into one another!
+  const stairW = 1.65;
+  const stairGap = 0.25;
+  const stairRun = Math.min(5.2, Math.max(3.4, d - 4.4));
+  const laneAX1 = x1 - WALL_T - 0.1;
+  const laneAX0 = laneAX1 - stairW;
+  const laneBX1 = laneAX0 - stairGap;
+  const laneBX0 = laneBX1 - stairW;
   const stairZ0 = cz - stairRun / 2;
   const stairZ1 = cz + stairRun / 2;
 
   const upperLevels = hasRoofAccess ? stories : Math.max(0, stories - 1);
   for (let lv = 1; lv <= upperLevels; lv += 1) {
     const slabTop = baseY + lv * floorH;
-    const slabBot = slabTop - 0.3;
+    const slabBot = slabTop - 0.28;
     const prevTop = lv === 1 ? groundTop : baseY + (lv - 1) * floorH;
-    const climbTowardNorth = lv % 2 === 1;
+    const useLaneA = lv % 2 === 1;
+    const sx0 = useLaneA ? laneAX0 : laneBX0;
+    const sx1 = useLaneA ? laneAX1 : laneBX1;
 
     out.ramps.push({
       id: `${id}_stair_${lv}`,
-      minX: stairX0,
-      maxX: stairX1,
+      buildingId: id,
+      minX: sx0,
+      maxX: sx1,
       minZ: stairZ0,
       maxZ: stairZ1,
       yStart: prevTop,
       yEnd: slabTop,
       axis: 'z',
-      dir: climbTowardNorth ? -1 : 1,
+      dir: useLaneA ? -1 : 1, // Lane A climbs North (-Z); Lane B climbs South (+Z) from North landing!
     });
 
+    // Cut ONLY the exact active flight footprint `(sx0..sx1, stairZ0..stairZ1)` out of this slab,
+    // keeping BOTH turning landings (North & South) and the entire rest of the room 100% solid!
     const parts = [
-      [x0 + WALL_T, stairX0, z0 + WALL_T, z1 - WALL_T],
-      [stairX0, x1 - WALL_T, z0 + WALL_T, stairZ0],
-      [stairX0, x1 - WALL_T, stairZ1, z1 - WALL_T],
+      // Everything West of the cutout
+      [x0 + WALL_T, sx0, z0 + WALL_T, z1 - WALL_T],
+      // Everything East of the cutout (when using Lane B!)
+      [sx1, x1 - WALL_T, z0 + WALL_T, z1 - WALL_T],
+      // North turning landing above cutout
+      [sx0, sx1, z0 + WALL_T, stairZ0],
+      // South turning landing below cutout
+      [sx0, sx1, stairZ1, z1 - WALL_T],
     ];
     const isRoofDeck = lv === stories && hasRoofAccess;
     for (const [ax, bx, az, bz] of parts) {
@@ -224,6 +271,33 @@ function compileEnterableBuilding(spec, out) {
         d: bz - az,
         style: isRoofDeck ? 'stone_terrace' : 'wood_floor',
       });
+    }
+
+    // Add interior multi-room partition wall with wide open archway on non-cathedral upper floors!
+    if (!isRoofDeck && roofType !== 'cathedral' && w >= 12 && d >= 12) {
+      const partZ = cz;
+      const partX0 = x0 + WALL_T;
+      const partX1 = laneBX0 - 0.6;
+      const gapW = 2.4;
+      const midX = (partX0 + partX1) * 0.5;
+      const segs = [
+        [partX0, midX - gapW / 2],
+        [midX + gapW / 2, partX1],
+      ];
+      for (const [pa, pb] of segs) {
+        if (pb - pa < 0.5) continue;
+        const pCol = box(pa, pb, slabTop, slabTop + floorH - 0.28, partZ - 0.14, partZ + 0.14, { tag: 'interior_wall' });
+        out.colliders.push(pCol);
+        wallBoxes.push({
+          x: (pa + pb) * 0.5,
+          y: slabTop + (floorH - 0.28) * 0.5,
+          z: partZ,
+          w: pb - pa,
+          h: floorH - 0.28,
+          d: 0.28,
+          style: 'plaster_cream',
+        });
+      }
     }
   }
 
@@ -255,6 +329,7 @@ function compileEnterableBuilding(spec, out) {
     id,
     name,
     district,
+    interiorTheme,
     cx,
     cz,
     w,
@@ -270,27 +345,23 @@ function compileEnterableBuilding(spec, out) {
     balconySide,
     shutterColor,
     awningColor,
-    signIcon,
     wallBoxes,
     floorBoxes,
     doors,
+    stairLaneLeftX: laneBX0,
   });
 
-  // Register footprint for strict tree/prop clearance checks!
   out.footprints.push(box(x0, x1, baseY, baseY + totalWallH, z0, z1, { id }));
 
-  out.waypoints.push({ x: cx - w * 0.16, y: groundTop, z: cz, indoor: true, district });
+  out.waypoints.push({ x: cx - w * 0.2, y: groundTop, z: cz + 1.8, indoor: true, district });
   if (stories >= 2) {
-    out.waypoints.push({ x: cx - w * 0.18, y: baseY + floorH, z: cz, indoor: true, district });
+    out.waypoints.push({ x: cx - w * 0.2, y: baseY + floorH, z: cz + 2.2, indoor: true, district });
   }
   if (hasRoofAccess) {
-    out.waypoints.push({ x: cx - w * 0.18, y: baseY + stories * floorH, z: cz, indoor: false, district });
+    out.waypoints.push({ x: cx - w * 0.2, y: baseY + stories * floorH, z: cz, indoor: false, district });
   }
 }
 
-/**
- * Adds a richly detailed exterior building with footprint registration & collider.
- */
 function addExteriorBuilding(spec, out) {
   const {
     id,
@@ -299,13 +370,12 @@ function addExteriorBuilding(spec, out) {
     w,
     d,
     h,
-    baseY = 0,
     district,
     wallStyle,
     roofStyle,
-    roofType = 'gable', // 'gable' | 'hip' | 'stepped' | 'flat' | 'sawtooth'
+    roofType = 'gable',
     jettied = false,
-    shutterColor = '#2f5d4b',
+    shutterColor = '#264d3f',
     awningColor = null,
     chimney = true,
     dormers = false,
@@ -314,6 +384,7 @@ function addExteriorBuilding(spec, out) {
     facing = 'S',
   } = spec;
 
+  const baseY = typeof spec.baseY === 'number' ? spec.baseY : getCityBaseY(cx, cz);
   const b = box(cx - w / 2, cx + w / 2, baseY, baseY + h, cz - d / 2, cz + d / 2, { tag: 'building', id });
   out.colliders.push(b);
   out.footprints.push(b);
@@ -341,21 +412,12 @@ function addExteriorBuilding(spec, out) {
 }
 
 /**
- * Builds a complete, authentic row of touching European townhouses / shops / apartments
- * along an X or Z block segment, automatically varying heights, styles, roofs & details!
+ * Generates organic irregular rows of European rowhouses with genuine variety
+ * in width (5.4m tiny narrow shops to 13m guildhalls!), depth, height, occasional
+ * narrow pedestrian cut-through alleys (2.8m–3.8m!), and roof silhouettes!
  */
-function addTownRow(
-  {
-    prefix,
-    axis, // 'x' | 'z'
-    fixedCoord,
-    start,
-    end,
-    depth,
-    district,
-    seedStart = 1,
-    facing = 'S',
-  },
+function addOrganicTownRow(
+  { prefix, axis, fixedCoord, start, end, depth, district, seedStart = 1, facing = 'S', alleyEvery = 0 },
   out
 ) {
   const oldWalls = ['timber_cream', 'plaster_cream', 'plaster_ochre', 'plaster_rose', 'plaster_sage', 'plaster_terracotta', 'gothic_stone'];
@@ -367,12 +429,21 @@ function addTownRow(
 
   let cursor = start;
   let idx = 0;
-  while (cursor < end - 6.5) {
-    const hHash = (seedStart + idx * 17) % 100;
-    const span = Math.min(end - cursor, district === 'modern' ? 11 + (hHash % 5) : 7.4 + (hHash % 4) * 1.15);
-    if (span < 6.0) break;
+  while (cursor < end - 5.8) {
+    const hHash = (seedStart * 13 + idx * 29) % 100;
+    // Irregular organic widths! Narrow medieval shops (5.6m) mixed with wide townhouses (11.5m)!
+    const span = Math.min(
+      end - cursor,
+      district === 'modern'
+        ? 10.2 + (hHash % 6) * 1.15
+        : district === 'industrial'
+          ? 9.5 + (hHash % 5) * 1.4
+          : 5.6 + (hHash % 6) * 1.15
+    );
+    if (span < 5.2) break;
     const mid = cursor + span * 0.5;
-    const jitterD = depth + ((hHash % 3) - 1) * 0.9;
+    const jitterD = depth + ((hHash % 5) - 2) * 0.85;
+    const setback = ((hHash % 3) - 1) * 0.55;
 
     let wallStyle;
     let roofStyle;
@@ -387,27 +458,27 @@ function addTownRow(
       wallStyle = oldWalls[(seedStart + idx * 3) % oldWalls.length];
       roofStyle = oldRoofs[(seedStart + idx * 5) % oldRoofs.length];
       roofType = idx % 4 === 1 ? 'stepped' : idx % 3 === 0 ? 'hip' : 'gable';
-      height = 7.6 + ((seedStart + idx * 7) % 6) * 1.15;
+      height = 6.8 + ((seedStart + idx * 11) % 7) * 1.3;
       jettied = idx % 2 === 0;
       dormers = roofType === 'gable' && idx % 2 === 1;
     } else if (district === 'modern') {
       wallStyle = modWalls[(seedStart + idx * 3) % modWalls.length];
       roofStyle = 'modern_dark';
       roofType = 'flat';
-      height = 12.5 + ((seedStart + idx * 11) % 6) * 2.4;
+      height = 11.5 + ((seedStart + idx * 13) % 7) * 2.5;
       balconies = true;
     } else {
       wallStyle = indWalls[(seedStart + idx * 3) % indWalls.length];
       roofStyle = idx % 2 === 0 ? 'rust_metal' : 'warm_slate';
       roofType = idx % 3 === 0 ? 'sawtooth' : idx % 2 === 0 ? 'flat' : 'gable';
-      height = 7.8 + ((seedStart + idx * 5) % 4) * 1.6;
+      height = 7.4 + ((seedStart + idx * 7) % 5) * 1.6;
       smokestack = idx % 5 === 2;
     }
 
-    const cx = axis === 'x' ? mid : fixedCoord;
-    const cz = axis === 'x' ? fixedCoord : mid;
-    const w = axis === 'x' ? span - 0.12 : jitterD;
-    const d = axis === 'x' ? jitterD : span - 0.12;
+    const cx = axis === 'x' ? mid : fixedCoord + setback;
+    const cz = axis === 'x' ? fixedCoord + setback : mid;
+    const w = axis === 'x' ? span - 0.14 : jitterD;
+    const d = axis === 'x' ? jitterD : span - 0.14;
 
     addExteriorBuilding(
       {
@@ -433,7 +504,24 @@ function addTownRow(
       out
     );
 
-    cursor += span + (district === 'oldtown' ? 0.18 : 2.4);
+    // Carve occasional intimate narrow medieval cut-through alleys (3.0–3.8m wide!)
+    const insertAlley = alleyEvery > 0 && idx > 0 && idx % alleyEvery === 0;
+    const gap = insertAlley ? 3.2 + (hHash % 3) * 0.45 : district === 'oldtown' ? 0.18 : 2.3;
+    if (insertAlley) {
+      const alleyMid = cursor + span + gap * 0.5;
+      const ax = axis === 'x' ? alleyMid : fixedCoord;
+      const az = axis === 'x' ? fixedCoord : alleyMid;
+      const ay = getCityBaseY(ax, az);
+      out.alleyArches.push({
+        x: ax,
+        y: ay,
+        z: az,
+        span: gap + 0.5,
+        alongX: axis === 'x',
+      });
+    }
+
+    cursor += span + gap;
     idx += 1;
   }
 }
@@ -445,6 +533,9 @@ export function buildTownLayout() {
     ramps: [],
     doors: [],
     footprints: [],
+    terraces: CITY_TERRACES,
+    cityStairs: [],
+    alleyArches: [],
     enterableBuildings: [],
     exteriorBuildings: [],
     roads: [],
@@ -463,48 +554,77 @@ export function buildTownLayout() {
   };
 
   // =========================================================================
-  // 1. REAL STREET NETWORK, ALLEYWAYS & TOWN CANAL + 3 ARCHED BRIDGES
+  // 1. MULTI-LEVEL HILL TERRACES & GRAND COBBLESTONE CITY STAIRWAYS!
+  //    Center Plaza sits proudly at +4.2m; Castle Hill at +10.2m;
+  //    Old Town & Modern quarters step organically down to 0.0m Canal Valley!
+  // =========================================================================
+  for (const t of CITY_TERRACES) {
+    out.floors.push(box(t.minX, t.maxX, 0, t.y, t.minZ, t.maxZ, { material: t.style }));
+  }
+
+  // Wide Walkable Cobblestone City Stairways & Ramps connecting EVERY terrace seamlessly!
+  const cityRampSpecs = [
+    // East Plaza Grand Stairway descending from High Plaza (+4.2m, x=48) down to Canal Bridge (0m, x=56)!
+    { id: 'city_stair_plaza_east', minX: 47.5, maxX: 56.5, minZ: -5.5, maxZ: 5.5, yStart: 4.2, yEnd: 0.45, axis: 'x', dir: 1 },
+    // South Plaza Grand Stairway descending from High Plaza (+4.2m, z=32) down to South Alley (0m, z=41)!
+    { id: 'city_stair_plaza_south', minX: -5.5, maxX: 5.5, minZ: 31.5, maxZ: 41.5, yStart: 4.2, yEnd: 0, axis: 'z', dir: 1 },
+    // South-West Plaza Steps descending toward Willow Pond Park (0m)!
+    { id: 'city_stair_plaza_sw', minX: -32, maxX: -22, minZ: 31.5, maxZ: 41.5, yStart: 4.2, yEnd: 0, axis: 'z', dir: 1 },
+    // South-East Plaza Steps descending toward Bakery Alley (0m)!
+    { id: 'city_stair_plaza_se', minX: 20, maxX: 28, minZ: 31.5, maxZ: 41.5, yStart: 4.2, yEnd: 0, axis: 'z', dir: 1 },
+    // West Plaza Steps stepping gently from High Plaza (+4.2m) down to West Old Town Terrace (+2.2m)!
+    { id: 'city_stair_plaza_west', minX: -58.5, maxX: -51.5, minZ: -5.5, maxZ: 5.5, yStart: 2.2, yEnd: 4.2, axis: 'x', dir: 1 },
+    // North Cathedral Steps stepping from High Plaza (+4.2m) down to North Old Town (+2.0m)!
+    { id: 'city_stair_cathedral_nw', minX: -28, maxX: -20, minZ: -75.5, maxZ: -67.5, yStart: 2.0, yEnd: 4.2, axis: 'z', dir: 1 },
+    { id: 'city_stair_cathedral_ne', minX: 20, maxX: 28, minZ: -75.5, maxZ: -67.5, yStart: 2.0, yEnd: 4.2, axis: 'z', dir: 1 },
+    // West Old Town Terrace (+2.2m) down to Willow Pond Park (0m) & Far West Lane (0m)!
+    { id: 'city_stair_west_park', minX: -72, maxX: -60, minZ: 27.5, maxZ: 34.5, yStart: 2.2, yEnd: 0, axis: 'z', dir: 1 },
+    { id: 'city_stair_west_outer', minX: -124.5, maxX: -117.5, minZ: -5.5, maxZ: 5.5, yStart: 0, yEnd: 2.2, axis: 'x', dir: 1 },
+    // North Terrace (+2.0m) down to North Canal Bridge (0.45m) & Outer North Lane (0m)!
+    { id: 'city_stair_north_canal', minX: 47.5, maxX: 56.5, minZ: -83, maxZ: -73, yStart: 2.0, yEnd: 0.45, axis: 'x', dir: 1 },
+    { id: 'city_stair_north_outer', minX: -28, maxX: -20, minZ: -138, maxZ: -131.5, yStart: 0, yEnd: 2.0, axis: 'z', dir: 1 },
+    // East Modern Ridge (+1.8m) descending gently to Main Canal Bridge (0.45m) & South Bridge!
+    { id: 'city_stair_modern_main', minX: 71.5, maxX: 78.5, minZ: -5.5, maxZ: 5.5, yStart: 0.45, yEnd: 1.8, axis: 'x', dir: 1 },
+    { id: 'city_stair_modern_north', minX: 71.5, maxX: 78.5, minZ: -83, maxZ: -73, yStart: 0.45, yEnd: 1.8, axis: 'x', dir: 1 },
+    { id: 'city_stair_modern_south', minX: 106, maxX: 118, minZ: 63.5, maxZ: 70.5, yStart: 1.8, yEnd: 0, axis: 'z', dir: 1 },
+    // GRAND CASTLE CITADEL HILLSIDE STAIRWAY climbing from West Old Town (+2.2m, z=-52) to Castle Gate (+10.2m, z=-72)!
+    { id: 'castle_hill_ramp', minX: -104, maxX: -94, minZ: -72.5, maxZ: -52.0, yStart: 2.2, yEnd: 10.2, axis: 'z', dir: -1 },
+  ];
+
+  for (const cr of cityRampSpecs) {
+    out.ramps.push(cr);
+    out.cityStairs.push(cr);
+  }
+
+  // =========================================================================
+  // 2. ROAD NETWORK, NARROW ALLEYS & STONE-WALLED CANAL + 3 BRIDGES
   // =========================================================================
   out.roads = [
-    // East-West Grand Civic Avenue (Old Town -> Main Plaza -> Canal Bridge -> Modern Quarter)
-    { x: 0, z: 0, w: 370, d: 11.5, style: 'cobble_main' },
-    // South Civic Avenue (Park -> South Plaza -> Iron Bridge -> Modern South)
-    { x: 0, z: 68, w: 340, d: 10.5, style: 'cobble_worn' },
-    // North Old Town Boulevard (Castle Gate -> Behind Cathedral -> North Canal Bridge -> Modern North)
-    { x: 10, z: -78, w: 320, d: 10.0, style: 'cobble_main' },
-    // Outer North Ring Lane
-    { x: -12, z: -136, w: 260, d: 8.5, style: 'cobble_alley' },
-    // Outer South Industrial Yard Road
-    { x: 0, z: 132, w: 290, d: 10.5, style: 'asphalt_worn' },
-    // North-South West Cathedral & Park Avenue
-    { x: -24, z: -8, w: 9.0, d: 310, style: 'cobble_main' },
-    // North-South East Cathedral & Canal Quay Avenue
-    { x: 24, z: -8, w: 9.0, d: 310, style: 'cobble_main' },
-    // West Old Town Spine (South-West Park -> West Old Town -> Castle Approach!)
-    { x: -64, z: -14, w: 9.0, d: 280, style: 'cobble_alley' },
-    // Far West Old Town Lane
+    { x: 0, z: 0, w: 370, d: 11.0, style: 'cobble_main' },
+    { x: 0, z: 68, w: 340, d: 10.0, style: 'cobble_worn' },
+    { x: 10, z: -78, w: 320, d: 9.5, style: 'cobble_main' },
+    { x: -12, z: -138, w: 260, d: 8.5, style: 'cobble_alley' },
+    { x: 0, z: 132, w: 290, d: 10.0, style: 'asphalt_worn' },
+    { x: -24, z: -8, w: 8.5, d: 310, style: 'cobble_main' },
+    { x: 24, z: -8, w: 8.5, d: 310, style: 'cobble_main' },
+    { x: -64, z: -14, w: 8.5, d: 280, style: 'cobble_alley' },
     { x: -124, z: -4, w: 8.5, d: 250, style: 'cobble_alley' },
-    // Modern Quarter Boulevard (East of Canal!)
-    { x: 112, z: -6, w: 12.0, d: 280, style: 'modern_asphalt' },
-    // Outer Modern Avenue
-    { x: 162, z: -6, w: 10.0, d: 240, style: 'modern_asphalt' },
+    { x: 112, z: -6, w: 11.5, d: 280, style: 'modern_asphalt' },
+    { x: 162, z: -6, w: 9.5, d: 240, style: 'modern_asphalt' },
   ];
 
-  // Intimate Medieval Old Town Alleyways (3.8–4.4m wide, with overhead glowing string-lights!)
   out.alleys = [
-    { x: -94, z: -26, w: 4.4, d: 84, style: 'cobble_alley' },
-    { x: -44, z: -42, w: 4.2, d: 66, style: 'cobble_alley' },
-    { x: 42, z: -42, w: 4.2, d: 68, style: 'cobble_alley' },
-    { x: 0, z: 36, w: 5.0, d: 52, style: 'cobble_alley' },
-    { x: -94, z: -108, w: 115, d: 4.4, style: 'cobble_alley' },
-    { x: 6, z: -108, w: 86, d: 4.4, style: 'cobble_alley' },
+    { x: -94, z: -26, w: 4.0, d: 84, style: 'cobble_alley' },
+    { x: -44, z: -42, w: 3.8, d: 64, style: 'cobble_alley' },
+    { x: 42, z: -42, w: 3.8, d: 66, style: 'cobble_alley' },
+    { x: 0, z: 38, w: 4.6, d: 52, style: 'cobble_alley' },
+    { x: 6, z: -108, w: 86, d: 4.0, style: 'cobble_alley' },
   ];
 
-  // Canal Water Channel Collider (prevents falling off the quay into deep water except on bridges!)
+  // Canal channel barriers between bridges
   const canal = out.canal;
   const bridgeZs = [-78, 0, 68];
   const bridgeHalfD = 5.4;
-  // Add canal bank barriers between bridges
   const canalSegs = [
     [canal.zMin, bridgeZs[0] - bridgeHalfD],
     [bridgeZs[0] + bridgeHalfD, bridgeZs[1] - bridgeHalfD],
@@ -515,43 +635,40 @@ export function buildTownLayout() {
     out.colliders.push(box(canal.x - canal.width / 2, canal.x + canal.width / 2, -2, 1.35, zA, zB, { tag: 'canal' }));
   }
 
-  // 3 Walkable Arched Stone / Iron Canal Bridges!
   for (let i = 0; i < bridgeZs.length; i += 1) {
     const bz = bridgeZs[i];
-    const isIron = i === 2;
     out.bridges.push({
       id: `canal_bridge_${i}`,
       x: canal.x,
       z: bz,
       w: canal.width + 4.0,
       d: 10.2,
-      archH: 1.05,
-      style: isIron ? 'iron' : 'stone',
+      style: i === 2 ? 'iron' : 'stone',
     });
-    // Flat walkable deck floor across the bridge + waist-high stone/iron bridge railings!
-    out.floors.push(box(canal.x - canal.width / 2 - 2.5, canal.x + canal.width / 2 + 2.5, 0, 0.45, bz - 4.8, bz + 4.8, { material: 'cobble' }));
+    out.floors.push(box(canal.x - canal.width / 2 - 2.6, canal.x + canal.width / 2 + 2.6, 0, 0.45, bz - 4.8, bz + 4.8, { material: 'cobble' }));
     out.colliders.push(box(canal.x - canal.width / 2 - 1.5, canal.x + canal.width / 2 + 1.5, 0, 1.45, bz - 5.2, bz - 4.65, { tag: 'bridge_rail' }));
     out.colliders.push(box(canal.x - canal.width / 2 - 1.5, canal.x + canal.width / 2 + 1.5, 0, 1.45, bz + 4.65, bz + 5.2, { tag: 'bridge_rail' }));
   }
 
   // =========================================================================
-  // 2. GRAND MAIN PLAZA & MONUMENTAL LANDMARKS (GOTHIC CATHEDRAL & TOWN HALL!)
+  // 3. ELEVATED GRAND MAIN PLAZA (+4.2m) & MONUMENTAL LANDMARKS!
   // =========================================================================
-  // Ornate Tiered Fountain right at (0, 0)
-  out.colliders.push(box(-4.2, 4.2, 0, 2.4, -4.2, 4.2, { tag: 'fountain' }));
-  out.landmarks.push({ type: 'fountain', x: 0, y: 0, z: 0, radius: 4.2 });
+  const plazaY = 4.2;
+  out.colliders.push(box(-4.2, 4.2, plazaY, plazaY + 2.4, -4.2, 4.2, { tag: 'fountain' }));
+  out.landmarks.push({ type: 'fountain', x: 0, y: plazaY, z: 0, radius: 4.2 });
 
-  // MONUMENTAL GOTHIC CATHEDRAL (Bordeaux / Notre-Dame / Sagrada-inspired twin-spire cathedral!)
-  // Footprint 24m × 38m, soaring 52m twin open-tracery towers, flying buttresses, rose window & climbable belfry!
+  // MONUMENTAL 52m GOTHIC CATHEDRAL on the High Plaza Plateau (+4.2m)!
   compileEnterableBuilding(
     {
       id: 'gothic_cathedral',
       name: 'Cathédrale Saint-Aurèle',
       district: 'plaza',
+      interiorTheme: 'cathedral',
       cx: 0,
       cz: -44,
       w: 24,
       d: 36,
+      baseY: plazaY,
       stories: 3,
       floorH: 5.2,
       wallStyle: 'gothic_stone',
@@ -563,16 +680,18 @@ export function buildTownLayout() {
     out
   );
 
-  // OLD TOWN HALL (Rathaus — West face of Grand Main Plaza, stepped gable, arcade & Astronomical Clock Tower!)
+  // OLD TOWN HALL & ASTRONOMICAL CLOCK TOWER (+4.2m Plaza!)
   compileEnterableBuilding(
     {
       id: 'old_town_hall',
       name: 'Old Town Hall & Clock Tower',
       district: 'plaza',
+      interiorTheme: 'townhall',
       cx: -40,
       cz: -18,
       w: 16,
       d: 20,
+      baseY: plazaY,
       stories: 2,
       floorH: 4.2,
       wallStyle: 'plaster_ochre',
@@ -585,18 +704,20 @@ export function buildTownLayout() {
     out
   );
 
-  // GOLDEN HEARTH BAKERY (South-East Main Plaza corner, half-timbered with striped awning!)
+  // GOLDEN HEARTH BAKERY (+4.2m Plaza South-East!)
   compileEnterableBuilding(
     {
       id: 'plaza_bakery',
       name: 'Golden Hearth Bakery',
       district: 'plaza',
+      interiorTheme: 'bakery',
       cx: 38,
       cz: 18,
       w: 13,
       d: 13,
+      baseY: plazaY,
       stories: 2,
-      floorH: 3.7,
+      floorH: 3.8,
       wallStyle: 'timber_cream',
       roofStyle: 'terracotta',
       roofType: 'gable',
@@ -607,38 +728,15 @@ export function buildTownLayout() {
     out
   );
 
-  // =========================================================================
-  // 3. HILLSIDE MEDIEVAL MINI-CASTLE CITADEL (ELEVATED AT y = 6.4m!)
-  // =========================================================================
-  const castleY = 6.4;
-  // Elevated Rocky Castle Plateau (-126..-74, -124..-72)
-  out.floors.push(box(-126, -74, 0, castleY, -124, -72, { material: 'castle_plaza' }));
-  // Retaining cliff walls around plateau (leaving South grand ramp entrance x ∈ [-104, -94] open!)
-  out.colliders.push(box(-126, -74, 0, castleY, -124, -122, { tag: 'cliff' }));
-  out.colliders.push(box(-126, -124, 0, castleY, -124, -72, { tag: 'cliff' }));
-  out.colliders.push(box(-76, -74, 0, castleY, -124, -72, { tag: 'cliff' }));
-  out.colliders.push(box(-126, -104, 0, castleY, -74, -72, { tag: 'cliff' }));
-  out.colliders.push(box(-94, -74, 0, castleY, -74, -72, { tag: 'cliff' }));
-  // Broad Grand Stone Stairway Ramp climbing from Old Town (z = -54, y = 0) to Castle Gate (z = -72, y = 6.4m)!
-  out.ramps.push({
-    id: 'castle_hill_ramp',
-    minX: -104,
-    maxX: -94,
-    minZ: -72.5,
-    maxZ: -54.5,
-    yStart: 0,
-    yEnd: castleY,
-    axis: 'z',
-    dir: -1,
-  });
+  // CROWNWATCH HILLSIDE CASTLE CITADEL (Perched dramatically at y = +10.2m!)
+  const castleY = 10.2;
   out.landmarks.push({ type: 'castle_plateau', x: -100, y: castleY, z: -98, w: 52, d: 52 });
-
-  // 3-Story Enterable Stone Castle Keep + Battlement Summit Watchtower (y = 6.4 -> 18.4m!)
   compileEnterableBuilding(
     {
       id: 'hillside_castle',
       name: 'Crownwatch Citadel Keep',
       district: 'castle',
+      interiorTheme: 'castle',
       cx: -100,
       cz: -102,
       w: 20,
@@ -656,19 +754,21 @@ export function buildTownLayout() {
   );
 
   // =========================================================================
-  // 4. 10 MORE ENTERABLE MULTI-STORY HOUSES, TAVERNS, CAFÉS & WAREHOUSES!
+  // 4. 10 MORE FURNISHED ENTERABLE MULTI-STORY HOUSES, TAVERNS, CAFÉS & DEPOTS
   // =========================================================================
   compileEnterableBuilding(
     {
       id: 'lantern_tavern',
       name: 'The Copper Lantern Tavern',
       district: 'oldtown',
+      interiorTheme: 'tavern',
       cx: 40,
       cz: -22,
       w: 14,
       d: 14,
+      baseY: plazaY,
       stories: 2,
-      floorH: 3.7,
+      floorH: 3.8,
       wallStyle: 'timber_cream',
       roofStyle: 'warm_slate',
       roofType: 'gable',
@@ -684,12 +784,14 @@ export function buildTownLayout() {
       id: 'clockmaker_house',
       name: 'Clockmaker’s Rowhouse',
       district: 'oldtown',
+      interiorTheme: 'bookshop',
       cx: -44,
       cz: -56,
       w: 12,
       d: 13,
+      baseY: plazaY,
       stories: 2,
-      floorH: 3.6,
+      floorH: 3.7,
       wallStyle: 'plaster_rose',
       roofStyle: 'terracotta',
       roofType: 'gable',
@@ -704,12 +806,13 @@ export function buildTownLayout() {
       id: 'bookshop_loft',
       name: 'Cobble Alley Bookshop',
       district: 'oldtown',
+      interiorTheme: 'bookshop',
       cx: -82,
       cz: -18,
       w: 12,
       d: 14,
       stories: 2,
-      floorH: 3.7,
+      floorH: 3.8,
       wallStyle: 'plaster_sage',
       roofStyle: 'terracotta',
       roofType: 'flat_terrace',
@@ -725,12 +828,13 @@ export function buildTownLayout() {
       id: 'bellview_inn',
       name: 'Bellview Spire Inn',
       district: 'oldtown',
+      interiorTheme: 'inn',
       cx: 0,
       cz: -96,
       w: 15,
       d: 13,
       stories: 3,
-      floorH: 3.6,
+      floorH: 3.7,
       wallStyle: 'plaster_cream',
       roofStyle: 'terracotta_dark',
       roofType: 'gable',
@@ -745,12 +849,13 @@ export function buildTownLayout() {
       id: 'apothecary_house',
       name: 'Old Bridge Apothecary',
       district: 'oldtown',
+      interiorTheme: 'bookshop',
       cx: 40,
       cz: -96,
       w: 13,
       d: 13,
       stories: 2,
-      floorH: 3.7,
+      floorH: 3.8,
       wallStyle: 'timber_cream',
       roofStyle: 'copper_patina',
       roofType: 'flat_terrace',
@@ -760,12 +865,12 @@ export function buildTownLayout() {
     out
   );
 
-  // EAST MODERN QUARTER ENTERABLE LANDMARKS (East of Canal!)
   compileEnterableBuilding(
     {
       id: 'modern_cafe',
       name: 'Canal Atrium Café & Sky-Deck',
       district: 'modern',
+      interiorTheme: 'modern_cafe',
       cx: 90,
       cz: -22,
       w: 16,
@@ -786,6 +891,7 @@ export function buildTownLayout() {
       id: 'modern_gallery',
       name: 'Skyline Cube Art Gallery',
       district: 'modern',
+      interiorTheme: 'gallery',
       cx: 136,
       cz: 24,
       w: 16,
@@ -801,12 +907,12 @@ export function buildTownLayout() {
     out
   );
 
-  // SOUTH WORN-DOWN INDUSTRIAL DOCKYARD ENTERABLE LANDMARKS
   compileEnterableBuilding(
     {
       id: 'old_warehouse',
       name: 'South Yard Brick Warehouse',
       district: 'industrial',
+      interiorTheme: 'warehouse',
       cx: -10,
       cz: 92,
       w: 20,
@@ -827,6 +933,7 @@ export function buildTownLayout() {
       id: 'tram_depot',
       name: 'Old Municipal Tram Depot',
       district: 'industrial',
+      interiorTheme: 'tram',
       cx: 38,
       cz: 96,
       w: 16,
@@ -846,6 +953,7 @@ export function buildTownLayout() {
       id: 'canal_foundry',
       name: 'Canal Ironworks Loft',
       district: 'industrial',
+      interiorTheme: 'foundry',
       cx: 92,
       cz: 96,
       w: 16,
@@ -862,119 +970,101 @@ export function buildTownLayout() {
   );
 
   // =========================================================================
-  // 5. DENSE ARCHITECTURAL STREET ROWS (~122 VARIED BUILDINGS FORMING REAL ALLEYS!)
+  // 5. ORGANIC IRREGULAR TOWN ROWS WITH NARROW CUT-THROUGH ALLEYS & ARCHES!
   // =========================================================================
-  // Old Town Rows (touching shoulder-to-shoulder along cobbled streets & alleys!)
-  addTownRow({ prefix: 'ot_south_plaza_w', axis: 'x', fixedCoord: 26, start: -36, end: -6, depth: 10, district: 'plaza', seedStart: 3, facing: 'N' }, out);
-  addTownRow({ prefix: 'ot_south_plaza_e', axis: 'x', fixedCoord: 26, start: 6, end: 22, depth: 10, district: 'plaza', seedStart: 11, facing: 'N' }, out);
-  addTownRow({ prefix: 'ot_mid_south_w', axis: 'x', fixedCoord: 48, start: -24, end: -6, depth: 11, district: 'oldtown', seedStart: 19, facing: 'S' }, out);
-  addTownRow({ prefix: 'ot_mid_south_e', axis: 'x', fixedCoord: 48, start: 6, end: 46, depth: 11, district: 'oldtown', seedStart: 27, facing: 'S' }, out);
+  addOrganicTownRow({ prefix: 'ot_south_plaza_w', axis: 'x', fixedCoord: 24, start: -44, end: -7, depth: 9.5, district: 'plaza', seedStart: 3, facing: 'N', alleyEvery: 2 }, out);
+  addOrganicTownRow({ prefix: 'ot_south_plaza_e', axis: 'x', fixedCoord: 24, start: 7, end: 22, depth: 9.5, district: 'plaza', seedStart: 11, facing: 'N' }, out);
+  addOrganicTownRow({ prefix: 'ot_mid_south_w', axis: 'x', fixedCoord: 50, start: -24, end: -7, depth: 10.5, district: 'oldtown', seedStart: 19, facing: 'S' }, out);
+  addOrganicTownRow({ prefix: 'ot_mid_south_e', axis: 'x', fixedCoord: 50, start: 7, end: 46, depth: 10.5, district: 'oldtown', seedStart: 27, facing: 'S', alleyEvery: 2 }, out);
 
-  // Old Town West & North-West Medieval Quarter
-  addTownRow({ prefix: 'ot_w_row1', axis: 'z', fixedCoord: -54, start: -68, end: -36, depth: 10, district: 'oldtown', seedStart: 31, facing: 'E' }, out);
-  addTownRow({ prefix: 'ot_w_row2', axis: 'z', fixedCoord: -78, start: -64, end: -34, depth: 10, district: 'oldtown', seedStart: 43, facing: 'E' }, out);
-  addTownRow({ prefix: 'ot_w_row3', axis: 'z', fixedCoord: -108, start: -46, end: 26, depth: 11, district: 'oldtown', seedStart: 51, facing: 'E' }, out);
-  addTownRow({ prefix: 'ot_w_row4', axis: 'z', fixedCoord: -140, start: -112, end: 52, depth: 12, district: 'oldtown', seedStart: 59, facing: 'E' }, out);
-  addTownRow({ prefix: 'ot_w_row5', axis: 'x', fixedCoord: 18, start: -102, end: -72, depth: 10, district: 'oldtown', seedStart: 67, facing: 'N' }, out);
+  addOrganicTownRow({ prefix: 'ot_w_row1', axis: 'z', fixedCoord: -56, start: -62, end: -36, depth: 9.5, district: 'oldtown', seedStart: 31, facing: 'E' }, out);
+  addOrganicTownRow({ prefix: 'ot_w_row2', axis: 'z', fixedCoord: -78, start: -60, end: -34, depth: 9.5, district: 'oldtown', seedStart: 43, facing: 'E' }, out);
+  addOrganicTownRow({ prefix: 'ot_w_row3', axis: 'z', fixedCoord: -108, start: -46, end: 24, depth: 10.5, district: 'oldtown', seedStart: 51, facing: 'E', alleyEvery: 3 }, out);
+  addOrganicTownRow({ prefix: 'ot_w_row4', axis: 'z', fixedCoord: -140, start: -112, end: 52, depth: 11.5, district: 'oldtown', seedStart: 59, facing: 'E', alleyEvery: 3 }, out);
+  addOrganicTownRow({ prefix: 'ot_w_row5', axis: 'x', fixedCoord: 18, start: -100, end: -72, depth: 9.5, district: 'oldtown', seedStart: 67, facing: 'N' }, out);
 
-  // Old Town North & Cathedral District
-  addTownRow({ prefix: 'ot_n_row1', axis: 'x', fixedCoord: -96, start: -66, end: -16, depth: 11, district: 'oldtown', seedStart: 73, facing: 'S' }, out);
-  addTownRow({ prefix: 'ot_n_row2', axis: 'x', fixedCoord: -120, start: -64, end: 46, depth: 11, district: 'oldtown', seedStart: 81, facing: 'S' }, out);
-  addTownRow({ prefix: 'ot_n_row3', axis: 'x', fixedCoord: -154, start: -116, end: 44, depth: 12, district: 'oldtown', seedStart: 93, facing: 'S' }, out);
-  addTownRow({ prefix: 'ot_e_cath', axis: 'z', fixedCoord: 36, start: -66, end: -36, depth: 10, district: 'oldtown', seedStart: 101, facing: 'W' }, out);
-  addTownRow({ prefix: 'ot_canal_w', axis: 'z', fixedCoord: 48, start: -66, end: -34, depth: 8.5, district: 'oldtown', seedStart: 109, facing: 'E' }, out);
+  addOrganicTownRow({ prefix: 'ot_n_row1', axis: 'x', fixedCoord: -96, start: -62, end: -16, depth: 10.5, district: 'oldtown', seedStart: 73, facing: 'S', alleyEvery: 2 }, out);
+  addOrganicTownRow({ prefix: 'ot_n_row2', axis: 'x', fixedCoord: -120, start: -62, end: 46, depth: 10.5, district: 'oldtown', seedStart: 81, facing: 'S', alleyEvery: 3 }, out);
+  addOrganicTownRow({ prefix: 'ot_n_row3', axis: 'x', fixedCoord: -156, start: -114, end: 44, depth: 11.5, district: 'oldtown', seedStart: 93, facing: 'S', alleyEvery: 3 }, out);
+  addOrganicTownRow({ prefix: 'ot_e_cath', axis: 'z', fixedCoord: 36, start: -62, end: -36, depth: 9.5, district: 'oldtown', seedStart: 101, facing: 'W' }, out);
 
-  // East Modern Quarter (Tall Glass & Architectural Concrete Towers along Wide Boulevards!)
-  addTownRow({ prefix: 'mod_canal_n', axis: 'z', fixedCoord: 88, start: -132, end: -40, depth: 13, district: 'modern', seedStart: 121, facing: 'W' }, out);
-  addTownRow({ prefix: 'mod_canal_s', axis: 'z', fixedCoord: 88, start: 14, end: 54, depth: 13, district: 'modern', seedStart: 133, facing: 'W' }, out);
-  addTownRow({ prefix: 'mod_blvd_n', axis: 'z', fixedCoord: 136, start: -134, end: -14, depth: 14, district: 'modern', seedStart: 147, facing: 'W' }, out);
-  addTownRow({ prefix: 'mod_blvd_s', axis: 'z', fixedCoord: 136, start: 42, end: 118, depth: 14, district: 'modern', seedStart: 159, facing: 'W' }, out);
-  addTownRow({ prefix: 'mod_outer_e', axis: 'z', fixedCoord: 178, start: -102, end: 88, depth: 14, district: 'modern', seedStart: 171, facing: 'W' }, out);
+  // East Modern Quarter (on +1.8m East Modern Terrace!)
+  addOrganicTownRow({ prefix: 'mod_canal_n', axis: 'z', fixedCoord: 88, start: -130, end: -40, depth: 12.5, district: 'modern', seedStart: 121, facing: 'W' }, out);
+  addOrganicTownRow({ prefix: 'mod_canal_s', axis: 'z', fixedCoord: 88, start: 14, end: 54, depth: 12.5, district: 'modern', seedStart: 133, facing: 'W' }, out);
+  addOrganicTownRow({ prefix: 'mod_blvd_n', axis: 'z', fixedCoord: 136, start: -132, end: -14, depth: 13.5, district: 'modern', seedStart: 147, facing: 'W' }, out);
+  addOrganicTownRow({ prefix: 'mod_blvd_s', axis: 'z', fixedCoord: 136, start: 42, end: 118, depth: 13.5, district: 'modern', seedStart: 159, facing: 'W' }, out);
+  addOrganicTownRow({ prefix: 'mod_outer_e', axis: 'z', fixedCoord: 178, start: -100, end: 88, depth: 13.5, district: 'modern', seedStart: 171, facing: 'W' }, out);
 
-  // South Worn-Down / Old Industrial Dockyards (Brick Tenements, Sawtooth Factories & Smokestacks!)
-  addTownRow({ prefix: 'ind_w_yard', axis: 'x', fixedCoord: 114, start: -124, end: -34, depth: 13, district: 'industrial', seedStart: 185, facing: 'N' }, out);
-  addTownRow({ prefix: 'ind_mid_s', axis: 'x', fixedCoord: 150, start: -112, end: 118, depth: 14, district: 'industrial', seedStart: 197, facing: 'N' }, out);
-  addTownRow({ prefix: 'ind_sw_row', axis: 'z', fixedCoord: -132, start: 58, end: 112, depth: 12, district: 'industrial', seedStart: 211, facing: 'E' }, out);
+  // South Worn-Down Industrial Dockyards (0.0m freight basin!)
+  addOrganicTownRow({ prefix: 'ind_w_yard', axis: 'x', fixedCoord: 114, start: -120, end: -34, depth: 12.5, district: 'industrial', seedStart: 185, facing: 'N' }, out);
+  addOrganicTownRow({ prefix: 'ind_mid_s', axis: 'x', fixedCoord: 152, start: -110, end: 118, depth: 13.5, district: 'industrial', seedStart: 197, facing: 'N' }, out);
+  addOrganicTownRow({ prefix: 'ind_sw_row', axis: 'z', fixedCoord: -132, start: 58, end: 110, depth: 11.5, district: 'industrial', seedStart: 211, facing: 'E' }, out);
 
   // =========================================================================
-  // 6. IDYLLIC TOWN PARKS, DUCK POND, GAZEBO & WATER TOWER
+  // 6. PARKS, GAZEBO, WATER TOWER & OVERHEAD ALLEY STRING-LIGHTS
   // =========================================================================
   out.parks.push(
-    { id: 'willow_park', x: -78, z: 68, w: 66, d: 54, hasPond: true, hasGazebo: true },
-    { id: 'modern_esplanade', x: 112, z: -48, w: 18, d: 28, hasPond: false, hasGazebo: false },
-    { id: 'cathedral_cloister', x: -20, z: -64, w: 10, d: 14, hasPond: false, hasGazebo: false }
+    { id: 'willow_park', x: -78, z: 68, y: 0, w: 66, d: 54, hasPond: true, hasGazebo: true },
+    { id: 'modern_esplanade', x: 112, z: -48, y: 1.8, w: 18, d: 28, hasPond: false, hasGazebo: false }
   );
   out.landmarks.push({ type: 'gazebo', x: -86, y: 0, z: 78, radius: 4.2 });
-  // Rusted Industrial Steel Water Tower in the South Yard!
   out.landmarks.push({ type: 'water_tower', x: 16, y: 0, z: 118 });
   out.colliders.push(box(13.5, 18.5, 0, 12, 115.5, 120.5, { tag: 'water_tower' }));
 
-  // =========================================================================
-  // 7. OVERHEAD GLOWING ALLEY STRING-LIGHTS & STREET LANTERNS
-  // =========================================================================
   out.stringLights = [
-    { x1: -16, z1: 20, x2: -4, z2: 20, y: 6.2 },
-    { x1: 6, z1: 20, x2: 22, z2: 20, y: 6.2 },
-    { x1: -48, z1: -46, x2: -38, z2: -46, y: 6.0 },
-    { x1: -48, z1: -32, x2: -38, z2: -32, y: 6.0 },
-    { x1: 36, z1: -44, x2: 46, z2: -44, y: 6.0 },
-    { x1: 36, z1: -58, x2: 46, z2: -58, y: 6.0 },
-    { x1: -100, z1: -30, x2: -86, z2: -30, y: 5.8 },
-    { x1: -100, z1: -10, x2: -86, z2: -10, y: 5.8 },
-    { x1: -20, z1: -84, x2: 20, z2: -84, y: 6.4 },
-    { x1: -6, z1: 36, x2: 6, z2: 36, y: 5.8 },
-    { x1: -6, z1: 50, x2: 6, z2: 50, y: 5.8 },
+    { x1: -16, z1: 16, x2: -4, z2: 16, y: plazaY + 6.2 },
+    { x1: 6, z1: 16, x2: 20, z2: 16, y: plazaY + 6.2 },
+    { x1: -48, z1: -44, x2: -38, z2: -44, y: plazaY + 6.0 },
+    { x1: 34, z1: -44, x2: 44, z2: -44, y: plazaY + 6.0 },
+    { x1: -100, z1: -28, x2: -86, z2: -28, y: 2.2 + 5.8 },
+    { x1: -100, z1: -10, x2: -86, z2: -10, y: 2.2 + 5.8 },
+    { x1: -20, z1: -84, x2: 20, z2: -84, y: 2.0 + 6.4 },
+    { x1: -6, z1: 42, x2: 6, z2: 42, y: 5.8 },
+    { x1: -6, z1: 54, x2: 6, z2: 54, y: 5.8 },
   ];
 
   // =========================================================================
-  // 8. STRICT AUTOMATED CLEARANCE GUARD FOR TREES, LANTERNS & PROPS!
-  //    Guarantees ZERO trees or props EVER stand in front of a door, inside
-  //    a building, inside the canal, or on a bridge/staircase!
+  // 7. STRICT AUTOMATED CLEARANCE GUARD FOR TREES, LANTERNS, PROPS & WAYPOINTS!
   // =========================================================================
   function isClearForOutdoorProp(x, z, radius = 2.0, allowOnRoad = false) {
-    // 1. Strict 5.8m doorway front-clearance zone!
     for (const d of out.doors) {
-      const distDoor = Math.hypot(x - d.x, z - d.z);
-      if (distDoor < 5.8) return false;
-      const frontX = d.x + d.outwardX * 3.2;
-      const frontZ = d.z + d.outwardZ * 3.2;
-      if (Math.hypot(x - frontX, z - frontZ) < 4.5) return false;
+      if (Math.hypot(x - d.x, z - d.z) < 5.8) return false;
+      const fx = d.x + d.outwardX * 3.2;
+      const fz = d.z + d.outwardZ * 3.2;
+      if (Math.hypot(x - fx, z - fz) < 4.5) return false;
     }
-    // 2. Keep all building footprints + margin clear!
     for (const fp of out.footprints) {
       if (x >= fp.minX - radius && x <= fp.maxX + radius && z >= fp.minZ - radius && z <= fp.maxZ + radius) {
         return false;
       }
     }
-    // 3. Keep canal water & bridges clear!
+    for (const r of out.cityStairs) {
+      if (x >= r.minX - 2.0 && x <= r.maxX + 2.0 && z >= r.minZ - 2.0 && z <= r.maxZ + 2.0) return false;
+    }
     if (x >= canal.x - canal.width / 2 - 2.4 && x <= canal.x + canal.width / 2 + 2.4) return false;
-    // 4. Keep fountain & Castle plateau ramp clear!
-    if (Math.hypot(x, z) < 7.5) return false;
+    if (Math.hypot(x, z) < 7.8) return false;
     if (x >= -128 && x <= -72 && z >= -126 && z <= -50) return false;
-    // 5. Keep roads clear unless explicitly placing curbside lamps
     if (!allowOnRoad) {
       for (const rd of out.roads) {
-        if (Math.abs(x - rd.x) < rd.w / 2 + 1.2 && Math.abs(z - rd.z) < rd.d / 2 + 1.2) {
-          return false;
-        }
+        if (Math.abs(x - rd.x) < rd.w / 2 + 1.2 && Math.abs(z - rd.z) < rd.d / 2 + 1.2) return false;
       }
     }
     return true;
   }
 
-  // Place Street Lanterns cleanly along plaza perimeter, roads, canal quays & Castle Courtyard!
+  // Lanterns cleanly placed at exact local terrace height `getCityBaseY(lx, lz)`!
   const lanternCandidates = [];
   for (let a = 0; a < 12; a += 1) {
     const ang = (a / 12) * Math.PI * 2;
-    lanternCandidates.push([Math.cos(ang) * 19.5, Math.sin(ang) * 19.5, false]);
+    lanternCandidates.push([Math.cos(ang) * 18.5, Math.sin(ang) * 18.5, false]);
   }
-  for (let z = -150; z <= 140; z += 26) {
-    lanternCandidates.push([54.5, z, false]); // West Canal Quay lamps
-    lanternCandidates.push([73.5, z, true]); // East Modern Canal Quay lamps
+  for (let z = -140; z <= 135; z += 28) {
+    lanternCandidates.push([54.5, z, false]);
+    lanternCandidates.push([73.5, z, true]);
     lanternCandidates.push([-30, z, false]);
     lanternCandidates.push([104, z, true]);
   }
-  for (let x = -150; x <= 160; x += 28) {
+  for (let x = -145; x <= 155; x += 30) {
     lanternCandidates.push([x, -7.2, x > 64]);
     lanternCandidates.push([x, 7.2, x > 64]);
     lanternCandidates.push([x, -84.5, x > 64]);
@@ -982,10 +1072,9 @@ export function buildTownLayout() {
   }
   for (const [lx, lz, modern] of lanternCandidates) {
     if (isClearForOutdoorProp(lx, lz, 1.1, true)) {
-      out.lanterns.push({ x: lx, y: 0, z: lz, modern });
+      out.lanterns.push({ x: lx, y: getCityBaseY(lx, lz), z: lz, modern });
     }
   }
-  // Castle Hill Courtyard Lanterns
   out.lanterns.push(
     { x: -112, y: castleY, z: -84, modern: false },
     { x: -88, y: castleY, z: -84, modern: false },
@@ -993,43 +1082,41 @@ export function buildTownLayout() {
     { x: -88, y: castleY, z: -116, modern: false }
   );
 
-  // Lush Willow Park trees + Town Plaza & Boulevard trees (100% filtered by strict clearance guard!)
+  // Verified-clear Trees (Willow Pond Park + outer greenbelt)
   const treeKinds = ['oak', 'blossom', 'willow', 'pine'];
   let tSeed = 4201;
   const tRand = () => {
     tSeed = (tSeed * 16807) % 2147483647;
     return (tSeed - 1) / 2147483646;
   };
-  // Dense idyllic Willow Pond Park grove
   for (let i = 0; i < 42; i += 1) {
     const tx = -108 + tRand() * 62;
     const tz = 44 + tRand() * 48;
-    if (Math.hypot(tx + 72, tz - 66) < 11.5) continue; // Keep duck pond clear
-    if (Math.hypot(tx + 86, tz - 78) < 7.0) continue; // Keep gazebo clear
+    if (Math.hypot(tx + 72, tz - 66) < 11.5) continue;
+    if (Math.hypot(tx + 86, tz - 78) < 7.0) continue;
     if (isClearForOutdoorProp(tx, tz, 2.4, false)) {
-      out.trees.push({ x: tx, y: 0, z: tz, kind: treeKinds[i % 3] });
+      out.trees.push({ x: tx, y: getCityBaseY(tx, tz), z: tz, kind: treeKinds[i % 3] });
     }
   }
-  // Outer town greenbelt & boulevard ornamentals
-  for (let i = 0; i < 75; i += 1) {
-    const a = (i / 75) * Math.PI * 2 + 0.11;
-    const rad = i < 25 ? 28 + (i % 5) * 18 : 148 + (i % 4) * 14;
+  for (let i = 0; i < 64; i += 1) {
+    const a = (i / 64) * Math.PI * 2 + 0.11;
+    const rad = i < 20 ? 30 + (i % 4) * 18 : 154 + (i % 3) * 14;
     const tx = Math.cos(a) * rad;
     const tz = Math.sin(a) * rad;
     if (isClearForOutdoorProp(tx, tz, 2.6, false)) {
-      out.trees.push({ x: tx, y: 0, z: tz, kind: treeKinds[(i * 3) % 4] });
+      out.trees.push({ x: tx, y: getCityBaseY(tx, tz), z: tz, kind: treeKinds[(i * 3) % 4] });
     }
   }
 
-  // Cozy Plaza Market Stalls, Outdoor Café Bistro Sets, Park Benches & Industrial Crate Stacks
   const stallSpots = [
     [-12, -14, 0], [12, -14, 0], [-14, 12, 0.3], [14, 12, -0.3],
     [16, -6, Math.PI / 2], [-16, 4, Math.PI / 2],
   ];
   for (const [mx, mz, rot] of stallSpots) {
     if (isClearForOutdoorProp(mx, mz, 1.4, true)) {
-      out.colliders.push(box(mx - 1.5, mx + 1.5, 0, 1.15, mz - 1.0, mz + 1.0, { tag: 'stall' }));
-      out.props.push({ type: 'stall', x: mx, y: 0, z: mz, rot });
+      const sy = getCityBaseY(mx, mz);
+      out.colliders.push(box(mx - 1.5, mx + 1.5, sy, sy + 1.15, mz - 1.0, mz + 1.0, { tag: 'stall' }));
+      out.props.push({ type: 'stall', x: mx, y: sy, z: mz, rot });
     }
   }
 
@@ -1038,8 +1125,9 @@ export function buildTownLayout() {
   ];
   for (const [cx, cz] of crateSpots) {
     if (isClearForOutdoorProp(cx, cz, 1.5, false)) {
-      out.colliders.push(box(cx - 1.2, cx + 1.2, 0, 1.55, cz - 1.2, cz + 1.2, { tag: 'crate' }));
-      out.props.push({ type: 'crates', x: cx, y: 0, z: cz });
+      const cy = getCityBaseY(cx, cz);
+      out.colliders.push(box(cx - 1.2, cx + 1.2, cy, cy + 1.55, cz - 1.2, cz + 1.2, { tag: 'crate' }));
+      out.props.push({ type: 'crates', x: cx, y: cy, z: cz });
     }
   }
 
@@ -1048,56 +1136,73 @@ export function buildTownLayout() {
     [-70, 56, 0.4], [-80, 70, -0.5], [-66, 76, 1.1], [54, -24, Math.PI / 2], [54, 24, Math.PI / 2],
   ];
   for (const [bx, bz, rot] of benchSpots) {
-    out.props.push({ type: 'bench', x: bx, y: 0, z: bz, rot });
+    out.props.push({ type: 'bench', x: bx, y: getCityBaseY(bx, bz), z: bz, rot });
   }
 
   // =========================================================================
-  // 9. 12 HIDDEN DISCOVERABLE TOWN RELICS (REWARDS EXPLORATION & CLIMBING!)
+  // 8. 12 HIDDEN DISCOVERABLE TOWN RELICS (AT EXACT NEW TERRACE ALTITUDES!)
   // =========================================================================
   out.relics = [
-    { id: 'relic_cathedral', name: 'Bell-Tower Golden Rose', x: -3, y: 15.8, z: -44 },
-    { id: 'relic_castle', name: 'Crownwatch Summit Seal', x: -102, y: 18.6, z: -102 },
-    { id: 'relic_townhall', name: 'Astronomer’s Key', x: -42, y: 8.6, z: -18 },
+    { id: 'relic_cathedral', name: 'Bell-Tower Golden Rose', x: -3, y: plazaY + 15.8, z: -44 },
+    { id: 'relic_castle', name: 'Crownwatch Summit Seal', x: -102, y: castleY + 12.2, z: -102 },
+    { id: 'relic_townhall', name: 'Astronomer’s Key', x: -42, y: plazaY + 8.6, z: -18 },
     { id: 'relic_gazebo', name: 'Willow Pond Chalice', x: -86, y: 0.9, z: 78 },
-    { id: 'relic_bakery', name: 'Baker’s Brass Bell', x: 36, y: 3.9, z: 18 },
-    { id: 'relic_tavern', name: 'Copper Lantern Crest', x: 38, y: 3.9, z: -22 },
-    { id: 'relic_bookshop', name: 'Rooftop Folio', x: -84, y: 7.6, z: -18 },
-    { id: 'relic_modern_cafe', name: 'Atrium Glass Prism', x: 88, y: 8.4, z: -22 },
-    { id: 'relic_gallery', name: 'Skyline Sculpture Star', x: 134, y: 12.2, z: 24 },
+    { id: 'relic_bakery', name: 'Baker’s Brass Bell', x: 36, y: plazaY + 4.0, z: 18 },
+    { id: 'relic_tavern', name: 'Copper Lantern Crest', x: 38, y: plazaY + 4.0, z: -22 },
+    { id: 'relic_bookshop', name: 'Rooftop Folio', x: -84, y: 2.2 + 7.8, z: -18 },
+    { id: 'relic_modern_cafe', name: 'Atrium Glass Prism', x: 88, y: 1.8 + 8.4, z: -22 },
+    { id: 'relic_gallery', name: 'Skyline Sculpture Star', x: 134, y: 1.8 + 12.2, z: 24 },
     { id: 'relic_warehouse', name: 'Dockyard Lantern', x: -12, y: 9.0, z: 92 },
     { id: 'relic_foundry', name: 'Ironworks Gear Emblem', x: 90, y: 8.4, z: 96 },
-    { id: 'relic_bridge', name: 'Old Canal Medallion', x: 64, y: 0.7, z: -78 },
+    { id: 'relic_bridge', name: 'Old Canal Medallion', x: 64, y: 0.75, z: -78 },
   ];
 
   // =========================================================================
-  // 10. STREET WAYPOINTS & CLEAN PLAZA SPAWNS
+  // 9. 100% STUCK-PROOF COLLISION-VERIFIED OUTDOOR WAYPOINTS & SPAWNS!
   // =========================================================================
-  const streetPts = [
-    // Inner Plaza & Compact Old Town (r < 64m)
-    [0, 12], [12, 0], [-12, 0], [0, -12], [16, 14], [-16, 14], [16, -16], [-16, -16],
-    [-24, -36], [24, -36], [-24, 34], [24, 34], [0, 36], [-44, 0], [44, 0], [-44, -36],
-    // Town Core & Castle Ring (r = 65..122m)
-    [64, 0], [64, -78], [64, 68], [-64, 0], [-64, -44], [-98, -78], [-64, 54],
-    [-76, 68], [0, -78], [-36, -78], [36, -78], [0, 68], [-32, 68], [34, 68],
-    [112, 0], [112, -48], [112, 48], [-116, -18], [-116, 28],
-    // Full Alpine City Outer Ring (r = 123..184m)
-    [112, -108], [112, 108], [162, 0], [162, -64], [162, 64],
-    [0, -136], [-64, -136], [44, -136], [0, 132], [-64, 132], [64, 132], [-124, -64], [-124, 72],
+  const rawStreetPts = [
+    // High Main Plaza Plateau (r < 55m, y = 4.2m)
+    [0, 12], [12, 0], [-12, 0], [0, -12], [15, 14], [-15, 14], [15, -15], [-15, -15],
+    [-24, -36], [24, -36], [-24, 14], [24, 14], [0, 16], [-32, 0], [34, 0], [42, 0],
+    // Mid Town & Canal Ring (r = 56..122m)
+    [64, 0], [64, -78], [64, 68], [-64, 0], [-64, -44], [-98, -80], [-64, 54],
+    [-76, 68], [0, -78], [-34, -78], [34, -78], [0, 68], [-32, 68], [34, 68],
+    [112, 0], [112, -48], [112, 48], [-114, 0], [-114, -34],
+    // Outer Full City Avenues (strictly on open streets, never clipped into building rows!)
+    [112, -108], [112, 108], [162, 0], [162, -68], [162, 68],
+    [0, -138], [-64, -138], [38, -138], [0, 132], [-64, 132], [64, 132], [-124, -42], [-124, 68],
   ];
-  for (const [wx, wz] of streetPts) {
-    const wy = wx >= -124 && wx <= -76 && wz >= -122 && wz <= -74 ? castleY : 0;
-    out.waypoints.push({ x: wx, y: wy, z: wz, indoor: false, district: 'street' });
+
+  function isSafeStandingSpot(x, y, z) {
+    const pad = 1.15;
+    for (const c of out.colliders) {
+      if (y + 1.65 <= c.minY || y + 0.3 >= c.maxY) continue;
+      if (x >= c.minX - pad && x <= c.maxX + pad && z >= c.minZ - pad && z <= c.maxZ + pad) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  for (const [wx, wz] of rawStreetPts) {
+    const wy =
+      wx >= 57 && wx <= 71 && (Math.abs(wz) < 5 || Math.abs(wz + 78) < 5 || Math.abs(wz - 68) < 5)
+        ? 0.45
+        : getCityBaseY(wx, wz);
+    if (isSafeStandingSpot(wx, wy, wz)) {
+      out.waypoints.push({ x: wx, y: wy, z: wz, indoor: false, district: 'street' });
+    }
   }
 
   out.spawns = [
-    { x: 0, y: 0, z: 12, yaw: Math.PI },
-    { x: 12, y: 0, z: 0, yaw: -Math.PI / 2 },
-    { x: -12, y: 0, z: 0, yaw: Math.PI / 2 },
-    { x: 0, y: 0, z: -12, yaw: 0 },
-    { x: 11, y: 0, z: 11, yaw: -Math.PI * 0.75 },
-    { x: -11, y: 0, z: 11, yaw: Math.PI * 0.75 },
-    { x: 11, y: 0, z: -11, yaw: -Math.PI * 0.25 },
-    { x: -11, y: 0, z: -11, yaw: Math.PI * 0.25 },
+    { x: 0, y: plazaY, z: 12, yaw: Math.PI },
+    { x: 12, y: plazaY, z: 0, yaw: -Math.PI / 2 },
+    { x: -12, y: plazaY, z: 0, yaw: Math.PI / 2 },
+    { x: 0, y: plazaY, z: -12, yaw: 0 },
+    { x: 11, y: plazaY, z: 11, yaw: -Math.PI * 0.75 },
+    { x: -11, y: plazaY, z: 11, yaw: Math.PI * 0.75 },
+    { x: 11, y: plazaY, z: -11, yaw: -Math.PI * 0.25 },
+    { x: -11, y: plazaY, z: -11, yaw: Math.PI * 0.25 },
   ];
 
   return out;

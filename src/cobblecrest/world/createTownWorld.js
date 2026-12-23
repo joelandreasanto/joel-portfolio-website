@@ -33,23 +33,44 @@ import { buildTownSky } from './townSky.js';
 
 function createArrowMesh() {
   const g = new THREE.Group();
+  // Crisp, clearly visible wooden arrow + bright crimson/white fletching + aerodynamic wind trail!
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.022, 0.022, 0.85, 6),
-    new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.5 })
+    new THREE.CylinderGeometry(0.042, 0.036, 1.25, 7),
+    new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#f59e0b', emissiveIntensity: 0.35, roughness: 0.4 })
   );
   shaft.rotation.x = Math.PI / 2;
   const tip = new THREE.Mesh(
-    new THREE.ConeGeometry(0.055, 0.16, 6),
-    new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.75, roughness: 0.3 })
+    new THREE.ConeGeometry(0.085, 0.26, 7),
+    new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.8, roughness: 0.25 })
   );
   tip.rotation.x = -Math.PI / 2;
-  tip.position.z = -0.46;
-  const fletch = new THREE.Mesh(
-    new THREE.BoxGeometry(0.16, 0.02, 0.18),
+  tip.position.z = -0.68;
+  const fletchH = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.03, 0.28),
     new THREE.MeshBasicMaterial({ color: '#fb7185' })
   );
-  fletch.position.z = 0.34;
-  g.add(shaft, tip, fletch);
+  fletchH.position.z = 0.5;
+  const fletchV = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, 0.28, 0.28),
+    new THREE.MeshBasicMaterial({ color: '#ffffff' })
+  );
+  fletchV.position.z = 0.5;
+
+  // Translucent pale-gold glowing wake ribbon trailing cleanly behind flying arrows!
+  const trail = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.01, 3.6, 6),
+    new THREE.MeshBasicMaterial({
+      color: '#fef08a',
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    })
+  );
+  trail.rotation.x = Math.PI / 2;
+  trail.position.z = 2.35;
+
+  g.add(shaft, tip, fletchH, fletchV, trail);
+  g.userData = { trail };
   return g;
 }
 
@@ -232,7 +253,8 @@ export function createTownWorld(
   syncFlagStandVisibility();
 
   function spawnArrow(ownerId, ox, oy, oz, dirX, dirY, dirZ, power) {
-    const speed = 19 + power * 24;
+    // High-velocity long-range bow physics (28..64 m/s!) — arcs gracefully 80–140m across the city!
+    const speed = 28 + power * 36;
     const mesh = createArrowMesh();
     mesh.position.set(ox, oy, oz);
     scene.add(mesh);
@@ -242,16 +264,17 @@ export function createTownWorld(
       y: oy,
       z: oz,
       vx: dirX * speed,
-      vy: dirY * speed + 2.4,
+      vy: dirY * speed + 2.8,
       vz: dirZ * speed,
       stuck: false,
-      life: 5.5,
+      life: 7.0,
       mesh,
     });
   }
 
   function respawnActor(actor) {
-    const wps = getWaypointsInRadius(layout, currentRadius).filter((w) => !w.indoor);
+    const safeMaxR = Math.max(22, currentRadius - 8);
+    const wps = getWaypointsInRadius(layout, safeMaxR).filter((w) => !w.indoor);
     const sp = wps[Math.floor(Math.random() * wps.length)] || layout.spawns[0];
     actor.x = sp.x;
     actor.y = sp.y || 0;
@@ -711,7 +734,7 @@ export function createTownWorld(
         continue;
       }
       if (!ar.stuck) {
-        ar.vy -= 14.5 * dt;
+        ar.vy -= 11.5 * dt;
         const stepX = ar.vx * dt;
         const stepY = ar.vy * dt;
         const stepZ = ar.vz * dt;
@@ -738,7 +761,8 @@ export function createTownWorld(
           ar.y += (stepY / stepLen) * hitWorld.dist;
           ar.z += (stepZ / stepLen) * hitWorld.dist;
           ar.stuck = true;
-          ar.life = Math.min(ar.life, 2.5);
+          if (ar.mesh.userData?.trail) ar.mesh.userData.trail.visible = false;
+          ar.life = Math.min(ar.life, 3.0);
         } else {
           ar.x += stepX;
           ar.y += stepY;

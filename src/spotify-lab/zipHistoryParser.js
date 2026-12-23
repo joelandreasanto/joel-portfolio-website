@@ -1,20 +1,21 @@
 /* ============================================================================
-   SPOTIFY LAB — 100% CLIENT-SIDE ZIP + JSON PARSER & INDEXEDDB CACHE
-   - Reads Spotify Extended Streaming History `.zip` archives directly in the
-     browser via the native Web Streams `DecompressionStream('deflate-raw')`
-     API (zero external dependencies, zero server uploads, strips `ip_addr`).
-   - Also supports selecting/dropping raw `.json` files directly.
-   - Persists the processed, privacy-stripped analytics summary in IndexedDB
-     so large histories load instantaneously on subsequent visits.
+   SPOTIFY LAB — 100% CLIENT-SIDE ZIP + JSON DEEP ANALYTICS & LIVE MERGE
+   - Parses Spotify Extended Streaming History `.zip` or `.json` files in memory
+     (pure-JS PKZIP Central Directory + `DecompressionStream('deflate-raw')`)
+   - Strips sensitive metadata (`ip_addr`, user agent) completely!
+   - Computes rich analytics: Top Tracks, Top Concept Albums, Duration-Weighted
+     Artists, Artist Yearly Arcs, Listening Streaks, Peak Day, Day-of-Week
+     Rhythm, Completion vs Skip %, Shuffle %, Platforms & Discovery per Year!
+   - Supports live deduplicated merging of Spotify `/me/player/recently-played`
+     streams right into the IndexedDB history!
    ============================================================================ */
 
 const IDB_NAME = 'joel-spotify-lab-v1';
 const IDB_STORE = 'datasets';
 const IDB_KEY = 'extended-history';
 
-/**
- * Inflate a raw-deflate compressed byte slice using the browser/Node Web Streams API.
- */
+export const SPOTIFY_SCHEMA_VERSION = 2;
+
 async function inflateRawBytes(compressedBytes) {
   const ds = new DecompressionStream('deflate-raw');
   const writer = ds.writable.getWriter();
@@ -24,18 +25,11 @@ async function inflateRawBytes(compressedBytes) {
   return new Uint8Array(outBuf);
 }
 
-/**
- * Extract all `.json` files inside a standard PKZIP `.zip` ArrayBuffer
- * (including nested folders like `Spotify Extended Streaming History/*.json`).
- * Reads exact sizes/offsets from the Central Directory so Data-Descriptor (bit 3)
- * ZIP entries exported by Spotify/Java/Python work reliably.
- */
 export async function extractJsonTextsFromZip(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
   const view = new DataView(arrayBuffer);
   const len = bytes.length;
 
-  // 1. Locate End of Central Directory record (signature 0x06054b50)
   const searchStart = Math.max(0, len - 65557);
   let eocdOffset = -1;
   for (let i = len - 22; i >= searchStart; i -= 1) {
@@ -52,7 +46,6 @@ export async function extractJsonTextsFromZip(arrayBuffer) {
   const cdOffset = view.getUint32(eocdOffset + 16, true);
   const decoder = new TextDecoder('utf-8');
 
-  // 2. Walk Central Directory entries (signature 0x02014b50)
   let ptr = cdOffset;
   const targets = [];
 
@@ -87,14 +80,9 @@ export async function extractJsonTextsFromZip(arrayBuffer) {
     const dataEnd = dataStart + compSize;
     if (dataEnd > len) continue;
 
-    targets.push({
-      name,
-      method,
-      slice: bytes.subarray(dataStart, dataEnd),
-    });
+    targets.push({ name, method, slice: bytes.subarray(dataStart, dataEnd) });
   }
 
-  // 3. Decompress matching `.json` files
   const results = [];
   for (const item of targets) {
     if (item.method === 0) {
@@ -107,12 +95,56 @@ export async function extractJsonTextsFromZip(arrayBuffer) {
   return results;
 }
 
-/**
- * Parse any mix of Spotify `.zip` archives and/or `.json` streaming history files
- * (supports both Extended Streaming History `Streaming_History_Audio_*.json`
- * and 1-year Account Data `StreamingHistory_music_*.json`).
- * Strips sensitive metadata (`ip_addr`, user agent, etc.) completely.
- */
+function normalizePlatform(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (!s) return 'Other';
+  if (s.includes('windows')) return 'Windows';
+  if (s.includes('ios') || s.includes('iphone') || s.includes('ipad')) return 'iOS';
+  if (s.includes('android')) return 'Android';
+  if (s.includes('os x') || s.includes('mac')) return 'macOS';
+  if (s.includes('web')) return 'Web';
+  if (s.includes('sonos') || s.includes('cast') || s.includes('tv')) return 'Speaker / TV';
+  return 'Other';
+}
+
+function computeStreakStats(dayMsMap) {
+  const days = Array.from(dayMsMap.keys()).sort();
+  if (days.length === 0) {
+    return { longestStreak: 0, activeDays: 0, peakDay: null };
+  }
+
+  let longestStreak = 1;
+  let curStreak = 1;
+  let prevTime = new Date(`${days[0]}T00:00:00Z`).getTime();
+
+  let peakDate = days[0];
+  let peakMs = dayMsMap.get(days[0]) || 0;
+
+  for (let i = 1; i < days.length; i += 1) {
+    const d = days[i];
+    const ms = dayMsMap.get(d) || 0;
+    if (ms > peakMs) {
+      peakMs = ms;
+      peakDate = d;
+    }
+    const curTime = new Date(`${d}T00:00:00Z`).getTime();
+    const diffDays = Math.round((curTime - prevTime) / 86400000);
+    if (diffDays === 1) {
+      curStreak += 1;
+      if (curStreak > longestStreak) longestStreak = curStreak;
+    } else if (diffDays > 1) {
+      curStreak = 1;
+    }
+    prevTime = curTime;
+  }
+
+  return {
+    longestStreak,
+    activeDays: days.length,
+    peakDay: { date: peakDate, hours: +(peakMs / 3600000).toFixed(1) },
+  };
+}
+
 export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   const files = Array.from(fileList || []);
   const jsonPayloads = [];
@@ -136,14 +168,23 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   }
 
   const trackMap = new Map();
-  const artistSet = new Set();
+  const albumMap = new Map();
+  const artistFirstYear = new Map();
+  const artistYearMs = new Map(); // artist -> Map<year, ms>
   const hourlyMs = Array.from({ length: 24 }, () => 0);
+  const weekdayMs = Array.from({ length: 7 }, () => 0); // 0=Mon..6=Sun
   const yearlyMap = new Map();
+  const dayMsMap = new Map();
+  const platformMsMap = new Map();
 
   let totalEvents = 0;
+  let totalRawPlays = 0;
   let totalMsAll = 0;
   let totalSkips = 0;
+  let completedCount = 0;
+  let shuffleCount = 0;
   let filesParsed = 0;
+  let latestTimestamp = '';
 
   for (let idx = 0; idx < jsonPayloads.length; idx += 1) {
     const item = jsonPayloads[idx];
@@ -166,17 +207,23 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
       if (!artist || !track) continue;
 
       fileHadAudio = true;
-      const skipped = Boolean(row.skipped) || (ms > 0 && ms < 30000);
+      totalRawPlays += 1;
+      const skipped = Boolean(row.skipped) || row.reason_end === 'fwdbtn' || (ms > 0 && ms < 30000);
       if (skipped) totalSkips += 1;
+      if (row.reason_end === 'trackdone' || (!skipped && ms >= 30000)) completedCount += 1;
+      if (row.shuffle) shuffleCount += 1;
 
-      // Ignore sub-15s accidental clicks for duration/play totals, but count real listens (>= 15s)
       if (ms < 15000) continue;
 
       totalEvents += 1;
       totalMsAll += ms;
-      artistSet.add(artist);
 
-      const tsRaw = row.ts || row.endTime;
+      const plat = normalizePlatform(row.platform);
+      platformMsMap.set(plat, (platformMsMap.get(plat) || 0) + ms);
+
+      const tsRaw = row.ts || row.endTime || '';
+      if (tsRaw && tsRaw > latestTimestamp) latestTimestamp = tsRaw;
+
       let hour = 18;
       let year = null;
       if (tsRaw) {
@@ -184,18 +231,44 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
         if (!Number.isNaN(dt.getTime())) {
           hour = dt.getHours();
           year = dt.getFullYear();
+          const wd = (dt.getDay() + 6) % 7; // Mon=0 .. Sun=6
+          weekdayMs[wd] += ms;
+          const isoDay = dt.toISOString().slice(0, 10);
+          dayMsMap.set(isoDay, (dayMsMap.get(isoDay) || 0) + ms);
         }
       }
       hourlyMs[hour] += ms;
+
       if (year && year >= 2006 && year <= 2035) {
-        const yEntry = yearlyMap.get(year) || { year, ms: 0, plays: 0 };
+        const yEntry = yearlyMap.get(year) || { year, ms: 0, plays: 0, newArtists: 0 };
         yEntry.ms += ms;
         yEntry.plays += 1;
         yearlyMap.set(year, yEntry);
+
+        const prevFirst = artistFirstYear.get(artist);
+        if (!prevFirst || year < prevFirst) artistFirstYear.set(artist, year);
+
+        let aym = artistYearMs.get(artist);
+        if (!aym) {
+          aym = new Map();
+          artistYearMs.set(artist, aym);
+        }
+        aym.set(year, (aym.get(year) || 0) + ms);
+      }
+
+      const album = row.master_metadata_album_album_name || '';
+      if (album) {
+        const aKey = `${artist}|||${album}`;
+        const existingAlb = albumMap.get(aKey);
+        if (!existingAlb) {
+          albumMap.set(aKey, { artist, album, totalMs: ms, plays: 1 });
+        } else {
+          existingAlb.totalMs += ms;
+          existingAlb.plays += 1;
+        }
       }
 
       const key = `${artist}|||${track}`;
-      const album = row.master_metadata_album_album_name || '';
       const existing = trackMap.get(key);
       if (!existing) {
         trackMap.set(key, {
@@ -208,6 +281,8 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
           plays: 1,
           skips: skipped ? 1 : 0,
           hour,
+          firstYear: year || null,
+          lastYear: year || null,
         });
       } else {
         existing.plays += 1;
@@ -216,6 +291,10 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
         existing.genre = existing.ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
         if (skipped) existing.skips += 1;
         if (!existing.album && album) existing.album = album;
+        if (year) {
+          if (!existing.firstYear || year < existing.firstYear) existing.firstYear = year;
+          if (!existing.lastYear || year > existing.lastYear) existing.lastYear = year;
+        }
       }
     }
 
@@ -227,14 +306,60 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     throw new Error('No valid Spotify audio listening entries were found.');
   }
 
+  // Attribute each artist's discovery year to `yearlyMap`
+  for (const fy of artistFirstYear.values()) {
+    const ye = yearlyMap.get(fy);
+    if (ye) ye.newArtists += 1;
+  }
+
   const yearly = Array.from(yearlyMap.values())
     .sort((a, b) => a.year - b.year)
     .map((y) => ({
       year: y.year,
       hours: +(y.ms / 3600000).toFixed(1),
       plays: y.plays,
+      newArtists: y.newArtists,
     }));
 
+  const albums = Array.from(albumMap.values())
+    .sort((a, b) => b.totalMs - a.totalMs)
+    .slice(0, 40)
+    .map((a) => ({
+      artist: a.artist,
+      album: a.album,
+      hours: +(a.totalMs / 3600000).toFixed(1),
+      plays: a.plays,
+    }));
+
+  // Keep yearly arcs for the top 45 artists by total hours so Artist Deep-Dive is instant!
+  const artistTotals = Array.from(artistYearMs.entries())
+    .map(([artist, ym]) => {
+      let tot = 0;
+      for (const v of ym.values()) tot += v;
+      return { artist, tot, ym };
+    })
+    .sort((a, b) => b.tot - a.tot)
+    .slice(0, 45);
+
+  const artistArcs = {};
+  for (const item of artistTotals) {
+    artistArcs[item.artist] = {
+      firstYear: artistFirstYear.get(item.artist) || null,
+      years: Array.from(item.ym.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([yr, ms]) => ({ year: yr, hours: +(ms / 3600000).toFixed(1) })),
+    };
+  }
+
+  const platforms = Array.from(platformMsMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, ms]) => ({
+      name,
+      hours: +(ms / 3600000).toFixed(1),
+      pct: Math.round((ms / Math.max(1, totalMsAll)) * 100),
+    }));
+
+  const streaks = computeStreakStats(dayMsMap);
   const yearRange =
     yearly.length >= 2
       ? `${yearly[0].year}–${yearly[yearly.length - 1].year}`
@@ -243,20 +368,144 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
         : 'Custom';
 
   return {
+    schemaVersion: SPOTIFY_SCHEMA_VERSION,
     tracks,
+    albums,
+    artistArcs,
     hourlyMs,
+    weekdayMs,
     yearly,
+    platforms,
+    liveSeenTimestamps: [],
     meta: {
       totalEvents,
       totalHours: +(totalMsAll / 3600000).toFixed(1),
       totalSkips,
-      uniqueArtists: artistSet.size,
+      completionRate: Math.round((completedCount / Math.max(1, totalRawPlays)) * 100),
+      shuffleRate: Math.round((shuffleCount / Math.max(1, totalRawPlays)) * 100),
+      avgTrackMin: +(totalMsAll / Math.max(1, totalEvents) / 60000).toFixed(1),
+      uniqueArtists: artistFirstYear.size,
       uniqueTracks: tracks.length,
       yearRange,
       filesParsed,
+      latestTimestamp,
+      liveSyncedCount: 0,
+      longestStreak: streaks.longestStreak,
+      activeDays: streaks.activeDays,
+      peakDay: streaks.peakDay,
       savedAt: new Date().toISOString(),
     },
   };
+}
+
+/**
+ * Merges live plays fetched from Spotify `GET /v1/me/player/recently-played`
+ * directly into an existing dataset (deduplicated by `played_at` timestamp!).
+ */
+export function mergeLiveRecentlyPlayed(dataset, liveItems) {
+  if (!dataset || !Array.isArray(liveItems) || liveItems.length === 0) {
+    return { dataset, added: 0 };
+  }
+
+  const seen = new Set(dataset.liveSeenTimestamps || []);
+  const latestExport = dataset.meta?.latestTimestamp || '';
+
+  const trackMap = new Map();
+  for (const t of dataset.tracks || []) {
+    trackMap.set(`${t.artist}|||${t.track}`, { ...t });
+  }
+  const hourlyMs = [...(dataset.hourlyMs || Array.from({ length: 24 }, () => 0))];
+  const weekdayMs = [...(dataset.weekdayMs || Array.from({ length: 7 }, () => 0))];
+  const yearlyMap = new Map();
+  for (const y of dataset.yearly || []) {
+    yearlyMap.set(y.year, { ...y, ms: Math.round(y.hours * 3600000) });
+  }
+
+  let added = 0;
+  let addedMs = 0;
+
+  for (const item of liveItems) {
+    const playedAt = item?.played_at;
+    const tr = item?.track;
+    if (!playedAt || !tr || !tr.name || !tr.artists?.[0]?.name) continue;
+    if (seen.has(playedAt)) continue;
+    if (latestExport && playedAt <= latestExport) continue;
+
+    seen.add(playedAt);
+    added += 1;
+    const ms = Number(tr.duration_ms || 180000);
+    addedMs += ms;
+
+    const artist = tr.artists[0].name;
+    const track = tr.name;
+    const album = tr.album?.name || '';
+    const dt = new Date(playedAt);
+    const hour = Number.isNaN(dt.getTime()) ? 18 : dt.getHours();
+    const year = Number.isNaN(dt.getTime()) ? new Date().getFullYear() : dt.getFullYear();
+    const wd = Number.isNaN(dt.getTime()) ? 0 : (dt.getDay() + 6) % 7;
+
+    hourlyMs[hour] += ms;
+    weekdayMs[wd] += ms;
+
+    const ye = yearlyMap.get(year) || { year, ms: 0, plays: 0, newArtists: 0 };
+    ye.ms += ms;
+    ye.plays += 1;
+    yearlyMap.set(year, ye);
+
+    const key = `${artist}|||${track}`;
+    const existing = trackMap.get(key);
+    if (!existing) {
+      trackMap.set(key, {
+        artist,
+        track,
+        album,
+        genre: ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
+        ms,
+        totalMs: ms,
+        plays: 1,
+        skips: 0,
+        hour,
+        firstYear: year,
+        lastYear: year,
+      });
+    } else {
+      existing.plays += 1;
+      existing.totalMs += ms;
+      existing.ms = Math.round(existing.totalMs / existing.plays);
+      existing.lastYear = Math.max(existing.lastYear || year, year);
+    }
+  }
+
+  if (added === 0) return { dataset, added: 0 };
+
+  const nextTracks = Array.from(trackMap.values());
+  const nextYearly = Array.from(yearlyMap.values())
+    .sort((a, b) => a.year - b.year)
+    .map((y) => ({
+      year: y.year,
+      hours: +(y.ms / 3600000).toFixed(1),
+      plays: y.plays,
+      newArtists: y.newArtists || 0,
+    }));
+
+  const nextDataset = {
+    ...dataset,
+    tracks: nextTracks,
+    hourlyMs,
+    weekdayMs,
+    yearly: nextYearly,
+    liveSeenTimestamps: Array.from(seen).slice(-500),
+    meta: {
+      ...(dataset.meta || {}),
+      totalEvents: (dataset.meta?.totalEvents || 0) + added,
+      totalHours: +((dataset.meta?.totalHours || 0) + addedMs / 3600000).toFixed(1),
+      uniqueTracks: nextTracks.length,
+      liveSyncedCount: (dataset.meta?.liveSyncedCount || 0) + added,
+      lastLiveSync: new Date().toISOString(),
+    },
+  };
+
+  return { dataset: nextDataset, added };
 }
 
 function openSpotifyDb() {
@@ -303,7 +552,7 @@ export async function saveCachedSpotifyHistory(dataset) {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // Ignore storage quota / private-browsing IndexedDB restrictions
+    // Ignore storage quota errors
   }
 }
 

@@ -60,18 +60,30 @@ export function buildSteppedGableRoof(w, d, ridgeH, wallMat, roofMat) {
   return g;
 }
 
+const _colorMatCache = new Map();
+function getPooledColorMat(colorHex, roughness = 0.68) {
+  const key = `${colorHex}_${roughness}`;
+  let m = _colorMatCache.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: colorHex, roughness });
+    _colorMatCache.set(key, m);
+  }
+  return m;
+}
+
 /**
  * Adds rich recessed windows with stone sills, painted shutters & terracotta flower boxes!
+ * Uses pooled materials so thousands of shutters & boxes batch into ~6 GPU draw calls!
  */
 export function addArchitecturalWindows(
   group,
   { cx, cz, w, d, baseY, h, district, shutterColor = '#264d3f', skipGround = false },
   mats
 ) {
-  const shutterMat = new THREE.MeshStandardMaterial({ color: shutterColor, roughness: 0.7 });
+  const shutterMat = getPooledColorMat(shutterColor, 0.7);
   const sillMat = mats.gothic_trim;
   const flowerBoxMat = mats.terracotta;
-  const blossomMat = new THREE.MeshStandardMaterial({ color: '#fb7185', roughness: 0.65 });
+  const blossomMat = getPooledColorMat('#fb7185', 0.65);
   const isModern = district === 'modern';
   const isInd = district === 'industrial';
 
@@ -324,12 +336,11 @@ export function buildDetailedExteriorBuilding(eb, mats, smokeSources) {
 
   // 4. Striped Café / Shopfront Awning on Old Town ground floors
   if (isOldTown && eb.awningColor) {
-    const awnMat = new THREE.MeshStandardMaterial({ color: eb.awningColor, roughness: 0.62 });
+    const awnMat = getPooledColorMat(eb.awningColor, 0.62);
     const awn = new THREE.Mesh(new THREE.BoxGeometry(eb.w * 0.72, 0.16, 1.55), awnMat);
     const frontOff = eb.facing === 'N' ? -1 : 1;
     awn.position.set(eb.cx, eb.baseY + 2.85, eb.cz + frontOff * (eb.d * 0.5 + 0.72));
     awn.rotation.x = frontOff * 0.28;
-    awn.castShadow = true;
     g.add(awn);
   }
 

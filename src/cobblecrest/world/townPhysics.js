@@ -31,15 +31,21 @@ export function getSupportY(x, z, curY, layout) {
     }
   }
 
-  // 2. Check climbable staircases & Castle Hill stone ramp!
+  // 2. Check climbable staircases & Grand City Stairways (supports BOTH X and Z axes!)
   for (const r of layout.ramps) {
     if (x + PLAYER_RADIUS * 0.4 < r.minX || x - PLAYER_RADIUS * 0.4 > r.maxX) continue;
     if (z + PLAYER_RADIUS * 0.4 < r.minZ || z - PLAYER_RADIUS * 0.4 > r.maxZ) continue;
-    const span = Math.max(0.01, r.maxZ - r.minZ);
-    const frac = r.dir < 0 ? (r.maxZ - z) / span : (z - r.minZ) / span;
+    let frac;
+    if (r.axis === 'x') {
+      const span = Math.max(0.01, r.maxX - r.minX);
+      frac = r.dir < 0 ? (r.maxX - x) / span : (x - r.minX) / span;
+    } else {
+      const span = Math.max(0.01, r.maxZ - r.minZ);
+      frac = r.dir < 0 ? (r.maxZ - z) / span : (z - r.minZ) / span;
+    }
     const clamped = Math.max(0, Math.min(1, frac));
     const rampY = r.yStart + (r.yEnd - r.yStart) * clamped;
-    if (rampY <= curY + 1.05 && rampY >= curY - 1.4 && rampY > bestY) {
+    if (rampY <= curY + 1.15 && rampY >= curY - 1.5 && rampY > bestY) {
       bestY = rampY;
     }
   }
@@ -83,6 +89,17 @@ export function stepPlayerPhysics(body, moveX, moveZ, dt, layout, doorStateMap, 
       for (const d of layout.doors) {
         if (doorStateMap.get(d.id)) continue; // open door -> pass right through!
         if (overlapsCollider(nx, body.y, nz, PLAYER_RADIUS, d.collider)) {
+          blocked = true;
+          break;
+        }
+      }
+    }
+    // Solid Terrace Retaining Walls: block walking into a cliff side higher than 0.85m above feet!
+    if (!blocked && layout.terraces) {
+      for (const t of layout.terraces) {
+        if (t.y <= body.y + 0.85) continue;
+        const tb = { minX: t.minX, maxX: t.maxX, minY: 0, maxY: t.y, minZ: t.minZ, maxZ: t.maxZ };
+        if (overlapsCollider(nx, body.y, nz, PLAYER_RADIUS, tb)) {
           blocked = true;
           break;
         }

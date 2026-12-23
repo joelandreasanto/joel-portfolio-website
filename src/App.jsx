@@ -4398,7 +4398,9 @@ class ErrorBoundary extends React.Component {
 export default function App() {
   const isPrivateHash = () => {
     const h = window.location.hash.replace('#', '').toLowerCase();
-    return h === 'private' || h === 'family';
+    if (h === 'private' || h === 'family') return true;
+    const sp = new URLSearchParams(window.location.search);
+    return sp.get('state') === 'spotify-lab' && sp.has('code');
   };
   const getGameRoute = () => {
     const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();

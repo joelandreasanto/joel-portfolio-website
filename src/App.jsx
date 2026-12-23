@@ -10,6 +10,7 @@ const Chess3D = lazy(() => import('./chess-3d/Chess3D.jsx'));
 const Wordy = lazy(() => import('./wordy/Wordy.jsx'));
 const MountainMadness = lazy(() => import('./mountain-madness/MountainMadness.jsx'));
 const Cobblecrest = lazy(() => import('./cobblecrest/Cobblecrest.jsx'));
+const VolleyballTrainer = lazy(() => import('./volleyball-trainer/VolleyballTrainer.jsx'));
 
 /* ============================================================================
    1. SELF-CONTAINED SVG ICON SET (Zero external icon dependencies)
@@ -3591,6 +3592,33 @@ function Sidebar({ open, pinned, onClose, onTogglePin, lang, setLang, page, is3D
                 Hub
               </span>
             </button>
+            <a
+              href="#volleyball"
+              onClick={() => {
+                if (!pinned) onClose();
+              }}
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm text-[#94A3B8] hover:bg-[#1E2229] hover:text-[#F1F5F9] transition"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-4 h-4"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 3a12 12 0 0 0 5.5 16.5" />
+                <path d="M4.2 16.5A12 12 0 0 1 19.5 7.2" />
+                <path d="M3.5 9.2A12 12 0 0 1 12 12" />
+              </svg>
+              <span>Volley Trainer</span>
+              <span className="ml-auto rounded-full border border-[#2A303B] px-1.5 py-px font-mono text-[9px] uppercase tracking-wider text-[#64748B]">
+                2D/3D
+              </span>
+            </a>
           </nav>
         </div>
 
@@ -3924,9 +3952,8 @@ function readInitialRoute() {
   return { page: 'home', is3D: false };
 }
 
-function PortfolioApp() {
+function PortfolioApp({ lang, setLang }) {
   const initialRoute = useMemo(() => readInitialRoute(), []);
-  const [lang, setLang] = useState('en');
   const [page, setPage] = useState(initialRoute.page);
   const [contactPreset, setContactPreset] = useState('general');
   const [is3DMode, setIs3DMode] = useState(initialRoute.is3D);
@@ -4404,6 +4431,7 @@ export default function App() {
   };
   const getGameRoute = () => {
     const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    if (h === 'volleyball') return 'volleyball';
     if (h === 'cobblecrest') return 'cobblecrest';
     if (h === 'mountain-madness') return 'mountain-madness';
     if (h === 'wordy') return 'wordy';
@@ -4414,6 +4442,7 @@ export default function App() {
     return null;
   };
 
+  const [lang, setLang] = useState('en');
   const [isPrivateRoute, setIsPrivateRoute] = useState(isPrivateHash);
   const [gameRoute, setGameRoute] = useState(getGameRoute);
 
@@ -4490,9 +4519,19 @@ export default function App() {
     );
   }
 
+  if (gameRoute === 'volleyball') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#0B0D11]" />}>
+          <VolleyballTrainer lang={lang} setLang={setLang} onBack={() => (window.location.hash = '')} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
-      <PortfolioApp />
+      <PortfolioApp lang={lang} setLang={setLang} />
     </ErrorBoundary>
   );
 }

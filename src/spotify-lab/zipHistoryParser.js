@@ -663,7 +663,7 @@ export function mergeLiveRecentlyPlayed(dataset, liveItems) {
   return mergeLivePlayEvents(dataset, events);
 }
 
-export function mergeLastFmScrobbles(dataset, scrobbles) {
+export function mergeLastFmScrobbles(dataset, scrobbles, sourceLabel = '24/7 Log') {
   const events = (scrobbles || [])
     .filter((sc) => sc?.playedAt && sc.artist && sc.track)
     .map((sc) => ({
@@ -671,8 +671,8 @@ export function mergeLastFmScrobbles(dataset, scrobbles) {
       artist: sc.artist,
       track: sc.track,
       album: sc.album || '',
-      durationMs: 0, // Automatically matched to library track length (or 3.8 min fallback)!
-      source: 'Last.fm 24/7',
+      durationMs: Number(sc.durationMs || 0), // Exact ms when provided (ListenBrainz), else matched to library!
+      source: sourceLabel,
     }));
   return mergeLivePlayEvents(dataset, events);
 }

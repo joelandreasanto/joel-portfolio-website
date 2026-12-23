@@ -237,12 +237,12 @@ never copy its content into tracked files.
   `#formula-frenzy` / `#chess-3d` / `#mountain-madness` / `#cobblecrest`) -> `TouristTrap.jsx`,
   `#formula-frenzy` -> `FormulaFrenzy.jsx`, `#chess-3d` -> `Chess3D.jsx`,
   `#wordy` -> `Wordy.jsx`, `#mountain-madness` -> `MountainMadness.jsx`,
-  `#cobblecrest` -> `Cobblecrest.jsx`,
+  `#cobblecrest` -> `Cobblecrest.jsx`, `#volleyball` -> `VolleyballTrainer.jsx`,
   `#games` -> `GamesHub.jsx` inside `PortfolioApp`.
-- **No game code in `App.jsx`.** Games live in their own folders (`src/tourist-trap/`,
+- **No game code in `App.jsx`.** Games and interactive trainers live in their own folders (`src/tourist-trap/`,
   `src/formula-frenzy/`, `src/chess-3d/`, `src/wordy/`, `src/mountain-madness/`,
-  `src/cobblecrest/`, `src/games/GamesHub.jsx`); App only lazy-loads them and links to the Games Hub from
-  the sidebar (`Games` / `Spiele`), `HomePage` action bar and Command Palette.
+  `src/cobblecrest/`, `src/volleyball-trainer/`, `src/games/GamesHub.jsx`); App only lazy-loads them and links to the Games Hub from
+  the sidebar (`Games` / `Spiele`), `HomePage` action bar and Command Palette (plus a subtle sidebar-only `Volley Trainer` link).
 - Keep the existing design language unless asked to redesign. No heavy UI libraries without
   asking.
 
@@ -284,7 +284,7 @@ never copy its content into tracked files.
     Morris-style wallpaper with era gradient, glowing circular nodes, one Bio Drawer layout for
     everyone (header with dates, birthplace and clickable relations, geographic history,
     personal and career history).
-  - **Spotify Lab (`src/spotify-lab/SpotifyLabView.jsx`, `zipHistoryParser.js`, `lastfmSync.js`, `spotifyAuth.js`, wired into `src/FamilyTree.jsx`):** client-side music analytics, Year Filtering & 24/7 auto-logging for Joel's ~15,000-song library. Supports whole-page drag-and-drop AND file-picker upload of either the raw Spotify Extended Streaming History `.zip` (pure-JS browser ZIP reader, zero npm deps, strips `ip_addr`) or `.json` files, cached privately in IndexedDB (`joel-spotify-lab-v1`, schema v3 with compact per-year `byYear` & `yearDetails` slices). Features instant **Year Filtering (`All Time | 2026 | 2025 | ...`)** driving all 5 views: **Overview & Artists** (Top 25 duration-weighted artists with clickable **Artist Deep-Dive**, clickable Yearly Hours + Discovery count, Day-of-Week rhythm, Epic Index, 24h Clock, Longest Streak, Peak Day & Completion/Shuffle rates), **Top Songs & Albums** (Top 25 Songs + Top 25 Albums + Platforms), **Library Explorer** (live search & sort across all tracks), **Playlist Staging** (with 1-click private Spotify playlist export), and **24/7 & Live Sync** combining a zero-backend **Last.fm 24/7 Scrobble Bridge** (`lastfmSync.js` — official Spotify->Last.fm scrobbling with unlimited paginated CORS catch-up merged automatically into IndexedDB) alongside optional **Direct Spotify PKCE OAuth 2.0** (playlist export & live 50-track API).
+  - **Spotify Lab (`src/spotify-lab/SpotifyLabView.jsx`, `zipHistoryParser.js`, `listenbrainzSync.js`, `spotifyAuth.js`, `api/listenbrainz.js`, wired into `src/FamilyTree.jsx`):** client-side music analytics, Year Filtering & 24/7 auto-logging for Joel's ~15,000-song library. Supports whole-page drag-and-drop AND file-picker upload of either the raw Spotify Extended Streaming History `.zip` (pure-JS browser ZIP reader, zero npm deps, strips `ip_addr`) or `.json` files, cached privately in IndexedDB (`joel-spotify-lab-v1`, schema v3 with compact per-year `byYear` & `yearDetails` slices). Features instant **Year Filtering (`All Time | 2026 | 2025 | ...`)** driving all 5 views: **Overview & Artists** (Top 25 duration-weighted artists with clickable **Artist Deep-Dive**, clickable Yearly Hours + Discovery count, Day-of-Week rhythm, Epic Index, 24h Clock, Longest Streak, Peak Day & Completion/Shuffle rates), **Top Songs & Albums** (Top 25 Songs + Top 25 Albums + Platforms), **Library Explorer** (live search & sort across all tracks), **Playlist Staging** (with 1-click private Spotify playlist export), and **24/7 & Live Sync** combining a 100% free zero-API-key **ListenBrainz 24/7 Auto-Log Bridge** (`listenbrainzSync.js` + zero-secret `/api/listenbrainz` Vercel CORS proxy — official Spotify->ListenBrainz sync with unlimited paginated catch-up merged automatically into IndexedDB; replaced Last.fm after Last.fm put API keys behind Pro) alongside optional **Direct Spotify PKCE OAuth 2.0** (playlist export & live 50-track API).
 
 ---
 
@@ -417,6 +417,9 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
   - **Selectable Play Area Radius (centered on Main Plaza) & Live Mini-Map:** Compact Old Town (`68m`), Town Core & Castle (`128m`), and Full Alpine City (`192m`), visualized with a subtle luminous ground ring + a crisp live SVG Mini-Map in the HUD showing avenues, canal, bridges, landmarks, play radius & players.
   - **5 Playable Modes & Balanced Controls (`world/townPhysics.js`, `world/createTownWorld.js`, `engine/townModes.js`, `audio/townAudio.js`):** balanced Mouse+Keyboard AND Pure-Keyboard steering (`WASD`/Arrows, `Space` jump, `Shift` sprint, `E` doors, `V` 1st/3rd person cam with anti-clip pull-in), AI bots + Firebase rooms (`town_rooms/{CODE}` in `src/tourist-trap/net/database.rules.json`), across **Free Roam**, **Tag / Catch**, **Hide & Seek** (15s hide head start + unobstructed **2.0-second center-screen gaze lock**), **Bow & Arrow** (hold `F`/Click long-range 28–64 m/s feel-aim ballistic arcs with clearly visible glowing arrow trails, zero crosshair), and **Capture the Flag** (radius-scaled Red vs Blue flag stands).
   - **Checks:** `node src/cobblecrest/dev/verifyTown.js`, `npm.cmd run lint`, `npm.cmd run build`.
+- **Volley Trainer (`src/volleyball-trainer/VolleyballTrainer.jsx`, `#volleyball`, shipped on `main`, 2026-12-23):**
+  - Public ASVZ Volleyball System & Rotation Simulator linked subtly from the left Sidebar (`Volley Trainer`, intentionally NOT on the Start/Home page), bilingual DE (Swiss `ss`) / EN synced live with the portfolio language switcher.
+  - Covers all 4 ASVZ systems (**Läufer 1**, **6-2 unspezialisiert** with front-setter Pos 2 switch except when back-setter is on Pos 1, **6-2 spezialisiert**, and **5-1** across all 6 rotations R1–R6 + ASVZ Kompensation defense lanes), optional **Libera** toggle (OFF by default), **2D SVG** & **3D Canvas** courts (orbit/zoom/presets, toggleable Labels & Zones), true pointer **Drag & Drop** from Sideline directly onto both 2D & 3D courts plus tap-to-place, **Two-Stage Autocheck** (exact FIVB overlap lines + tactical zone feedback), **Rally Animation** (up to 5 exchanges honoring modern FIVB ball-toss switch rule), **5-Step Scrubber**, **Role Perspective**, and **Quiz Mode**.
 
 ### 8.2 Other project concepts (for the Projects tab)
 

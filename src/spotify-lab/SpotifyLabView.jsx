@@ -10,11 +10,11 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  clearLastFmConfig,
-  fetchLastFmScrobblesSince,
-  loadLastFmConfig,
-  saveLastFmConfig,
-} from './lastfmSync.js';
+  clearListenBrainzUser,
+  fetchListenBrainzSince,
+  loadListenBrainzUser,
+  saveListenBrainzUser,
+} from './listenbrainzSync.js';
 import {
   clearSpotifyAuth,
   completeSpotifyCallbackIfPresent,
@@ -71,14 +71,13 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   const [playlistTitle, setPlaylistTitle] = useState('Spotify Lab Epics');
   const [exportStatus, setExportStatus] = useState('');
 
-  // 24/7 Last.fm Scrobble Bridge state
-  const [lastfmConfig, setLastfmConfig] = useState(() => loadLastFmConfig());
-  const [lastfmUserInput, setLastfmUserInput] = useState(() => loadLastFmConfig()?.username || '');
-  const [lastfmKeyInput, setLastfmKeyInput] = useState(() => loadLastFmConfig()?.apiKey || '');
-  const [lastfmNowPlaying, setLastfmNowPlaying] = useState(null);
-  const [lastfmRecent, setLastfmRecent] = useState([]);
-  const [lastfmStatus, setLastfmStatus] = useState('');
-  const [syncingLastfm, setSyncingLastfm] = useState(false);
+  // 24/7 Free ListenBrainz Auto-Log state (ZERO API Key / ZERO Pro Paywall!)
+  const [lbUser, setLbUser] = useState(() => loadListenBrainzUser());
+  const [lbUserInput, setLbUserInput] = useState(() => loadListenBrainzUser());
+  const [lbNowPlaying, setLbNowPlaying] = useState(null);
+  const [lbRecent, setLbRecent] = useState([]);
+  const [lbStatus, setLbStatus] = useState('');
+  const [syncingLb, setSyncingLb] = useState(false);
 
   // Direct Spotify PKCE OAuth state
   const [clientId, setClientId] = useState(() => loadSavedClientId());
@@ -131,57 +130,55 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     return out;
   }, [dataset, activeYear]);
 
-  // Sync 24/7 Last.fm Scrobbles into IndexedDB (unlimited catch-up!)
-  const runLastFmSync = useCallback(async (overrideConfig = null, overrideDataset = null) => {
-    const cfg = overrideConfig || loadLastFmConfig();
-    if (!cfg?.username || !cfg?.apiKey) return;
+  // Sync 24/7 ListenBrainz Listens into IndexedDB (100% free, unlimited catch-up, zero API key!)
+  const runListenBrainzSync = useCallback(async (overrideUser = '', overrideDataset = null) => {
+    const user = (overrideUser || loadListenBrainzUser() || '').trim();
+    if (!user) return;
 
-    setSyncingLastfm(true);
-    setLastfmStatus('Connecting to Last.fm 24/7 scrobble log...');
+    setSyncingLb(true);
+    setLbStatus(`Connecting to ListenBrainz 24/7 log (@${user})...`);
     try {
       const cur = overrideDataset !== null ? overrideDataset : datasetRef.current;
-      // Pull only scrobbles strictly newer than our latest merged play or zip end!
       const sinceIso = cur?.meta?.lastLiveEventTs || cur?.meta?.latestTimestamp || '';
-      const res = await fetchLastFmScrobblesSince({
-        username: cfg.username,
-        apiKey: cfg.apiKey,
+      const res = await fetchListenBrainzSince({
+        username: user,
         sinceIso,
-        maxPages: 25,
-        onProgress: (msg) => setLastfmStatus(msg),
+        maxPages: 50,
+        onProgress: (msg) => setLbStatus(msg),
       });
 
-      setLastfmNowPlaying(res.nowPlaying);
+      setLbNowPlaying(res.nowPlaying);
       if (res.scrobbles.length > 0) {
-        setLastfmRecent([...res.scrobbles].reverse().slice(0, 60));
+        setLbRecent([...res.scrobbles].reverse().slice(0, 60));
       }
 
       if (cur && res.scrobbles.length > 0) {
-        const { dataset: merged, added } = mergeLastFmScrobbles(cur, res.scrobbles);
+        const { dataset: merged, added } = mergeLastFmScrobbles(cur, res.scrobbles, 'ListenBrainz 24/7');
         if (added > 0) {
           setDataset(merged);
           datasetRef.current = merged;
           await saveCachedSpotifyHistory(merged);
-          setLastfmStatus(
-            `24/7 Sync complete (@${cfg.username}): merged ${added.toLocaleString()} new scrobble(s) into your permanent IndexedDB log!${res.capped ? ' Click Sync again to pull even older plays.' : ''}`
+          setLbStatus(
+            `24/7 Sync complete (@${user}): merged ${added.toLocaleString()} new listen(s) into your permanent IndexedDB log!${res.capped ? ' Click Sync again to pull even older plays.' : ''}`
           );
         } else {
-          setLastfmStatus(
-            `24/7 Sync (@${cfg.username}): checked ${res.scrobbles.length.toLocaleString()} scrobble(s) — your complete log is 100% up to date.`
+          setLbStatus(
+            `24/7 Sync (@${user}): checked ${res.scrobbles.length.toLocaleString()} listen(s) — your complete log is 100% up to date.`
           );
         }
       } else if (cur) {
-        setLastfmStatus(
-          `24/7 Sync (@${cfg.username}): no new scrobbles since your last update — your log is 100% up to date.`
+        setLbStatus(
+          `24/7 Sync (@${user}): no new listens since your last update — your log is 100% up to date.`
         );
       } else {
-        setLastfmStatus(
-          `24/7 Sync connected (@${cfg.username})! Found ${res.scrobbles.length.toLocaleString()} scrobble(s). Drop your Spotify .zip anytime to merge your full historical archive.`
+        setLbStatus(
+          `24/7 Sync connected (@${user})! Found ${res.scrobbles.length.toLocaleString()} listen(s). Drop your Spotify .zip anytime to merge your full historical archive.`
         );
       }
     } catch (err) {
-      setLastfmStatus(err?.message || 'Last.fm 24/7 sync failed.');
+      setLbStatus(err?.message || 'ListenBrainz 24/7 sync failed.');
     } finally {
-      setSyncingLastfm(false);
+      setSyncingLb(false);
     }
   }, []);
 
@@ -258,17 +255,17 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     };
   }, []);
 
-  // Auto-sync Last.fm 24/7 log once IndexedDB cache has finished restoring
+  // Auto-sync ListenBrainz 24/7 log once IndexedDB cache has finished restoring
   useEffect(() => {
-    if (!cacheLoaded || !lastfmConfig?.username || !lastfmConfig?.apiKey) return undefined;
+    if (!cacheLoaded || !lbUser) return undefined;
     let active = true;
     Promise.resolve().then(() => {
-      if (active) runLastFmSync(lastfmConfig);
+      if (active) runListenBrainzSync(lbUser);
     });
     return () => {
       active = false;
     };
-  }, [cacheLoaded, lastfmConfig, runLastFmSync]);
+  }, [cacheLoaded, lbUser, runListenBrainzSync]);
 
   // Auto-sync Spotify PKCE when authenticated
   useEffect(() => {
@@ -299,10 +296,10 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
           `Loaded ${parsed.meta.totalEvents.toLocaleString()} streams (${parsed.meta.totalHours.toLocaleString()}h across ${parsed.meta.uniqueTracks.toLocaleString()} unique tracks, ${parsed.meta.yearRange}) from ${parsed.meta.filesParsed} JSON file(s). Year Filtering & Deep Analytics unlocked!`
         );
 
-        // Immediately stitch in any 24/7 Last.fm scrobbles logged after the .zip's final date!
-        const cfg = loadLastFmConfig();
-        if (cfg) {
-          runLastFmSync(cfg, parsed);
+        // Immediately stitch in any 24/7 ListenBrainz listens logged after the .zip's final date!
+        const user = loadListenBrainzUser();
+        if (user) {
+          runListenBrainzSync(user, parsed);
         }
       } catch (err) {
         setUploadStatus(err?.message || 'Could not read Spotify archive.');
@@ -310,7 +307,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         setIsParsing(false);
       }
     },
-    [runLastFmSync]
+    [runListenBrainzSync]
   );
 
   const handleFileUpload = async (e) => {
@@ -327,23 +324,23 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     setUploadStatus('Cleared local IndexedDB cache and returned to Demo Dataset.');
   };
 
-  const handleConnectLastFm = async (e) => {
+  const handleConnectLb = async (e) => {
     e.preventDefault();
     try {
-      const saved = saveLastFmConfig({ username: lastfmUserInput, apiKey: lastfmKeyInput });
-      setLastfmConfig(saved);
-      await runLastFmSync(saved);
+      const saved = saveListenBrainzUser(lbUserInput);
+      setLbUser(saved);
+      await runListenBrainzSync(saved);
     } catch (err) {
-      setLastfmStatus(err?.message || 'Could not save Last.fm settings.');
+      setLbStatus(err?.message || 'Could not save ListenBrainz username.');
     }
   };
 
-  const handleDisconnectLastFm = () => {
-    clearLastFmConfig();
-    setLastfmConfig(null);
-    setLastfmNowPlaying(null);
-    setLastfmRecent([]);
-    setLastfmStatus('Disconnected Last.fm 24/7 bridge. Your local IndexedDB history remains intact.');
+  const handleDisconnectLb = () => {
+    clearListenBrainzUser();
+    setLbUser('');
+    setLbNowPlaying(null);
+    setLbRecent([]);
+    setLbStatus('Disconnected ListenBrainz 24/7 bridge. Your local IndexedDB history remains intact.');
   };
 
   // Drag & Drop handlers
@@ -586,18 +583,18 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         source: 'Spotify Live',
       };
     }
-    if (lastfmNowPlaying) {
-      return lastfmNowPlaying;
+    if (lbNowPlaying) {
+      return lbNowPlaying;
     }
     return null;
-  }, [nowPlaying, lastfmNowPlaying]);
+  }, [nowPlaying, lbNowPlaying]);
 
   // Unified recent live feed for Tab 5
   const unifiedFeed = useMemo(() => {
     const rows = [];
-    for (const sc of lastfmRecent) {
+    for (const sc of lbRecent) {
       rows.push({
-        key: `lfm_${sc.playedAt}_${sc.track}`,
+        key: `lb_${sc.playedAt}_${sc.track}`,
         track: sc.track,
         artist: sc.artist,
         playedAt: sc.playedAt,
@@ -625,9 +622,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
       if (out.length >= 80) break;
     }
     return out;
-  }, [lastfmRecent, recentItems]);
+  }, [lbRecent, recentItems]);
 
-  const anyLiveConnected = Boolean(lastfmConfig || auth);
+  const anyLiveConnected = Boolean(lbUser || auth);
 
   return (
     <div
@@ -662,9 +659,9 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
             <h1 className="text-lg font-semibold tracking-tight text-slate-100 flex flex-wrap items-center gap-2">
               <span className="text-[#5EEAD4]">♪</span>
               <span>Spotify Lab</span>
-              {lastfmConfig && (
+              {lbUser && (
                 <span className="rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                  ● 24/7 Log: @{lastfmConfig.username}
+                  ● 24/7 Log: @{lbUser}
                 </span>
               )}
               {profile && (
@@ -682,14 +679,14 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {lastfmConfig && (
+          {lbUser && (
             <button
               type="button"
-              disabled={syncingLastfm}
-              onClick={() => runLastFmSync()}
+              disabled={syncingLb}
+              onClick={() => runListenBrainzSync()}
               className="px-3 py-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
             >
-              {syncingLastfm ? 'Syncing 24/7...' : '↻ Sync 24/7 Log'}
+              {syncingLb ? 'Syncing 24/7...' : '↻ Sync 24/7 Log'}
             </button>
           )}
           <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#5EEAD4]/35 bg-[#5EEAD4]/15 text-xs font-medium text-[#5EEAD4] hover:bg-[#5EEAD4]/25 cursor-pointer">
@@ -763,14 +760,14 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
             </div>
             <button
               type="button"
-              disabled={syncingLastfm || syncingLive}
+              disabled={syncingLb || syncingLive}
               onClick={() => {
-                if (lastfmConfig) runLastFmSync();
+                if (lbUser) runListenBrainzSync();
                 if (auth) runLiveSync();
               }}
               className="rounded-xl bg-emerald-400/20 border border-emerald-400/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-400/30 cursor-pointer"
             >
-              {syncingLastfm || syncingLive ? 'Syncing...' : '↻ Refresh Live'}
+              {syncingLb || syncingLive ? 'Syncing...' : '↻ Refresh Live'}
             </button>
           </div>
         )}
@@ -1399,18 +1396,18 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
         {activeTab === 'live' && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* CARD A: 24/7 HANDS-OFF LAST.FM SCROBBLE BRIDGE (RECOMMENDED!) */}
+              {/* CARD A: 24/7 HANDS-OFF LISTENBRAINZ AUTO-LOG (100% FREE, ZERO API KEY!) */}
               <div className="rounded-2xl border border-emerald-400/35 bg-slate-900/75 p-6 space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                      Recommended · Unlimited · 100% Free
+                      Recommended · 100% Free &amp; Open-Source · No API Key Needed
                     </div>
                     <h2 className="text-sm font-semibold text-white mt-0.5">
-                      24/7 Hands-Off Auto-Log (Last.fm Scrobble Bridge)
+                      24/7 Hands-Off Auto-Log (ListenBrainz Bridge)
                     </h2>
                   </div>
-                  {lastfmConfig && (
+                  {lbUser && (
                     <span className="rounded-full bg-emerald-400/15 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
                       Active
                     </span>
@@ -1418,103 +1415,79 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                 </div>
 
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Spotify has an official built-in connection to Last.fm that silently records{' '}
-                  <strong>every single song 24/7</strong> across phone, PC, and speakers with{' '}
-                  <strong>no 50-track limit</strong>. Even if you don&apos;t open this page for months, opening Spotify
-                  Lab automatically pulls every missing play since your <code>.zip</code> ended and merges it into your
-                  complete Year-Filterable timeline.
+                  <strong>ListenBrainz</strong> (free non-profit by MusicBrainz) connects directly to Spotify in 1 click
+                  and silently logs <strong>every single song 24/7</strong> with <strong>no 50-track limit</strong>,{' '}
+                  <strong>no Pro subscription</strong>, and <strong>no API key</strong>. Opening Spotify Lab automatically
+                  pulls every missing play since your <code>.zip</code> ended and merges it into your Year-Filterable timeline.
                 </p>
 
                 <div className="rounded-xl border border-slate-800 bg-slate-950/75 p-3.5 text-[11px] text-slate-300 space-y-1.5">
-                  <div className="font-semibold text-emerald-300">One-time 2-minute setup:</div>
+                  <div className="font-semibold text-emerald-300">One-time 1-minute setup:</div>
                   <div>
                     1. Create a free account at{' '}
                     <a
-                      href="https://www.last.fm/join"
+                      href="https://listenbrainz.org/login/"
                       target="_blank"
                       rel="noreferrer"
                       className="text-emerald-300 underline"
                     >
-                      last.fm/join
-                    </a>
-                    , then open{' '}
-                    <a
-                      href="https://www.last.fm/settings/applications"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-emerald-300 underline"
-                    >
-                      last.fm/settings/applications
+                      listenbrainz.org/login
                     </a>{' '}
-                    and click <strong>Connect</strong> next to <strong>Spotify Scrobbling</strong>.
+                    (uses a free MusicBrainz account).
                   </div>
                   <div>
-                    2. Create a free read-only API key at{' '}
+                    2. Open{' '}
                     <a
-                      href="https://www.last.fm/api/account/create"
+                      href="https://listenbrainz.org/settings/music-services/details/"
                       target="_blank"
                       rel="noreferrer"
                       className="text-emerald-300 underline"
                     >
-                      last.fm/api/account/create
+                      listenbrainz.org/settings/music-services/details
                     </a>{' '}
-                    (Application name: <code>Spotify Lab</code>, leave Callback URL blank) and copy the{' '}
-                    <strong>API key</strong>.
+                    and click <strong>Connect to Spotify</strong> (toggle &quot;Record listens&quot;).
                   </div>
                   <div>
-                    3. Paste your <strong>Last.fm Username</strong> and <strong>API key</strong> below (saved strictly
-                    in your browser).
+                    3. Type your <strong>ListenBrainz Username</strong> below and hit Connect — that&apos;s it!
                   </div>
                 </div>
 
-                <form onSubmit={handleConnectLastFm} className="space-y-3">
+                <form onSubmit={handleConnectLb} className="space-y-3">
                   <div>
                     <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-                      Last.fm Username
+                      ListenBrainz Username
                     </label>
                     <input
                       type="text"
-                      value={lastfmUserInput}
-                      onChange={(e) => setLastfmUserInput(e.target.value)}
-                      placeholder="e.g. joelsanto"
-                      className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
-                      Last.fm API Key
-                    </label>
-                    <input
-                      type="text"
-                      value={lastfmKeyInput}
-                      onChange={(e) => setLastfmKeyInput(e.target.value)}
-                      placeholder="Paste 32-character Last.fm API key..."
+                      value={lbUserInput}
+                      onChange={(e) => setLbUserInput(e.target.value)}
+                      placeholder="Your exact ListenBrainz username..."
                       className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none"
                     />
                   </div>
 
-                  {lastfmStatus && (
+                  {lbStatus && (
                     <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">
-                      {lastfmStatus}
+                      {lbStatus}
                     </div>
                   )}
 
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="submit"
-                      disabled={syncingLastfm || !lastfmUserInput.trim() || !lastfmKeyInput.trim()}
+                      disabled={syncingLb || !lbUserInput.trim()}
                       className="px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 text-xs font-bold hover:bg-emerald-300 disabled:opacity-40 cursor-pointer"
                     >
-                      {syncingLastfm
+                      {syncingLb
                         ? 'Syncing 24/7 Log...'
-                        : lastfmConfig
+                        : lbUser
                           ? '↻ Save & Sync 24/7 Log Now'
                           : 'Connect & Sync 24/7 Log →'}
                     </button>
-                    {lastfmConfig && (
+                    {lbUser && (
                       <button
                         type="button"
-                        onClick={handleDisconnectLastFm}
+                        onClick={handleDisconnectLb}
                         className="px-4 py-2.5 rounded-xl border border-slate-700 text-xs text-slate-300 hover:text-rose-300 cursor-pointer"
                       >
                         Disconnect
@@ -1629,8 +1602,8 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
               </h2>
               {unifiedFeed.length === 0 ? (
                 <p className="text-xs text-slate-500 italic">
-                  Connect your 24/7 Last.fm Auto-Log above (or Spotify PKCE) to see your live listening stream and
-                  auto-merge every new play into your permanent timeline.
+                  Connect your 24/7 ListenBrainz Auto-Log above (or Direct Spotify) to see your live listening stream
+                  and auto-merge every new play into your permanent timeline.
                 </p>
               ) : (
                 <div className="divide-y divide-slate-800/80 max-h-[380px] overflow-y-auto text-xs">

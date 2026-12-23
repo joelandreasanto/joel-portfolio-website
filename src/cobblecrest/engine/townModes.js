@@ -67,22 +67,22 @@ export const BOT_ROSTER_NAMES = ['Clara', 'Lukas', 'Nadia', 'Matteo', 'Sora', 'B
  * Computes Red & Blue CTF Flag base coordinates cleanly inside the chosen play radius!
  */
 export function getCtfFlagBases(playRadius) {
-  const r = Math.max(36, playRadius);
-  if (r <= 52) {
+  const r = Math.max(48, playRadius);
+  if (r <= 74) {
     return {
-      red: { x: -20, y: 0, z: -22 },
-      blue: { x: 20, y: 0, z: 22 },
+      red: { x: -24, y: 0, z: -26 },
+      blue: { x: 24, y: 0, z: 26 },
     };
   }
-  if (r <= 86) {
+  if (r <= 135) {
     return {
-      red: { x: -46, y: 0, z: -30 },
-      blue: { x: 46, y: 0, z: 24 },
+      red: { x: -64, y: 0, z: -42 },
+      blue: { x: 96, y: 0, z: 36 },
     };
   }
   return {
-    red: { x: -64, y: 0, z: -36 },
-    blue: { x: 68, y: 0, z: 26 },
+    red: { x: -112, y: 0, z: -48 },
+    blue: { x: 112, y: 0, z: 48 },
   };
 }
 

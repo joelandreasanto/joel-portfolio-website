@@ -66,7 +66,9 @@ export default function TownHud({
               </span>
             )}
             {hud.modeId === 'roam' && (
-              <span>Altitude: {hud.myAltitude}m · Radius: {hud.playRadius}m</span>
+              <span>
+                Alt: {hud.myAltitude}m · Relics: <strong className="text-amber-300">{hud.relicsFound || 0}/{hud.totalRelics || 12}</strong>
+              </span>
             )}
           </div>
         </div>
@@ -221,8 +223,65 @@ export default function TownHud({
           </div>
         )}
 
-        <div className="hidden sm:block rounded-xl border border-white/10 bg-slate-950/65 px-3 py-1.5 text-[10px] text-slate-400 backdrop-blur">
-          WASD/Arrows Move · Drag Look · Space Jump · Shift Sprint · E Doors · V Cam
+        <div className="flex flex-col items-end gap-2">
+          {/* Crisp Live Town Mini-Map showing Plaza, Canal, Bridges, Cathedral, Castle & Play Radius */}
+          <div className="rounded-2xl border border-white/15 bg-slate-950/82 p-2 backdrop-blur-md shadow-xl">
+            <svg width="132" height="132" viewBox="-205 -205 410 410" className="block rounded-xl bg-[#161c29]">
+              {/* Willow Park */}
+              <rect x="-111" y="41" width="66" height="54" rx="8" fill="#214d3b" />
+              <circle cx="-72" cy="66" r="10" fill="#0ea5e9" opacity="0.7" />
+              {/* Town Canal */}
+              <rect x="57" y="-205" width="14" height="410" fill="#0284c7" opacity="0.82" />
+              {/* 3 Bridges */}
+              <rect x="54" y="-83" width="20" height="10" fill="#cbd5e1" />
+              <rect x="54" y="-5" width="20" height="10" fill="#cbd5e1" />
+              <rect x="54" y="63" width="20" height="10" fill="#94a3b8" />
+              {/* Main Avenues */}
+              <line x1="-185" y1="0" x2="185" y2="0" stroke="#475569" strokeWidth="10" />
+              <line x1="-160" y1="-78" x2="170" y2="-78" stroke="#475569" strokeWidth="8" />
+              <line x1="-160" y1="68" x2="170" y2="68" stroke="#475569" strokeWidth="8" />
+              <line x1="-24" y1="-155" x2="-24" y2="145" stroke="#475569" strokeWidth="7" />
+              <line x1="24" y1="-155" x2="24" y2="145" stroke="#475569" strokeWidth="7" />
+              <line x1="112" y1="-140" x2="112" y2="130" stroke="#475569" strokeWidth="9" />
+              {/* Grand Main Plaza */}
+              <rect x="-26" y="-24" width="52" height="48" rx="6" fill="#4b5563" />
+              {/* Hero Landmarks: Cathedral (N), Castle Hill (NW), Town Hall (W) */}
+              <rect x="-12" y="-62" width="24" height="36" rx="3" fill="#f59e0b" opacity="0.85" />
+              <rect x="-126" y="-124" width="52" height="52" rx="6" fill="#a78bfa" opacity="0.55" />
+              <rect x="-48" y="-28" width="16" height="20" rx="2" fill="#fb7185" opacity="0.8" />
+              {/* Playable Radius Circle */}
+              <circle
+                cx="0"
+                cy="0"
+                r={hud.playRadius || 128}
+                fill="none"
+                stroke="#fbbf24"
+                strokeWidth="5"
+                strokeDasharray="10 8"
+              />
+              {/* Live Town Actors */}
+              {(hud.miniActors || []).map((a) =>
+                a.hideDot ? null : (
+                  <circle
+                    key={a.id}
+                    cx={a.x}
+                    cy={a.z}
+                    r={a.isMe ? 11 : 7}
+                    fill={a.isMe ? '#ffffff' : a.color}
+                    stroke={a.isMe ? '#f59e0b' : '#0f172a'}
+                    strokeWidth={a.isMe ? 5 : 2}
+                  />
+                )
+              )}
+            </svg>
+            <div className="mt-1 flex items-center justify-between px-1 text-[9px] font-mono text-slate-400">
+              <span>N ↑ · Relics {hud.relicsFound || 0}/{hud.totalRelics || 12}</span>
+              <span className="text-amber-300">R {hud.playRadius}m</span>
+            </div>
+          </div>
+          <div className="hidden sm:block rounded-xl border border-white/10 bg-slate-950/65 px-3 py-1.5 text-[10px] text-slate-400 backdrop-blur">
+            WASD/Arrows Move · Drag Look · Space Jump · Shift Sprint · E Doors · V Cam
+          </div>
         </div>
       </div>
     </div>

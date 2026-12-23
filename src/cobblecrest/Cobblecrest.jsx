@@ -25,7 +25,7 @@ export default function Cobblecrest() {
   const [copied, setCopied] = useState(false);
   const [hud, setHud] = useState({
     modeId: 'roam',
-    playRadius: 82,
+    playRadius: 128,
     cameraMode: 'third',
     pointerLocked: false,
     roundTime: 0,
@@ -64,8 +64,8 @@ export default function Cobblecrest() {
     ? online.roomData?.meta?.modeId || 'tag'
     : session?.modeId || 'roam';
   const initialRadius = isOnlineActive
-    ? online.roomData?.meta?.playRadius || 82
-    : session?.playRadius || 82;
+    ? online.roomData?.meta?.playRadius || 128
+    : session?.playRadius || 128;
   const initialBots = isOnlineActive ? 2 : session?.botCount ?? 4;
 
   useEffect(() => {

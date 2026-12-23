@@ -1,17 +1,26 @@
 /* ============================================================================
-   COBBLECREST — HANDCRAFTED 3D TOWN BUILDER
-   - Procedural CanvasTextures (European cobblestones, ashlar Gothic stone,
-     half-timbered cream plaster, pastel stucco, weathered industrial brick,
-     modern glass curtain wall, terracotta roof tiles, warm wood floors)
-   - Builds all 12 enterable multi-story buildings with real interior stairs,
-     swinging hinged 3D doors (`E`), stained-glass Gothic rose window, soaring
-     church spire, hillside Mini-Castle battlements, and glowing dusk windows!
-   - Builds all 40 varied exterior houses/apartments/workshops, parks, duck
-     pond, stone gazebo, fountain, 30 glowing street lanterns, market stalls,
-     benches, crates, and a subtle luminous Playable Radius boundary ring!
+   COBBLECREST — FULL 440m × 440m EUROPEAN ALPINE TOWN 3D RENDERER
+   - Real layered cobblestone streets, narrow medieval alleys with glowing
+     overhead string-light garlands, modern asphalt boulevards & industrial yards
+   - Stone-walled flowing Town Canal with 3 arched pedestrian bridges & bobbing
+     wooden rowboats!
+   - Monumental 52m Twin-Spire Gothic Cathedral (`cathedralBuilder.js`),
+     Crow-Stepped Old Town Hall + animated Clock Tower, Crownwatch 6.4m Hillside
+     Castle + Portcullis Gatehouse, 14 enterable multi-story buildings (with
+     swinging doors & staircases!), and 122 architectural exterior buildings!
+   - Animated fountain spray, rising chimney smoke puffs, fluttering castle
+     flags, steel-stilt industrial water tower & 12 glowing Discoverable Relics!
    ============================================================================ */
 
 import * as THREE from 'three';
+import { buildGothicCathedralOrnament } from './cathedralBuilder.js';
+import {
+  addArchitecturalWindows,
+  buildCastleCitadelOrnament,
+  buildDetailedExteriorBuilding,
+  buildGableRoofMesh,
+  buildTownHallOrnament,
+} from './townArchitecture.js';
 
 function makeCanvasTex(drawFn, repeatX = 1, repeatY = 1, w = 256, h = 256) {
   const c = document.createElement('canvas');
@@ -26,132 +35,185 @@ function makeCanvasTex(drawFn, repeatX = 1, repeatY = 1, w = 256, h = 256) {
   return tex;
 }
 
-function createTownMaterials() {
-  // Cobblestone ground texture
+function createRichTownMaterials() {
+  // Warm European fan-laid cobblestone base
   const cobbleTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#9b9487';
+    ctx.fillStyle = '#7e776c';
     ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 22) {
-      const off = (Math.floor(y / 22) % 2) * 16;
-      for (let x = -16; x < w + 16; x += 32) {
-        const shade = 148 + ((x * 7 + y * 13) % 34);
-        ctx.fillStyle = `rgb(${shade}, ${shade - 5}, ${shade - 13})`;
-        ctx.fillRect(x + off + 2, y + 2, 28, 18);
+    for (let y = 0; y < h; y += 18) {
+      const off = (Math.floor(y / 18) % 2) * 14;
+      for (let x = -16; x < w + 16; x += 28) {
+        const s = 144 + ((x * 7 + y * 13) % 36);
+        ctx.fillStyle = `rgb(${s}, ${s - 6}, ${s - 15})`;
+        ctx.fillRect(x + off + 2, y + 2, 24, 14);
       }
     }
-  }, 42, 42);
+  }, 58, 58);
 
-  // Gothic / Castle ashlar stone texture
-  const stoneTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#b9b2a6';
+  // Darker honed road-cobble strip texture for clear visual street/alley contrast!
+  const roadCobbleTex = makeCanvasTex((ctx, w, h) => {
+    ctx.fillStyle = '#5c5852';
     ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 32) {
-      const off = (Math.floor(y / 32) % 2) * 28;
-      for (let x = -32; x < w + 32; x += 64) {
-        const s = 188 + ((x * 3 + y * 5) % 26);
-        ctx.fillStyle = `rgb(${s}, ${s - 6}, ${s - 15})`;
-        ctx.fillRect(x + off + 2, y + 2, 60, 28);
+    for (let y = 0; y < h; y += 16) {
+      const off = (Math.floor(y / 16) % 2) * 12;
+      for (let x = -12; x < w + 12; x += 24) {
+        const s = 104 + ((x * 5 + y * 11) % 28);
+        ctx.fillStyle = `rgb(${s}, ${s - 3}, ${s - 7})`;
+        ctx.fillRect(x + off + 2, y + 2, 20, 12);
+      }
+    }
+  }, 18, 2);
+
+  // Flowing turquoise alpine canal water texture
+  const canalTex = makeCanvasTex((ctx, w, h) => {
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#0369a1');
+    grad.addColorStop(0.25, '#0ea5e9');
+    grad.addColorStop(0.5, '#38bdf8');
+    grad.addColorStop(0.75, '#0ea5e9');
+    grad.addColorStop(1, '#0369a1');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+    for (let i = 0; i < 26; i += 1) {
+      ctx.fillRect(16 + ((i * 29) % 220), (i * 37) % 256, 4 + (i % 4), 24 + (i % 3) * 14);
+    }
+  }, 1, 22);
+
+  // Dressed ashlar Gothic limestone
+  const stoneTex = makeCanvasTex((ctx, w, h) => {
+    ctx.fillStyle = '#b4ab9d';
+    ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 28) {
+      const off = (Math.floor(y / 28) % 2) * 28;
+      for (let x = -28; x < w + 28; x += 56) {
+        const s = 192 + ((x * 3 + y * 5) % 24);
+        ctx.fillStyle = `rgb(${s}, ${s - 6}, ${s - 16})`;
+        ctx.fillRect(x + off + 2, y + 2, 52, 24);
       }
     }
   }, 2, 2);
 
-  // Half-timbered Old Town plaster
+  // Authentic Half-Timbered Old Town Plaster (Fachwerk!)
   const timberTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#f5ead9';
+    ctx.fillStyle = '#f5ead6';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#5c3d28';
-    ctx.fillRect(0, 0, w, 16);
-    ctx.fillRect(0, h / 2 - 8, w, 16);
-    ctx.fillRect(0, h - 16, w, 16);
-    ctx.fillRect(0, 0, 14, h);
-    ctx.fillRect(w / 2 - 7, 0, 14, h);
-    ctx.fillRect(w - 14, 0, 14, h);
-    ctx.strokeStyle = '#5c3d28';
-    ctx.lineWidth = 10;
+    ctx.fillStyle = '#4e3322';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h / 2 - 7, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
+    ctx.fillRect(0, 0, 12, h);
+    ctx.fillRect(w / 2 - 6, 0, 12, h);
+    ctx.fillRect(w - 12, 0, 12, h);
+    ctx.strokeStyle = '#4e3322';
+    ctx.lineWidth = 9;
     ctx.beginPath();
     ctx.moveTo(8, 12);
     ctx.lineTo(w / 2, h / 2);
     ctx.moveTo(w - 8, 12);
     ctx.lineTo(w / 2, h / 2);
+    ctx.moveTo(8, h - 12);
+    ctx.lineTo(w / 2, h / 2);
+    ctx.moveTo(w - 8, h - 12);
+    ctx.lineTo(w / 2, h / 2);
     ctx.stroke();
   }, 2, 2);
 
-  // Weathered industrial brick
+  // Weathered Industrial Brick
   const brickTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#6f5c53';
+    ctx.fillStyle = '#62524a';
     ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 18) {
-      const off = (Math.floor(y / 18) % 2) * 20;
-      for (let x = -20; x < w + 20; x += 40) {
-        const r = 135 + ((x * 5 + y * 11) % 34);
-        const g = 70 + ((x * 3 + y * 7) % 20);
-        const b = 58 + ((x + y) % 16);
+    for (let y = 0; y < h; y += 16) {
+      const off = (Math.floor(y / 16) % 2) * 18;
+      for (let x = -18; x < w + 18; x += 36) {
+        const r = 132 + ((x * 5 + y * 11) % 36);
+        const g = 66 + ((x * 3 + y * 7) % 20);
+        const b = 54 + ((x + y) % 16);
         ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.fillRect(x + off + 2, y + 2, 36, 14);
+        ctx.fillRect(x + off + 2, y + 2, 32, 12);
       }
     }
   }, 3, 2);
 
-  // Modern architectural glass curtain wall
+  // Sleek Modern Glass Curtain Wall with Architectural Mullions
   const glassTex = makeCanvasTex((ctx, w, h) => {
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#1e293b';
     ctx.fillRect(0, 0, w, h);
-    for (let y = 8; y < h; y += 64) {
-      for (let x = 8; x < w; x += 64) {
+    for (let y = 6; y < h; y += 64) {
+      for (let x = 6; x < w; x += 64) {
         const grd = ctx.createLinearGradient(x, y, x + 52, y + 52);
         grd.addColorStop(0, '#bae6fd');
-        grd.addColorStop(1, '#38bdf8');
+        grd.addColorStop(0.5, '#38bdf8');
+        grd.addColorStop(1, '#1d4ed8');
         ctx.fillStyle = grd;
-        ctx.fillRect(x, y, 50, 50);
+        ctx.fillRect(x, y, 52, 52);
       }
     }
   }, 2, 2);
 
-  // Warm wooden planks for interior floors & stairs
+  // Warm Interior Wood Flooring
   const woodFloorTex = makeCanvasTex((ctx, w, h) => {
     ctx.fillStyle = '#8b5e3c';
     ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 24) {
-      const s = 128 + ((y * 7) % 26);
+    for (let y = 0; y < h; y += 22) {
+      const s = 126 + ((y * 7) % 26);
       ctx.fillStyle = `rgb(${s + 18}, ${s - 12}, ${s - 42})`;
-      ctx.fillRect(0, y + 1, w, 22);
+      ctx.fillRect(0, y + 1, w, 20);
     }
   }, 3, 3);
 
-  const styles = {
+  return {
+    canalTex,
     cobble: new THREE.MeshStandardMaterial({ map: cobbleTex, roughness: 0.88 }),
-    gothic_stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: '#dfd6c8', roughness: 0.78 }),
-    castle_stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: '#b4bcc8', roughness: 0.84 }),
-    timber_cream: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.72 }),
-    plaster_cream: new THREE.MeshStandardMaterial({ color: '#f6ede0', roughness: 0.74 }),
-    plaster_ochre: new THREE.MeshStandardMaterial({ color: '#e9be78', roughness: 0.72 }),
-    plaster_rose: new THREE.MeshStandardMaterial({ color: '#e5a39e', roughness: 0.72 }),
-    plaster_sage: new THREE.MeshStandardMaterial({ color: '#a8c6b2', roughness: 0.74 }),
-    modern_glass: new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.22, metalness: 0.35 }),
-    modern_concrete: new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.65 }),
+    road_cobble: new THREE.MeshStandardMaterial({ map: roadCobbleTex, roughness: 0.86 }),
+    road_modern: new THREE.MeshStandardMaterial({ color: '#3b4252', roughness: 0.84 }),
+    road_worn: new THREE.MeshStandardMaterial({ color: '#5b5955', roughness: 0.92 }),
+    gothic_stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: '#e2dacd', roughness: 0.78 }),
+    gothic_trim: new THREE.MeshStandardMaterial({ color: '#ede7dc', roughness: 0.72 }),
+    castle_stone: new THREE.MeshStandardMaterial({ map: stoneTex, color: '#a8b0be', roughness: 0.85 }),
+    timber_cream: new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.74 }),
+    dark_timber: new THREE.MeshStandardMaterial({ color: '#452b1b', roughness: 0.82 }),
+    plaster_cream: new THREE.MeshStandardMaterial({ color: '#f4ead8', roughness: 0.76 }),
+    plaster_ochre: new THREE.MeshStandardMaterial({ color: '#e4b76e', roughness: 0.74 }),
+    plaster_rose: new THREE.MeshStandardMaterial({ color: '#df9d96', roughness: 0.74 }),
+    plaster_sage: new THREE.MeshStandardMaterial({ color: '#a3c1ad', roughness: 0.76 }),
+    plaster_terracotta: new THREE.MeshStandardMaterial({ color: '#d4846a', roughness: 0.76 }),
+    modern_glass: new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.2, metalness: 0.35 }),
+    modern_concrete: new THREE.MeshStandardMaterial({ color: '#d4dbe4', roughness: 0.64 }),
+    modern_limestone: new THREE.MeshStandardMaterial({ color: '#e4dfd5', roughness: 0.68 }),
+    modern_slate: new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.58 }),
     worn_brick: new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.9 }),
-    worn_concrete: new THREE.MeshStandardMaterial({ color: '#8c9196', roughness: 0.92 }),
+    worn_concrete: new THREE.MeshStandardMaterial({ color: '#848a90', roughness: 0.92 }),
+    worn_plaster: new THREE.MeshStandardMaterial({ color: '#aba296', roughness: 0.9 }),
     wood_floor: new THREE.MeshStandardMaterial({ map: woodFloorTex, roughness: 0.75 }),
     stone_terrace: new THREE.MeshStandardMaterial({ map: stoneTex, color: '#cbd5e1', roughness: 0.8 }),
-    terracotta: new THREE.MeshStandardMaterial({ color: '#c45b43', roughness: 0.68 }),
-    slate_blue: new THREE.MeshStandardMaterial({ color: '#45597a', roughness: 0.62 }),
-    warm_slate: new THREE.MeshStandardMaterial({ color: '#5c5358', roughness: 0.68 }),
-    modern_dark: new THREE.MeshStandardMaterial({ color: '#273244', roughness: 0.55 }),
-    rust_metal: new THREE.MeshStandardMaterial({ color: '#7a4938', roughness: 0.82, metalness: 0.25 }),
-    wood_door: new THREE.MeshStandardMaterial({ color: '#6b3f23', roughness: 0.66 }),
-    modern_door: new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.75 }),
-    brass: new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3, metalness: 0.8 }),
+    terracotta: new THREE.MeshStandardMaterial({ color: '#b9513b', roughness: 0.7 }),
+    terracotta_dark: new THREE.MeshStandardMaterial({ color: '#8f3b2c', roughness: 0.72 }),
+    slate_blue: new THREE.MeshStandardMaterial({ color: '#3f5270', roughness: 0.62 }),
+    warm_slate: new THREE.MeshStandardMaterial({ color: '#585056', roughness: 0.68 }),
+    copper_patina: new THREE.MeshStandardMaterial({ color: '#4f9c88', roughness: 0.55, metalness: 0.2 }),
+    modern_dark: new THREE.MeshStandardMaterial({ color: '#242f40', roughness: 0.55 }),
+    rust_metal: new THREE.MeshStandardMaterial({ color: '#784635', roughness: 0.84, metalness: 0.25 }),
+    wood_door: new THREE.MeshStandardMaterial({ color: '#63381f', roughness: 0.65 }),
+    modern_door: new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      roughness: 0.22,
+      metalness: 0.3,
+      transparent: true,
+      opacity: 0.74,
+    }),
+    brass: new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.28, metalness: 0.82 }),
     iron: new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.75 }),
     windowGlow: new THREE.MeshStandardMaterial({
       color: '#fef08a',
       emissive: '#f59e0b',
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.2,
       roughness: 0.25,
     }),
     lanternGlow: new THREE.MeshStandardMaterial({
       color: '#fef9c3',
       emissive: '#fbbf24',
-      emissiveIntensity: 0.4,
+      emissiveIntensity: 0.45,
       roughness: 0.2,
     }),
     water: new THREE.MeshStandardMaterial({
@@ -160,75 +222,22 @@ function createTownMaterials() {
       emissiveIntensity: 0.2,
       roughness: 0.14,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
+    }),
+    canalWater: new THREE.MeshStandardMaterial({
+      map: canalTex,
+      emissive: '#0284c7',
+      emissiveIntensity: 0.22,
+      roughness: 0.14,
+      transparent: true,
+      opacity: 0.92,
     }),
   };
-
-  return styles;
 }
 
-/**
- * Adds cozy shuttered/framed windows along exterior facades so every building looks architectural!
- */
-function addFacadeWindows(group, cx, cz, w, d, baseY, h, mats, isModern = false) {
-  const floors = Math.max(1, Math.floor((h - 1.2) / 3.6));
-  const winW = isModern ? 2.2 : 1.05;
-  const winH = isModern ? 1.85 : 1.45;
-
-  for (let f = 0; f < floors; f += 1) {
-    const wy = baseY + 2.1 + f * 3.6;
-    if (wy + winH * 0.5 > baseY + h - 0.4) continue;
-    const colsX = Math.max(2, Math.floor(w / 3.8));
-    const colsZ = Math.max(2, Math.floor(d / 3.8));
-
-    // North & South facades
-    for (let i = 0; i < colsX; i += 1) {
-      const wx = cx - w / 2 + ((i + 0.5) / colsX) * w;
-      for (const sz of [-1, 1]) {
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.12), mats.windowGlow);
-        pane.position.set(wx, wy, cz + sz * (d / 2 + 0.03));
-        group.add(pane);
-      }
-    }
-    // East & West facades
-    for (let i = 0; i < colsZ; i += 1) {
-      const wz = cz - d / 2 + ((i + 0.5) / colsZ) * d;
-      for (const sx of [-1, 1]) {
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(0.12, winH, winW), mats.windowGlow);
-        pane.position.set(cx + sx * (w / 2 + 0.03), wy, wz);
-        group.add(pane);
-      }
-    }
-  }
-}
-
-/**
- * Builds a pitched gable roof prism cleanly atop any house footprint.
- */
-function buildGableRoof(w, d, ridgeH, mat) {
-  const overhang = 0.65;
-  const hw = w / 2 + overhang;
-  const hd = d / 2 + overhang;
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw, 0);
-  shape.lineTo(0, ridgeH);
-  shape.lineTo(hw, 0);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: hd * 2, bevelEnabled: false });
-  geo.translate(0, 0, -hd);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/**
- * Builds a physical stepped 3D staircase matching a collision ramp 1:1!
- */
 function buildVisualStaircase(ramp, mat) {
   const g = new THREE.Group();
-  const steps = Math.max(8, Math.round(Math.abs(ramp.yEnd - ramp.yStart) * 3.5));
+  const steps = Math.max(10, Math.round(Math.abs(ramp.yEnd - ramp.yStart) * 3.6));
   const w = ramp.maxX - ramp.minX;
   const d = ramp.maxZ - ramp.minZ;
   const rise = (ramp.yEnd - ramp.yStart) / steps;
@@ -238,7 +247,7 @@ function buildVisualStaircase(ramp, mat) {
     const f = (i + 0.5) / steps;
     const z = ramp.dir < 0 ? ramp.maxZ - f * d : ramp.minZ + f * d;
     const stepTop = ramp.yStart + (i + 1) * rise;
-    const stepH = Math.max(0.24, rise + 0.14);
+    const stepH = Math.max(0.24, rise + 0.16);
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, stepH, tread + 0.06), mat);
     m.position.set((ramp.minX + ramp.maxX) * 0.5, stepTop - stepH * 0.5, z);
     m.receiveShadow = true;
@@ -248,54 +257,136 @@ function buildVisualStaircase(ramp, mat) {
   return g;
 }
 
-/**
- * Builds the entire 260m × 260m Cobblecrest 3D Town Scene!
- * Returns dynamic handles (`doorPivots`, `boundaryGroup`, `mats`, `updateVisuals`)
- */
-export function buildTownScene(scene, layout, initialRadius = 82) {
-  const mats = createTownMaterials();
+export function buildTownScene(scene, layout, initialRadius = 128) {
+  const mats = createRichTownMaterials();
   const townGroup = new THREE.Group();
   scene.add(townGroup);
 
+  const smokeSources = [];
+  let clockHands = [];
+  let castleFlags = [];
+  let cathedralRefs = null;
+
   // =========================================================================
-  // 1. GROUND PLANE (COBBLED TOWN BASE + SURROUNDING GRASSLAND + PLAZA SQUARE)
+  // 1. EXPANSIVE TOWN GROUND, STREETS, CURBS, ALLEYS & MAIN PLAZA MOSAIC
   // =========================================================================
-  const outerGrass = new THREE.Mesh(
-    new THREE.CircleGeometry(290, 64),
-    new THREE.MeshStandardMaterial({ color: '#5fa67d', roughness: 0.9 })
+  const meadowBase = new THREE.Mesh(
+    new THREE.CircleGeometry(225, 64),
+    new THREE.MeshStandardMaterial({ color: '#4f9670', roughness: 0.9 })
   );
-  outerGrass.rotation.x = -Math.PI / 2;
-  outerGrass.position.y = -0.08;
-  outerGrass.receiveShadow = true;
-  townGroup.add(outerGrass);
+  meadowBase.rotation.x = -Math.PI / 2;
+  meadowBase.position.y = -0.1;
+  meadowBase.receiveShadow = true;
+  townGroup.add(meadowBase);
 
-  const townGround = new THREE.Mesh(new THREE.CircleGeometry(132, 64), mats.cobble);
-  townGround.rotation.x = -Math.PI / 2;
-  townGround.position.y = 0;
-  townGround.receiveShadow = true;
-  townGroup.add(townGround);
+  const cityCobble = new THREE.Mesh(new THREE.CircleGeometry(208, 72), mats.cobble);
+  cityCobble.rotation.x = -Math.PI / 2;
+  cityCobble.position.y = 0;
+  cityCobble.receiveShadow = true;
+  townGroup.add(cityCobble);
 
-  // Grand Main Plaza inlaid stone compass square around (0, 0)
-  const plazaSlab = new THREE.Mesh(
-    new THREE.CylinderGeometry(24, 24.4, 0.09, 48),
-    new THREE.MeshStandardMaterial({ color: '#d8cfc0', roughness: 0.82 })
+  // Distinct Street & Avenue Roadways with Raised Curbs!
+  for (const rd of layout.roads) {
+    const mat =
+      rd.style === 'modern_asphalt'
+        ? mats.road_modern
+        : rd.style === 'asphalt_worn'
+          ? mats.road_worn
+          : mats.road_cobble;
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(rd.w, 0.08, rd.d), mat);
+    strip.position.set(rd.x, 0.02, rd.z);
+    strip.receiveShadow = true;
+    townGroup.add(strip);
+  }
+  for (const al of layout.alleys) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(al.w, 0.07, al.d), mats.road_cobble);
+    strip.position.set(al.x, 0.025, al.z);
+    strip.receiveShadow = true;
+    townGroup.add(strip);
+  }
+
+  // Grand Main Plaza inlaid stone mosaic square around (0, 0)
+  const plazaBase = new THREE.Mesh(
+    new THREE.BoxGeometry(52, 0.1, 48),
+    new THREE.MeshStandardMaterial({ color: '#dcd2c2', roughness: 0.82 })
   );
-  plazaSlab.position.y = 0.02;
-  plazaSlab.receiveShadow = true;
-  townGroup.add(plazaSlab);
+  plazaBase.position.set(0, 0.03, 0);
+  plazaBase.receiveShadow = true;
+  townGroup.add(plazaBase);
 
-  const plazaRing = new THREE.Mesh(
-    new THREE.RingGeometry(16.5, 18.2, 48),
-    new THREE.MeshStandardMaterial({ color: '#b89f82', roughness: 0.85, side: THREE.DoubleSide })
+  const plazaCompass = new THREE.Mesh(
+    new THREE.RingGeometry(15.5, 17.6, 48),
+    new THREE.MeshStandardMaterial({ color: '#b89f82', roughness: 0.84, side: THREE.DoubleSide })
   );
-  plazaRing.rotation.x = -Math.PI / 2;
-  plazaRing.position.y = 0.075;
-  townGroup.add(plazaRing);
+  plazaCompass.rotation.x = -Math.PI / 2;
+  plazaCompass.position.y = 0.09;
+  townGroup.add(plazaCompass);
 
   // =========================================================================
-  // 2. PARKS, DUCK POND, GAZEBO, FOUNTAIN & CASTLE HILL PLATEAU
+  // 2. STONE-WALLED FLOWING TOWN CANAL, 3 ARCHED BRIDGES & MOORED ROWBOATS!
   // =========================================================================
-  const parkGrassMat = new THREE.MeshStandardMaterial({ color: '#58aa78', roughness: 0.88 });
+  const canal = layout.canal;
+  const canalLen = canal.zMax - canal.zMin;
+  const canalWaterMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(canal.width, canalLen),
+    mats.canalWater
+  );
+  canalWaterMesh.rotation.x = -Math.PI / 2;
+  canalWaterMesh.position.set(canal.x, -0.35, 0);
+  townGroup.add(canalWaterMesh);
+
+  // Stone Canal Quay Embankments flanking West & East banks
+  for (const sx of [-1, 1]) {
+    const quay = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, canalLen), mats.gothic_stone);
+    quay.position.set(canal.x + sx * (canal.width * 0.5 + 0.75), -0.3, 0);
+    quay.receiveShadow = true;
+    townGroup.add(quay);
+  }
+
+  // 3 Walkable Arched Stone & Iron Bridges spanning the Canal!
+  for (const br of layout.bridges) {
+    const bg = new THREE.Group();
+    bg.position.set(br.x, 0, br.z);
+    const mat = br.style === 'iron' ? mats.iron : mats.gothic_stone;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(br.w, 0.45, br.d), mats.road_cobble);
+    deck.position.y = 0.22;
+    deck.receiveShadow = true;
+    deck.castShadow = true;
+    bg.add(deck);
+    for (const sz of [-br.d * 0.5 + 0.25, br.d * 0.5 - 0.25]) {
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(br.w, 1.05, 0.42), mat);
+      parapet.position.set(0, 0.92, sz);
+      parapet.castShadow = true;
+      bg.add(parapet);
+      // Warm bridge corner lantern pillars
+      for (const sx of [-br.w * 0.45, 0, br.w * 0.45]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.65, 0.55), mat);
+        post.position.set(sx, 1.15, sz);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), mats.lanternGlow);
+        globe.position.set(sx, 2.2, sz);
+        bg.add(post, globe);
+      }
+    }
+    townGroup.add(bg);
+  }
+
+  // 4 Cute Wooden Canal Rowboats gently bobbing along the quays!
+  const canalBoats = [];
+  for (const bz of [-42, -18, 28, 102]) {
+    const boat = new THREE.Group();
+    boat.position.set(canal.x - 3.6, -0.25, bz);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 3.8), mats.wood_door);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 0.55), mats.plaster_cream);
+    seat.position.y = 0.22;
+    boat.add(hull, seat);
+    townGroup.add(boat);
+    canalBoats.push({ mesh: boat, phase: bz * 0.3 });
+  }
+
+  // =========================================================================
+  // 3. PARKS, FOUNTAIN (WITH ANIMATED JETS!), CASTLE PLATEAU, GAZEBO & WATER TOWER
+  // =========================================================================
+  const parkGrassMat = new THREE.MeshStandardMaterial({ color: '#54a673', roughness: 0.88 });
   for (const pk of layout.parks) {
     const lawn = new THREE.Mesh(new THREE.BoxGeometry(pk.w, 0.14, pk.d), parkGrassMat);
     lawn.position.set(pk.x, 0.05, pk.z);
@@ -303,30 +394,42 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
     townGroup.add(lawn);
 
     if (pk.hasPond) {
-      const pond = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 7.2, 0.16, 28), mats.water);
-      pond.position.set(pk.x + 4, 0.11, pk.z - 4);
-      pond.scale.set(1.2, 1, 0.82);
+      const pond = new THREE.Mesh(new THREE.CylinderGeometry(10.2, 10.8, 0.18, 32), mats.water);
+      pond.position.set(pk.x + 6, 0.12, pk.z - 2);
+      pond.scale.set(1.22, 1, 0.82);
       townGroup.add(pond);
     }
   }
 
+  const fountainJets = [];
   for (const lm of layout.landmarks) {
     if (lm.type === 'fountain') {
       const fg = new THREE.Group();
       fg.position.set(lm.x, lm.y, lm.z);
-      const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.85, 0.95, 24), mats.gothic_stone);
-      basin.position.y = 0.48;
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 1.0, 28), mats.gothic_stone);
+      basin.position.y = 0.5;
       basin.castShadow = true;
       basin.receiveShadow = true;
-      const pool = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.25, 0.25, 24), mats.water);
-      pool.position.y = 0.86;
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 2.7, 14), mats.gothic_stone);
-      ped.position.y = 1.65;
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 0.7, 0.55, 18), mats.gothic_stone);
-      bowl.position.y = 2.65;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.4, 12), mats.brass);
-      spire.position.y = 3.55;
-      fg.add(basin, pool, ped, bowl, spire);
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.24, 28), mats.water);
+      pool.position.y = 0.92;
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.2, 3.0, 16), mats.gothic_trim);
+      ped.position.y = 1.8;
+      const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 0.85, 0.6, 20), mats.gothic_trim);
+      bowl1.position.y = 2.85;
+      const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.45, 0.45, 16), mats.gothic_trim);
+      bowl2.position.y = 4.1;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.4, 12), mats.brass);
+      spire.position.y = 4.95;
+      fg.add(basin, pool, ped, bowl1, bowl2, spire);
+
+      // Animated sparkling water jet droplets around the fountain!
+      const dropMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.78 });
+      for (let j = 0; j < 12; j += 1) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), dropMat);
+        const ang = (j / 12) * Math.PI * 2;
+        fg.add(drop);
+        fountainJets.push({ mesh: drop, ang, phase: j * 0.52 });
+      }
       townGroup.add(fg);
     } else if (lm.type === 'castle_plateau') {
       const plat = new THREE.Mesh(new THREE.BoxGeometry(lm.w, lm.y, lm.d), mats.castle_stone);
@@ -337,156 +440,148 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
     } else if (lm.type === 'gazebo') {
       const gz = new THREE.Group();
       gz.position.set(lm.x, lm.y, lm.z);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(lm.radius, lm.radius + 0.3, 0.35, 8), mats.gothic_stone);
-      base.position.y = 0.18;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(lm.radius, lm.radius + 0.35, 0.4, 8), mats.gothic_trim);
+      base.position.y = 0.2;
       gz.add(base);
-      for (let i = 0; i < 6; i += 1) {
-        const a = (i / 6) * Math.PI * 2;
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.3, 10), mats.plaster_cream);
-        col.position.set(Math.sin(a) * (lm.radius - 0.45), 1.9, Math.cos(a) * (lm.radius - 0.45));
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.6, 10), mats.plaster_cream);
+        col.position.set(Math.sin(a) * (lm.radius - 0.5), 2.1, Math.cos(a) * (lm.radius - 0.5));
         col.castShadow = true;
         gz.add(col);
       }
-      const dome = new THREE.Mesh(new THREE.ConeGeometry(lm.radius + 0.5, 2.2, 8), mats.slate_blue);
-      dome.position.y = 4.6;
+      const dome = new THREE.Mesh(new THREE.ConeGeometry(lm.radius + 0.65, 2.6, 8), mats.copper_patina);
+      dome.position.y = 5.1;
       dome.castShadow = true;
       gz.add(dome);
       townGroup.add(gz);
+    } else if (lm.type === 'water_tower') {
+      const wt = new THREE.Group();
+      wt.position.set(lm.x, lm.y, lm.z);
+      for (const sx of [-2.0, 2.0]) {
+        for (const sz of [-2.0, 2.0]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 13.5, 8), mats.iron);
+          leg.position.set(sx, 6.75, sz);
+          leg.castShadow = true;
+          wt.add(leg);
+        }
+      }
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 5.2, 16), mats.rust_metal);
+      tank.position.y = 15.8;
+      tank.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.4, 16), mats.iron);
+      roof.position.y = 19.6;
+      wt.add(tank, roof);
+      townGroup.add(wt);
     }
   }
 
   // =========================================================================
-  // 3. ALL 12 ENTERABLE MULTI-STORY BUILDINGS + STAIRS + SWINGING DOORS!
+  // 4. ALL 14 ENTERABLE MULTI-STORY LANDMARKS & HOUSES + SWINGING DOORS!
   // =========================================================================
   for (const b of layout.enterableBuildings) {
     const bg = new THREE.Group();
-
-    // Wall segments
     for (const wb of b.wallBoxes) {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(wb.w, wb.h, wb.d),
-        mats[wb.style] || mats.plaster_cream
-      );
-      mesh.position.set(wb.x, wb.y, wb.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      bg.add(mesh);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(wb.w, wb.h, wb.d), mats[wb.style] || mats.plaster_cream);
+      m.position.set(wb.x, wb.y, wb.z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      bg.add(m);
     }
-
-    // Floor slabs
     for (const fb of b.floorBoxes) {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(fb.w, fb.h, fb.d),
-        mats[fb.style] || mats.wood_floor
-      );
-      mesh.position.set(fb.x, fb.y, fb.z);
-      mesh.receiveShadow = true;
-      bg.add(mesh);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(fb.w, fb.h, fb.d), mats[fb.style] || mats.wood_floor);
+      m.position.set(fb.x, fb.y, fb.z);
+      m.receiveShadow = true;
+      bg.add(m);
     }
 
-    // Roof architecture & heroic landmark features
     const roofBaseY = b.baseY + b.totalWallH;
-    if (b.roofType === 'church') {
-      // Gothic pointed spire bell tower on the north end + luminous stained-glass rose window on south facade!
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(6.8, 9.5, 6.8), mats.gothic_stone);
-      tower.position.set(b.cx, roofBaseY + 4.75, b.cz - b.d / 2 + 3.6);
-      tower.castShadow = true;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 12.5, 8), mats.slate_blue);
-      spire.position.set(b.cx, roofBaseY + 15.6, b.cz - b.d / 2 + 3.6);
-      spire.castShadow = true;
-      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.4, 0.28), mats.brass);
-      crossV.position.set(b.cx, roofBaseY + 22.8, b.cz - b.d / 2 + 3.6);
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.28, 0.28), mats.brass);
-      crossH.position.set(b.cx, roofBaseY + 23.2, b.cz - b.d / 2 + 3.6);
-
-      // Luminous Gothic Rose Window facing the Main Plaza!
-      const roseRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.28, 10, 24), mats.gothic_stone);
-      roseRing.position.set(b.cx, b.baseY + 6.4, b.cz + b.d / 2 + 0.08);
-      const roseGlass = new THREE.Mesh(
-        new THREE.CircleGeometry(2.0, 24),
-        new THREE.MeshStandardMaterial({
-          color: '#fbbf24',
-          emissive: '#f59e0b',
-          emissiveIntensity: 0.75,
-        })
-      );
-      roseGlass.position.set(b.cx, b.baseY + 6.4, b.cz + b.d / 2 + 0.06);
-      bg.add(tower, spire, crossV, crossH, roseRing, roseGlass);
+    if (b.roofType === 'cathedral') {
+      cathedralRefs = buildGothicCathedralOrnament(b, mats);
+      bg.add(cathedralRefs.group);
+    } else if (b.roofType === 'townhall') {
+      const th = buildTownHallOrnament(b, mats);
+      clockHands = th.clockHands;
+      bg.add(th.group);
     } else if (b.roofType === 'castle') {
-      // 4 Medieval corner turret watchtowers & golden pennants on the Mini-Castle!
-      const corners = [
-        [-b.w / 2, -b.d / 2],
-        [b.w / 2, -b.d / 2],
-        [-b.w / 2, b.d / 2],
-        [b.w / 2, b.d / 2],
-      ];
-      for (const [ox, oz] of corners) {
-        const tur = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, b.totalWallH + 3.4, 12), mats.castle_stone);
-        tur.position.set(b.cx + ox, b.baseY + (b.totalWallH + 3.4) * 0.5, b.cz + oz);
-        tur.castShadow = true;
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(2.35, 4.4, 12), mats.slate_blue);
-        cap.position.set(b.cx + ox, roofBaseY + 5.6, b.cz + oz);
-        cap.castShadow = true;
-        bg.add(tur, cap);
-      }
+      const cs = buildCastleCitadelOrnament(b, mats);
+      castleFlags = cs.flags;
+      bg.add(cs.group);
     } else if (b.roofType === 'gable' && !b.hasRoofAccess) {
-      const roof = buildGableRoof(b.w, b.d, Math.min(4.6, b.w * 0.36), mats[b.roofStyle] || mats.terracotta);
+      const roof = buildGableRoofMesh(b.w, b.d, Math.min(4.8, b.w * 0.38), mats[b.roofStyle] || mats.terracotta);
       roof.position.set(b.cx, roofBaseY, b.cz);
       bg.add(roof);
+    } else if (b.roofType === 'sawtooth') {
+      const segD = b.d / 3;
+      for (let r = 0; r < 3; r += 1) {
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(b.w, 1.8, segD * 0.72), mats.rust_metal);
+        tooth.position.set(b.cx, roofBaseY + 0.7, b.cz - b.d * 0.5 + (r + 0.5) * segD);
+        tooth.rotation.x = 0.28;
+        bg.add(tooth);
+      }
     }
 
-    // Upper-story decorative glowing windows (skipping ground-level doorways!)
-    if (b.stories >= 2) {
-      addFacadeWindows(
+    // Add upper-floor shuttered/modern windows & optional ground shopfront awnings!
+    if (b.roofType !== 'cathedral' && b.stories >= 2) {
+      addArchitecturalWindows(
         bg,
-        b.cx,
-        b.cz,
-        b.w,
-        b.d,
-        b.baseY + b.floorH * 0.85,
-        b.totalWallH - b.floorH * 0.85,
-        mats,
-        b.district === 'modern'
+        {
+          cx: b.cx,
+          cz: b.cz,
+          w: b.w,
+          d: b.d,
+          baseY: b.baseY,
+          h: b.totalWallH,
+          district: b.district,
+          shutterColor: b.shutterColor,
+          skipGround: true,
+        },
+        mats
       );
+    }
+    if (b.awningColor) {
+      const awnMat = new THREE.MeshStandardMaterial({ color: b.awningColor, roughness: 0.62 });
+      const awn = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.65, 0.16, 1.6), awnMat);
+      awn.position.set(b.cx, b.baseY + 3.1, b.cz + b.d * 0.5 + 0.8);
+      awn.rotation.x = 0.25;
+      bg.add(awn);
     }
 
     townGroup.add(bg);
   }
 
-  // Visual stepped staircases matching every ramp collider 1:1
   for (const r of layout.ramps) {
     const stairMat = r.id.includes('castle') ? mats.castle_stone : mats.wood_floor;
     townGroup.add(buildVisualStaircase(r, stairMat));
   }
 
-  // Interactive hinged swinging 3D Doors!
+  // Interactive Hinged 3D Swinging Doors!
   const doorPivots = new Map();
   for (const door of layout.doors) {
     const pivot = new THREE.Group();
     const isModern = door.buildingId.includes('modern');
     const doorMat = isModern ? mats.modern_door : mats.wood_door;
 
-    // Position pivot cleanly at the left hinge jamb of the doorway!
     if (door.isNS) {
       pivot.position.set(door.x - door.w * 0.5, door.y, door.z);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(door.w - 0.08, door.h - 0.06, 0.14), doorMat);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(door.w - 0.08, door.h - 0.06, 0.15), doorMat);
       leaf.position.set(door.w * 0.5, door.h * 0.5, 0);
       leaf.castShadow = true;
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mats.brass);
-      knob.position.set(door.w - 0.25, 1.15, 0.12);
-      const knobBack = knob.clone();
-      knobBack.position.z = -0.12;
-      pivot.add(leaf, knob, knobBack);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), mats.brass);
+      knob.position.set(door.w - 0.25, 1.15, 0.13);
+      const knobB = knob.clone();
+      knobB.position.z = -0.13;
+      pivot.add(leaf, knob, knobB);
     } else {
       pivot.position.set(door.x, door.y, door.z - door.w * 0.5);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.14, door.h - 0.06, door.w - 0.08), doorMat);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.15, door.h - 0.06, door.w - 0.08), doorMat);
       leaf.position.set(0, door.h * 0.5, door.w * 0.5);
       leaf.castShadow = true;
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), mats.brass);
-      knob.position.set(0.12, 1.15, door.w - 0.25);
-      const knobBack = knob.clone();
-      knobBack.position.x = -0.12;
-      pivot.add(leaf, knob, knobBack);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), mats.brass);
+      knob.position.set(0.13, 1.15, door.w - 0.25);
+      const knobB = knob.clone();
+      knobB.position.x = -0.13;
+      pivot.add(leaf, knob, knobB);
     }
 
     townGroup.add(pivot);
@@ -494,62 +589,65 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
   }
 
   // =========================================================================
-  // 4. ALL 40 VARIED HANDCRAFTED EXTERIOR BUILDINGS ACROSS ALL 4 QUARTERS!
+  // 5. ALL 122 HANDCRAFTED ARCHITECTURAL EXTERIOR BUILDINGS!
   // =========================================================================
   for (const eb of layout.exteriorBuildings) {
-    const eg = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(eb.w, eb.h, eb.d),
-      mats[eb.wallStyle] || mats.plaster_cream
-    );
-    body.position.set(eb.cx, eb.baseY + eb.h * 0.5, eb.cz);
-    body.castShadow = true;
-    body.receiveShadow = true;
-    eg.add(body);
+    townGroup.add(buildDetailedExteriorBuilding(eb, mats, smokeSources));
+  }
 
-    if (eb.roofType === 'gable') {
-      const roof = buildGableRoof(eb.w, eb.d, Math.min(4.2, eb.w * 0.35), mats[eb.roofStyle] || mats.terracotta);
-      roof.position.set(eb.cx, eb.baseY + eb.h, eb.cz);
-      eg.add(roof);
-    } else {
-      const cap = new THREE.Mesh(
-        new THREE.BoxGeometry(eb.w + 0.4, 0.55, eb.d + 0.4),
-        mats[eb.roofStyle] || mats.modern_dark
-      );
-      cap.position.set(eb.cx, eb.baseY + eb.h + 0.27, eb.cz);
-      eg.add(cap);
+  // Animated Rising Chimney & Smokestack Smoke Puffs!
+  const smokeMat = new THREE.MeshBasicMaterial({
+    color: '#e2e8f0',
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const smokePuffs = [];
+  for (let i = 0; i < smokeSources.length; i += 1) {
+    const src = smokeSources[i];
+    for (let k = 0; k < 3; k += 1) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(src.big ? 0.95 : 0.45, 7, 6), smokeMat);
+      puff.position.set(src.x, src.y, src.z);
+      townGroup.add(puff);
+      smokePuffs.push({ mesh: puff, src, phase: (i * 0.7 + k * 0.33) % 1 });
     }
-
-    addFacadeWindows(eg, eb.cx, eb.cz, eb.w, eb.d, eb.baseY, eb.h, mats, eb.district === 'modern');
-    townGroup.add(eg);
   }
 
   // =========================================================================
-  // 5. STREET LANTERNS, TREES, MARKET STALLS, BENCHES & INDUSTRIAL CRATES
+  // 6. OVERHEAD OLD-TOWN ALLEY STRING LIGHTS, STREET LANTERNS, TREES & PROPS
   // =========================================================================
-  const lanternHalos = [];
+  for (const sl of layout.stringLights) {
+    const bulbs = 7;
+    for (let i = 0; i <= bulbs; i += 1) {
+      const f = i / bulbs;
+      const sag = Math.sin(f * Math.PI) * 0.75;
+      const bx = sl.x1 + (sl.x2 - sl.x1) * f;
+      const bz = sl.z1 + (sl.z2 - sl.z1) * f;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 6), mats.lanternGlow);
+      bulb.position.set(bx, sl.y - sag, bz);
+      townGroup.add(bulb);
+    }
+  }
+
   const haloMat = new THREE.MeshBasicMaterial({
     color: '#fde68a',
     transparent: true,
     opacity: 0.14,
     depthWrite: false,
   });
-
   for (const l of layout.lanterns) {
     const lg = new THREE.Group();
     lg.position.set(l.x, l.y, l.z);
     const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.13, 4.4, 8),
+      new THREE.CylinderGeometry(0.08, 0.13, 4.6, 8),
       l.modern ? mats.modern_concrete : mats.iron
     );
-    pole.position.y = 2.2;
-    pole.castShadow = true;
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), mats.lanternGlow);
-    bulb.position.y = 4.55;
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), haloMat);
-    halo.position.y = 4.55;
+    pole.position.y = 2.3;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), mats.lanternGlow);
+    bulb.position.y = 4.75;
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), haloMat);
+    halo.position.y = 4.75;
     lg.add(pole, bulb, halo);
-    lanternHalos.push(halo);
     townGroup.add(lg);
   }
 
@@ -562,26 +660,25 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
   for (const tr of layout.trees) {
     const tg = new THREE.Group();
     tg.position.set(tr.x, tr.y, tr.z);
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 3.0, 8), trunkMat);
-    trunk.position.y = 1.5;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 3.1, 8), trunkMat);
+    trunk.position.y = 1.55;
     trunk.castShadow = true;
     tg.add(trunk);
 
     if (tr.kind === 'pine') {
       for (let k = 0; k < 3; k += 1) {
         const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2 - k * 0.48, 3.2 - k * 0.4, 8), pineMat);
-        cone.position.y = 3.2 + k * 1.85;
+        cone.position.y = 3.3 + k * 1.9;
         cone.castShadow = true;
         tg.add(cone);
       }
     } else {
       const mat = tr.kind === 'blossom' ? blossomMat : tr.kind === 'willow' ? willowMat : oakMat;
-      const puffs = [
-        [0, 4.4, 0, 2.05],
-        [-1.2, 3.8, 0.6, 1.4],
-        [1.15, 3.9, -0.5, 1.35],
-      ];
-      for (const [px, py, pz, pr] of puffs) {
+      for (const [px, py, pz, pr] of [
+        [0, 4.5, 0, 2.05],
+        [-1.2, 3.9, 0.6, 1.4],
+        [1.15, 4.0, -0.5, 1.35],
+      ]) {
         const p = new THREE.Mesh(new THREE.DodecahedronGeometry(pr, 1), mat);
         p.position.set(px, py, pz);
         p.castShadow = true;
@@ -592,7 +689,7 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
   }
 
   const crateMat = new THREE.MeshStandardMaterial({ color: '#9c6e44', roughness: 0.84 });
-  const awningMat = new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.6 });
+  const awningMat = new THREE.MeshStandardMaterial({ color: '#c83e3b', roughness: 0.6 });
   for (const pr of layout.props) {
     if (pr.type === 'crates') {
       const cg = new THREE.Group();
@@ -628,9 +725,9 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
       const bg = new THREE.Group();
       bg.position.set(pr.x, pr.y, pr.z);
       bg.rotation.y = pr.rot || 0;
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 0.6), crateMat);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.62), crateMat);
       seat.position.y = 0.52;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 0.12), crateMat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.48, 0.12), crateMat);
       back.position.set(0, 0.82, -0.26);
       bg.add(seat, back);
       townGroup.add(bg);
@@ -638,7 +735,31 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
   }
 
   // =========================================================================
-  // 6. SUBTLE LUMINOUS PLAYABLE RADIUS BOUNDARY RING (CENTERED ON PLAZA!)
+  // 7. 12 FLOATING GLOWING DISCOVERABLE TOWN RELICS!
+  // =========================================================================
+  const relicMeshes = new Map();
+  const relicMat = new THREE.MeshStandardMaterial({
+    color: '#fde047',
+    emissive: '#f59e0b',
+    emissiveIntensity: 0.9,
+    metalness: 0.8,
+    roughness: 0.2,
+  });
+  for (const rel of layout.relics) {
+    const rg = new THREE.Group();
+    rg.position.set(rel.x, rel.y, rel.z);
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), relicMat);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.05, 8, 20),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.72 })
+    );
+    rg.add(gem, ring);
+    townGroup.add(rg);
+    relicMeshes.set(rel.id, { group: rg, gem, ring, baseY: rel.y });
+  }
+
+  // =========================================================================
+  // 8. SUBTLE LUMINOUS PLAYABLE RADIUS BOUNDARY RING
   // =========================================================================
   const boundaryGroup = new THREE.Group();
   scene.add(boundaryGroup);
@@ -655,37 +776,84 @@ export function buildTownScene(scene, layout, initialRadius = 82) {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.55, radius + 0.55, 96), boundaryRingMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.65, radius + 0.65, 96), boundaryRingMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.16;
+    ring.position.y = 0.18;
     boundaryGroup.add(ring);
 
     const wallRibbon = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, 2.4, 72, 1, true),
+      new THREE.CylinderGeometry(radius, radius, 2.8, 72, 1, true),
       new THREE.MeshBasicMaterial({
         color: '#fbbf24',
         transparent: true,
-        opacity: 0.08,
+        opacity: 0.075,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
-    wallRibbon.position.y = 1.2;
+    wallRibbon.position.y = 1.4;
     boundaryGroup.add(wallRibbon);
   }
   setPlayRadiusVisual(initialRadius);
 
-  function updateVisuals(dt, elapsed, nightFactor, doorStateMap) {
-    // Warm up house windows & wrought-iron street lanterns dramatically at dusk/night!
-    mats.windowGlow.emissiveIntensity = 0.12 + nightFactor * 1.35;
-    mats.lanternGlow.emissiveIntensity = 0.25 + nightFactor * 2.2;
-    haloMat.opacity = 0.06 + nightFactor * 0.28;
+  function updateVisuals(dt, elapsed, nightFactor, doorStateMap, collectedRelicIds) {
+    mats.windowGlow.emissiveIntensity = 0.12 + nightFactor * 1.45;
+    mats.lanternGlow.emissiveIntensity = 0.25 + nightFactor * 2.3;
+    haloMat.opacity = 0.06 + nightFactor * 0.3;
 
-    // Smoothly swing open/closed all interactive 3D doors!
+    if (cathedralRefs) {
+      cathedralRefs.roseMat.emissiveIntensity = 0.45 + nightFactor * 1.55;
+      cathedralRefs.lancetMat.emissiveIntensity = 0.35 + nightFactor * 1.35;
+    }
+
+    // Flowing Canal water downstream + bobbing rowboats
+    mats.canalTex.offset.y = -((elapsed * 0.32) % 1);
+    for (const b of canalBoats) {
+      b.mesh.position.y = -0.24 + Math.sin(elapsed * 2.1 + b.phase) * 0.07;
+      b.mesh.rotation.z = Math.sin(elapsed * 1.4 + b.phase) * 0.05;
+    }
+
+    // Fountain sparkling water jets
+    for (const fj of fountainJets) {
+      const cyc = (elapsed * 1.15 + fj.phase) % 1;
+      const rad = 0.35 + cyc * 2.6;
+      const h = 4.45 + Math.sin(cyc * Math.PI) * 1.45 - cyc * cyc * 3.4;
+      fj.mesh.position.set(Math.cos(fj.ang) * rad, Math.max(1.0, h), Math.sin(fj.ang) * rad);
+    }
+
+    // Rising gentle chimney & smokestack puffs
+    for (const sp of smokePuffs) {
+      const cyc = (elapsed * 0.2 + sp.phase) % 1;
+      sp.mesh.position.set(
+        sp.src.x + Math.sin(elapsed * 0.8 + sp.phase * 6) * cyc * 1.8,
+        sp.src.y + cyc * (sp.src.big ? 9.5 : 5.2),
+        sp.src.z + cyc * 1.6
+      );
+      sp.mesh.scale.setScalar(0.6 + cyc * 1.6);
+    }
+
+    // Animated Town Hall Clock Hands & Fluttering Castle Flags
+    for (const h of clockHands) h.rotation.z = -elapsed * 0.12;
+    for (let i = 0; i < castleFlags.length; i += 1) {
+      castleFlags[i].rotation.y = Math.sin(elapsed * 4.2 + i) * 0.28;
+    }
+
+    // Swinging 3D Doors
     for (const [doorId, entry] of doorPivots.entries()) {
       const targetAngle = doorStateMap.get(doorId) ? Math.PI * 0.52 : 0;
       entry.currentAngle += (targetAngle - entry.currentAngle) * Math.min(1, dt * 8.5);
       entry.pivot.rotation.y = entry.currentAngle;
+    }
+
+    // Floating Golden Discoverable Relics
+    for (const [rid, rm] of relicMeshes.entries()) {
+      const hidden = collectedRelicIds?.has(rid);
+      rm.group.visible = !hidden;
+      if (!hidden) {
+        rm.group.position.y = rm.baseY + Math.sin(elapsed * 2.6 + rm.baseY) * 0.25;
+        rm.gem.rotation.y = elapsed * 2.2;
+        rm.ring.rotation.x = elapsed * 1.6;
+      }
     }
 
     if (boundaryRingMat) {

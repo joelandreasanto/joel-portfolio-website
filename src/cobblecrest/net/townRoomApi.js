@@ -89,7 +89,7 @@ export function buildTownInviteUrl(code) {
   return url.toString();
 }
 
-export async function createTownRoom({ hostName, modeId = 'tag', playRadius = 82 }) {
+export async function createTownRoom({ hostName, modeId = 'tag', playRadius = 128 }) {
   const { db, dbSdk, uid } = await getTownClient();
   const code = makeRoomCode();
   const rootRef = dbSdk.ref(db, `town_rooms/${code}`);

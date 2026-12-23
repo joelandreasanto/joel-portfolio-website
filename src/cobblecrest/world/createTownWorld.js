@@ -120,8 +120,8 @@ export function createTownWorld(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2('#cde9fa', 0.0022);
-  const camera = new THREE.PerspectiveCamera(62, width / height, 0.18, 720);
+  scene.fog = new THREE.FogExp2('#cfeaf9', 0.00072);
+  const camera = new THREE.PerspectiveCamera(62, width / height, 0.18, 2400);
 
   const layout = TOWN_LAYOUT;
   const sky = buildTownSky(scene);
@@ -207,6 +207,7 @@ export function createTownWorld(
   let modeState = createModeState(modeId, Array.from(actors.values()), currentRadius);
   let cameraMode = 'third'; // 'third' | 'first'
   let isRaining = false;
+  const collectedRelics = new Set();
 
   // Bow & Arrow live projectiles
   const arrows = [];
@@ -411,13 +412,25 @@ export function createTownWorld(
     const me = actors.get(playerId);
     if (!me) return;
 
-    // 1. Update Sky, Rain, Lamps & Swinging Doors
+    // 1. Update Sky, Rain, Lamps, Canal, Smoke, Relics & Swinging Doors
     const skyInfo = sky.update(dt, elapsed, isRaining, me.x, me.z);
     if (skyInfo.phase !== lastPhase) {
       lastPhase = skyInfo.phase;
       onPhaseChange?.(skyInfo.phase);
     }
-    town.updateVisuals(dt, elapsed, skyInfo.nightFactor, doorStateMap);
+    town.updateVisuals(dt, elapsed, skyInfo.nightFactor, doorStateMap, collectedRelics);
+
+    // Check 12 Hidden Discoverable Town Relics!
+    for (const rel of layout.relics) {
+      if (collectedRelics.has(rel.id)) continue;
+      if (Math.hypot(me.x - rel.x, me.z - rel.z) < 2.1 && Math.abs(me.y + 0.9 - rel.y) < 2.1) {
+        collectedRelics.add(rel.id);
+        modeState.scores[me.id] = (modeState.scores[me.id] || 0) + 2;
+        modeState.banner = `✨ Discovered "${rel.name}" (${collectedRelics.size} / ${layout.relics.length})!`;
+        modeState.bannerTimer = 4.2;
+        townAudio.playScoreFanfare();
+      }
+    }
 
     // 2. Local Player Controls (Balanced Mouse+Keyboard & Pure Keyboard!)
     const turnSpeed = 2.15;
@@ -924,6 +937,17 @@ export function createTownWorld(
         totalHiders: Math.max(0, allActors.length - 1),
         teamScores: { ...modeState.teamScores },
         myAltitude: Math.round(me.y),
+        myPos: { x: me.x, z: me.z, yaw: me.yaw },
+        relicsFound: collectedRelics.size,
+        totalRelics: layout.relics.length,
+        miniActors: allActors.map((pl) => ({
+          id: pl.id,
+          x: pl.x,
+          z: pl.z,
+          color: pl.color,
+          isMe: pl.id === me.id,
+          hideDot: modeState.modeId === 'hide' && pl.id !== me.id && !modeState.caughtIds.includes(pl.id),
+        })),
         leaderboard: allActors
           .map((pl) => ({
             id: pl.id,

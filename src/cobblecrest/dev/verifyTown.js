@@ -1,8 +1,8 @@
 /* ============================================================================
-   COBBLECREST — AUTOMATED VERIFICATION SCRIPT
-   Verifies building counts, open/closed door collisions, multi-story stair
-   climbing, Hide & Seek line-of-sight raycasting, selectable play radii,
-   and all 5 game modes!
+   COBBLECREST — AUTOMATED VERIFICATION SCRIPT (440m 136-BUILDING ALPINE CITY!)
+   Verifies building counts, ZERO trees blocking doors or clipping buildings,
+   open/closed Gothic Cathedral door physics, 6.4m Castle Hill stair climb,
+   walkable canal bridges, Hide & Seek raycast LOS, 12 relics, 3 radii & 5 modes!
    ============================================================================ */
 
 import assert from 'node:assert/strict';
@@ -12,52 +12,63 @@ import { findNearestDoor, hasLineOfSight, stepPlayerPhysics } from '../world/tow
 
 const L = TOWN_LAYOUT;
 
-// 1. Verify rich multi-district town size & enterable landmarks
-assert.equal(L.enterableBuildings.length, 12, 'Expected 12 enterable multi-story buildings');
-assert.ok(L.exteriorBuildings.length >= 40, `Expected >=40 exterior buildings, got ${L.exteriorBuildings.length}`);
-assert.ok(L.doors.length >= 24, `Expected >=24 swinging doors, got ${L.doors.length}`);
-assert.ok(L.ramps.length >= 16, `Expected >=16 climbable staircases/ramps, got ${L.ramps.length}`);
+// 1. Verify large European Alpine city scale
+assert.equal(L.enterableBuildings.length, 14, 'Expected 14 enterable multi-story landmarks/houses');
+assert.ok(L.exteriorBuildings.length >= 110, `Expected >=110 exterior buildings, got ${L.exteriorBuildings.length}`);
+assert.ok(L.doors.length >= 30, `Expected >=30 swinging doors, got ${L.doors.length}`);
+assert.ok(L.bridges.length === 3, 'Expected 3 walkable canal bridges');
+assert.equal(L.relics.length, 12, 'Expected 12 hidden discoverable town relics');
 
-// 2. Verify all spawn points sit cleanly outside colliders and inside Compact radius
+// 2. STRICT GUARD: ZERO trees may stand in front of ANY doorway or inside ANY building footprint!
+for (const tr of L.trees) {
+  for (const d of L.doors) {
+    const dist = Math.hypot(tr.x - d.x, tr.z - d.z);
+    assert.ok(
+      dist >= 5.5,
+      `Tree at (${tr.x.toFixed(1)}, ${tr.z.toFixed(1)}) is too close (${dist.toFixed(1)}m) to door ${d.id}!`
+    );
+  }
+  for (const fp of L.footprints) {
+    const inside = tr.x > fp.minX - 1.5 && tr.x < fp.maxX + 1.5 && tr.z > fp.minZ - 1.5 && tr.z < fp.maxZ + 1.5;
+    assert.equal(
+      inside,
+      false,
+      `Tree at (${tr.x.toFixed(1)}, ${tr.z.toFixed(1)}) clips building ${fp.id}!`
+    );
+  }
+}
+
+// 3. Verify all plaza spawns are clear
 const doorMap = new Map();
 for (const d of L.doors) doorMap.set(d.id, false);
 
 for (const sp of L.spawns) {
-  assert.ok(Math.hypot(sp.x, sp.z) < 25, 'Spawns must sit near Main Plaza');
   const body = { x: sp.x, y: sp.y, z: sp.z, vy: 0, onGround: true };
-  stepPlayerPhysics(body, 0.2, 0, 0.016, L, doorMap, 48);
+  stepPlayerPhysics(body, 0.2, 0, 0.016, L, doorMap, 68);
   assert.ok(Math.abs(body.x - (sp.x + 0.2)) < 0.05, `Spawn (${sp.x},${sp.z}) was unexpectedly blocked`);
 }
 
-// 3. Verify Closed Door blocks entry, Open Door allows walking right into the Gothic Church!
-const churchSouthDoor = L.doors.find((d) => d.id === 'gothic_church_door_S');
-assert.ok(churchSouthDoor, 'Gothic Church south door must exist');
+// 4. Verify Closed Cathedral Door blocks entry, Open Door lets you walk right inside!
+const cathDoor = L.doors.find((d) => d.id === 'gothic_cathedral_door_S');
+assert.ok(cathDoor, 'Gothic Cathedral south portal door must exist');
 
-// Walk north toward closed door from just outside
-const walkerClosed = { x: churchSouthDoor.x, y: 0, z: churchSouthDoor.z + 1.1, vy: 0, onGround: true };
+const walkerClosed = { x: cathDoor.x, y: 0, z: cathDoor.z + 1.2, vy: 0, onGround: true };
 for (let i = 0; i < 40; i += 1) {
-  stepPlayerPhysics(walkerClosed, 0, -0.1, 0.02, L, doorMap, 82);
+  stepPlayerPhysics(walkerClosed, 0, -0.1, 0.02, L, doorMap, 128);
 }
-assert.ok(
-  walkerClosed.z > churchSouthDoor.z,
-  `Closed door should block entry, got z=${walkerClosed.z.toFixed(2)} vs door z=${churchSouthDoor.z}`
-);
+assert.ok(walkerClosed.z > cathDoor.z, 'Closed Cathedral door must block entry');
 
-// Open door and walk right inside!
 const foundDoor = findNearestDoor(walkerClosed.x, walkerClosed.y, walkerClosed.z, L, 3.2);
-assert.equal(foundDoor?.id, churchSouthDoor.id, 'findNearestDoor should detect Church door');
-doorMap.set(churchSouthDoor.id, true);
+assert.equal(foundDoor?.id, cathDoor.id, 'findNearestDoor should detect Cathedral portal');
+doorMap.set(cathDoor.id, true);
 
-const walkerOpen = { x: churchSouthDoor.x, y: 0, z: churchSouthDoor.z + 1.1, vy: 0, onGround: true };
-for (let i = 0; i < 40; i += 1) {
-  stepPlayerPhysics(walkerOpen, 0, -0.1, 0.02, L, doorMap, 82);
+const walkerOpen = { x: cathDoor.x, y: 0, z: cathDoor.z + 1.2, vy: 0, onGround: true };
+for (let i = 0; i < 45; i += 1) {
+  stepPlayerPhysics(walkerOpen, 0, -0.1, 0.02, L, doorMap, 128);
 }
-assert.ok(
-  walkerOpen.z < churchSouthDoor.z - 1.5,
-  `Open door should allow walking inside Church, got z=${walkerOpen.z.toFixed(2)}`
-);
+assert.ok(walkerOpen.z < cathDoor.z - 1.5, 'Open Cathedral door should allow walking into nave');
 
-// 4. Verify climbing the Castle Hill Stone Ramp up to y = 3.2m!
+// 5. Verify climbing the Grand Stone Stairway up to Castle Hill (y = 6.4m!)
 const castleRamp = L.ramps.find((r) => r.id === 'castle_hill_ramp');
 assert.ok(castleRamp, 'Castle Hill ramp must exist');
 const climber = {
@@ -67,27 +78,23 @@ const climber = {
   vy: 0,
   onGround: true,
 };
-for (let i = 0; i < 120; i += 1) {
-  stepPlayerPhysics(climber, 0, -0.1, 0.02, L, doorMap, 118);
+for (let i = 0; i < 220; i += 1) {
+  stepPlayerPhysics(climber, 0, -0.1, 0.02, L, doorMap, 192);
 }
-assert.ok(
-  climber.y >= 3.1,
-  `Climber walking up Castle Hill ramp should reach y>=3.1m, got ${climber.y.toFixed(2)}`
-);
+assert.ok(climber.y >= 6.2, `Climber up Castle Hill ramp should reach y>=6.2m, got ${climber.y.toFixed(2)}`);
 
-// 5. Verify Hide & Seek Line-of-Sight Raycasting (clear across plaza, blocked by Church wall!)
-assert.equal(
-  hasLineOfSight(-10, 1.5, 10, 10, 1.5, 10, L, doorMap),
-  true,
-  'Line of sight across open Main Plaza should be unobstructed'
-);
-assert.equal(
-  hasLineOfSight(0, 1.5, -14, 0, 1.5, -45, L, doorMap),
-  false,
-  'Line of sight through Gothic Church must be blocked'
-);
+// 6. Verify crossing the Main Canal Bridge cleanly from West Plaza into East Modern Quarter!
+const bridgeWalker = { x: 52, y: 0, z: 0, vy: 0, onGround: true };
+for (let i = 0; i < 240; i += 1) {
+  stepPlayerPhysics(bridgeWalker, 0.1, 0, 0.02, L, doorMap, 128);
+}
+assert.ok(bridgeWalker.x >= 74, `Player walking across Canal Bridge should reach Modern Quarter (x>=74), got ${bridgeWalker.x.toFixed(1)}`);
 
-// 6. Verify all 3 Play Radii & all 5 Game Modes initialize cleanly
+// 7. Verify Hide & Seek Line-of-Sight Raycasting
+assert.equal(hasLineOfSight(-10, 1.5, 10, 10, 1.5, 10, L, doorMap), true);
+assert.equal(hasLineOfSight(0, 1.5, -20, 0, 1.5, -66, L, doorMap), false);
+
+// 8. Verify all 3 Play Radii & all 5 Game Modes initialize cleanly
 const mockPlayers = [
   { id: 'p1', name: 'Joel', team: 'red' },
   { id: 'p2', name: 'Clara', team: 'blue' },
@@ -95,10 +102,10 @@ const mockPlayers = [
 ];
 for (const r of PLAY_RADII) {
   const wps = getWaypointsInRadius(L, r.radius);
-  assert.ok(wps.length >= 10, `Radius ${r.id} should contain >=10 waypoints, got ${wps.length}`);
+  assert.ok(wps.length >= 16, `Radius ${r.id} should contain >=16 waypoints, got ${wps.length}`);
   const bases = getCtfFlagBases(r.radius);
-  assert.ok(Math.hypot(bases.red.x, bases.red.z) < r.radius, 'Red CTF base must sit inside radius');
-  assert.ok(Math.hypot(bases.blue.x, bases.blue.z) < r.radius, 'Blue CTF base must sit inside radius');
+  assert.ok(Math.hypot(bases.red.x, bases.red.z) < r.radius);
+  assert.ok(Math.hypot(bases.blue.x, bases.blue.z) < r.radius);
   for (const m of TOWN_MODES) {
     const st = createModeState(m.id, mockPlayers, r.radius);
     assert.equal(st.modeId, m.id);
@@ -107,5 +114,5 @@ for (const r of PLAY_RADII) {
 }
 
 console.log(
-  `Cobblecrest verification OK: ${L.enterableBuildings.length} enterable + ${L.exteriorBuildings.length} exterior buildings (${L.doors.length} doors, ${L.ramps.length} stairs/ramps), door/stair/LOS physics, 3 play radii, and all 5 modes passed.`
+  `Cobblecrest City verification OK: ${L.enterableBuildings.length} enterable + ${L.exteriorBuildings.length} exterior (${L.enterableBuildings.length + L.exteriorBuildings.length} total buildings), ${L.doors.length} doors, ${L.trees.length} verified-clear trees, 3 canal bridges, 6.4m Castle climb, 12 relics, 3 radii & 5 modes passed.`
 );

@@ -5,7 +5,6 @@
 
 import assert from 'node:assert/strict';
 import {
-  CASTLE_DROP_TILE,
   CLIMBER_ROSTER,
   MAX_DOOR_JUMP,
   MOUNTAIN_TILES,
@@ -103,17 +102,38 @@ for (let trial = 0; trial < 20; trial += 1) {
 }
 assert.ok(seenOutputs.size >= 4, `Expected varied random portal outputs, got ${seenOutputs.size}`);
 
-// 6. Test Throne Room decoy trapdoor & relic victory
-st.players[0].tile = TOTAL_TILES - 1;
-st.players[0].inThroneRoom = true;
-st = mountainReducer(st, {
-  type: 'INSPECT_THRONE_PROP',
-  playerId: 'p0',
-  propId: st.throneRoom.trapPropIds[0],
+// 6. Test Uno-Style Counter-Stacking math: ×2 + (-2), countered by (-4) => -(2+4)*2 = -12 tiles!
+let uno = createMountainGame({
+  seed: 555,
+  players: [
+    { id: 'p0', name: 'A', isBot: false, avatar: CLIMBER_ROSTER[0] },
+    { id: 'p1', name: 'B', isBot: false, avatar: CLIMBER_ROSTER[1] },
+  ],
 });
-assert.equal(st.players[0].inThroneRoom, false);
-assert.equal(st.players[0].tile, CASTLE_DROP_TILE);
+uno.players[0].tile = 30;
+uno.players[1].tile = 35;
+uno.players[0].pocket = [
+  { uid: 'u_dbl', kind: 'double', value: 2, title: 'Double ×2', pocketable: true },
+  { uid: 'u_m2', kind: 'give_minus', value: -2, title: 'Shove -2', pocketable: true },
+];
+uno.players[1].pocket = [
+  { uid: 'u_m4', kind: 'give_minus', value: -4, title: 'Avalanche -4', pocketable: true },
+];
+uno = mountainReducer(uno, { type: 'PLAY_POCKET_CARD', cardUid: 'u_dbl' });
+uno = mountainReducer(uno, { type: 'PLAY_POCKET_CARD', cardUid: 'u_m2' });
+uno = mountainReducer(uno, { type: 'RESOLVE_TARGET', targetId: 'p1' });
+assert.equal(uno.phase, 'counter_chain');
+assert.equal(uno.attackChain.baseMinus * uno.attackChain.multiplier, 4);
+uno = mountainReducer(uno, { type: 'COUNTER_STACK', cardUids: ['u_m4'], nextTargetId: 'p0' });
+assert.equal(uno.phase, 'counter_chain');
+assert.equal(uno.attackChain.baseMinus, 6);
+assert.equal(uno.attackChain.multiplier, 2);
+assert.equal(uno.attackChain.baseMinus * uno.attackChain.multiplier, 12);
+uno = mountainReducer(uno, { type: 'ACCEPT_COUNTER_HIT' });
+assert.equal(uno.phase, 'draw');
+assert.equal(uno.players[0].tile, 18, `Expected 30 - 12 = 18, got ${uno.players[0].tile}`);
 
+// 7. Test Castle Secret Mechanism -> Hidden Door Opens (NO setback trapdoors!) -> Claim Crown Victory!
 st.players[0].tile = TOTAL_TILES - 1;
 st.players[0].inThroneRoom = true;
 st = mountainReducer(st, {
@@ -121,6 +141,9 @@ st = mountainReducer(st, {
   playerId: 'p0',
   propId: st.throneRoom.relicPropId,
 });
+assert.equal(st.throneRoom.secretDoorOpenByPlayer.p0, true, 'Secret door must open when mechanism triggered');
+assert.equal(st.phase, 'draw', 'Must walk to Crown after opening secret door');
+st = mountainReducer(st, { type: 'CLAIM_CASTLE_CROWN', playerId: 'p0' });
 assert.equal(st.phase, 'finished');
 assert.equal(st.winnerId, 'p0');
 

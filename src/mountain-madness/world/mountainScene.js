@@ -1240,7 +1240,11 @@ function buildArcGuide(fromTile, toTile, colorHex, outward = 3.0) {
   return line;
 }
 
-export function createMountainWorld(container, initialGame, { onPhaseChange } = {}) {
+export function createMountainWorld(
+  container,
+  initialGame,
+  { onPhaseChange, onAnimatingChange, focusPlayerId: initialFocusId } = {}
+) {
   const width = Math.max(container.clientWidth, 320);
   const height = Math.max(container.clientHeight, 320);
 
@@ -1439,14 +1443,8 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
     }
   }
 
-  // 4. DREAMY 3/4-ALTITUDE CLOUD DECK (TILES 84..96) & GRAND SUMMIT CITADEL ABOVE!
+  // 4. DREAMY 3/4-ALTITUDE CLOUD DECK (TILES 84..96) WITH SMART PROXIMITY TRANSPARENCY!
   const cloudMidY = (MOUNTAIN_TILES[CLOUD_BAND_START].y + MOUNTAIN_TILES[CLOUD_BAND_END].y) * 0.5;
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    roughness: 0.92,
-    transparent: true,
-    opacity: 0.84,
-  });
   const cloudClusters = [];
   for (let i = 0; i < 50; i += 1) {
     const a = (i / 50) * Math.PI * 2;
@@ -1455,17 +1453,24 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
     const cGroup = new THREE.Group();
     const y = cloudMidY + Math.sin(i * 1.9) * 4.8 - (isFront ? 2.4 : 0);
     cGroup.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
+    const clMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.92,
+      transparent: true,
+      opacity: 0.84,
+      depthWrite: true,
+    });
     for (let p = 0; p < 3; p += 1) {
       const puff = new THREE.Mesh(
         new THREE.SphereGeometry(isFront ? 2.1 : 3.6 + (p % 2) * 1.3, 14, 12),
-        cloudMat
+        clMat
       );
       puff.scale.set(1.5, 0.6, 1.25);
       puff.position.set((p - 1) * 2.2, (p % 2) * 0.4, ((p * 7) % 3 - 1) * 0.8);
       cGroup.add(puff);
     }
     worldGroup.add(cGroup);
-    cloudClusters.push({ group: cGroup, angle: a, rad, y, speed: 0.014 + (i % 4) * 0.005 });
+    cloudClusters.push({ group: cGroup, mat: clMat, angle: a, rad, y, speed: 0.014 + (i % 4) * 0.005 });
   }
 
   const summitTile = MOUNTAIN_TILES[TOTAL_TILES - 1];
@@ -1583,17 +1588,18 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
       }
 
       // TRUE TILE-BY-TILE WALKING CHAIN followed by optional Trapdoor / Catapult / Mystery Portal!
+      const hKind = ev?.hazardKind || ev?.kind;
       const walkTargetTile = isActor && typeof ev?.landTile === 'number' ? ev.landTile : pl.tile;
       const stepTiles = buildStepIndices(oldTile, walkTargetTile);
       let afterAction = null;
 
-      if (isActor && ev?.kind === 'trapdoor') {
+      if (isActor && hKind === 'trapdoor') {
         afterAction = { kind: 'trapdoor', trapTile: walkTargetTile, endPos: targetPos, duration: 1.7 };
-      } else if (isActor && ev?.kind === 'catapult') {
+      } else if (isActor && hKind === 'catapult') {
         afterAction = { kind: 'catapult', catTile: walkTargetTile, endPos: targetPos, duration: 1.85 };
-      } else if (isActor && (ev?.kind === 'door_up' || ev?.kind === 'door_down')) {
-        afterAction = { kind: ev.kind, endPos: targetPos, duration: 2.0 };
-      } else if (isActor && (ev?.kind === 'tailwind' || ev?.kind === 'boulder')) {
+      } else if (isActor && (hKind === 'door_up' || hKind === 'door_down')) {
+        afterAction = { kind: hKind, endPos: targetPos, duration: 2.0 };
+      } else if (isActor && (hKind === 'tailwind' || hKind === 'boulder')) {
         afterAction = {
           kind: 'extra_steps',
           stepTiles: buildStepIndices(walkTargetTile, pl.tile),
@@ -1620,7 +1626,9 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
   }
 
   let latestGame = initialGame;
+  let focusPlayerId = initialFocusId || initialGame.players[0]?.id || null;
   let isRaining = false;
+  let wasAnimating = false;
   syncPawns(initialGame, true);
 
   // 7. WIDE-FREEDOM CAMERA (ZOOM OUT TO 245u + STEEP UPWARD LOOK DOWN TO -0.48!)
@@ -1764,6 +1772,20 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
     });
     campFire.scale.y = 0.88 + Math.sin(elapsed * 12) * 0.16;
 
+    // Resolve MY own climber (stays locked to YOUR figure in My Climber view!)
+    const focusPl =
+      latestGame.players.find((p) => p.id === focusPlayerId) || latestGame.players[0];
+    const focusMesh = focusPl ? pawnMap.get(focusPl.id) : null;
+
+    // Smart cloud transparency: fade clouds right around YOUR climber or zoomed-in camera
+    // so you can ALWAYS clearly see your figurine & tiles at cloud altitude!
+    const inCloudView =
+      orbit.mode === 'follow' &&
+      focusMesh &&
+      focusMesh.position.y >= cloudMidY - 14 &&
+      focusMesh.position.y <= cloudMidY + 14;
+    const zoomFadeFactor = orbit.distance < 78 ? Math.max(0, Math.min(1, (78 - orbit.distance) / 36)) : 0;
+
     for (const cl of cloudClusters) {
       cl.angle += cl.speed * dt;
       cl.group.position.set(
@@ -1771,6 +1793,21 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
         cl.y + Math.sin(elapsed * 0.6 + cl.rad) * 0.35,
         Math.cos(cl.angle) * cl.rad
       );
+      let targetOpacity = 0.84;
+      if (focusMesh) {
+        const distToPlayer = cl.group.position.distanceTo(focusMesh.position);
+        const distToCam = cl.group.position.distanceTo(camera.position);
+        if (distToPlayer < 22 || distToCam < 24 || (inCloudView && cl.group.position.z > 0)) {
+          const proximity = Math.max(
+            inCloudView && cl.group.position.z > 0 ? 0.85 * Math.max(0.55, zoomFadeFactor) : 0,
+            distToPlayer < 22 ? 1 - distToPlayer / 22 : 0,
+            distToCam < 24 ? 1 - distToCam / 24 : 0
+          );
+          targetOpacity = Math.max(0.11, 0.84 - proximity * 0.72);
+        }
+      }
+      cl.mat.opacity += (targetOpacity - cl.mat.opacity) * Math.min(1, dt * 6);
+      cl.mat.depthWrite = cl.mat.opacity > 0.55;
     }
 
     // Relax trapdoors & catapult throwing arms smoothly back to rest
@@ -1940,7 +1977,14 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
       mesh.userData.doubleAura.rotation.y = elapsed * 2.5;
     }
 
-    // Camera framing with genuine upward sky gaze when orbit.pitch < 0.08!
+    // Notify React whenever movement/hazard animations start or finish so turns stay locked!
+    const nowAnimating = activeAnims.size > 0;
+    if (nowAnimating !== wasAnimating) {
+      wasAnimating = nowAnimating;
+      onAnimatingChange?.(nowAnimating);
+    }
+
+    // Camera framing: "My Climber" ALWAYS centers cleanly on YOUR own figurine!
     let lookX = 0;
     let lookY = 58;
     let lookZ = 10;
@@ -1949,12 +1993,10 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
       lookY = summitTile.y + 4.0;
       lookZ = summitTile.z - 3.0;
     } else if (orbit.mode === 'follow') {
-      const curPl = latestGame.players[latestGame.turnIndex] || latestGame.players[0];
-      const curMesh = curPl ? pawnMap.get(curPl.id) : null;
-      if (curMesh) {
-        lookX = curMesh.position.x * 0.42;
-        lookY = curMesh.position.y + 5.5;
-        lookZ = curMesh.position.z * 0.52;
+      if (focusMesh) {
+        lookX = focusMesh.position.x;
+        lookY = focusMesh.position.y + 2.2;
+        lookZ = focusMesh.position.z;
       }
     }
 
@@ -1980,10 +2022,19 @@ export function createMountainWorld(container, initialGame, { onPhaseChange } = 
   rafId = requestAnimationFrame(animate);
 
   return {
-    updateGame(nextGame) {
+    updateGame(nextGame, nextFocusId) {
       const reset = nextGame.seq < latestGame.seq;
+      if (nextFocusId) focusPlayerId = nextFocusId;
       latestGame = nextGame;
       syncPawns(nextGame, reset);
+      const nowBusy = activeAnims.size > 0;
+      if (nowBusy !== wasAnimating) {
+        wasAnimating = nowBusy;
+        onAnimatingChange?.(nowBusy);
+      }
+    },
+    setFocusPlayerId(id) {
+      if (id) focusPlayerId = id;
     },
     setCameraPreset,
     setTimeMode(mode) {

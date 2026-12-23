@@ -113,29 +113,29 @@ export const MAX_DOOR_JUMP = 3;
 
 const SPECIAL_MAP = {
   // 6 Sculpted Wooden Catapults — visibly launch you UP the mountain in a soaring arc!
-  9: { type: 'catapult', target: 20, label: 'Meadow Catapult', desc: 'Springs upward — launches you to Circle 20!' },
-  25: { type: 'catapult', target: 36, label: 'Timber Catapult', desc: 'Flings you high up the cliff to Circle 36!' },
-  46: { type: 'catapult', target: 58, label: 'Canyon Catapult', desc: 'Soaring arc across the ridge to Circle 58!' },
-  69: { type: 'catapult', target: 80, label: 'Cloud-Bound Catapult', desc: 'Launches you toward the mist at Circle 80!' },
-  88: { type: 'catapult', target: 98, label: 'Sky-Piercer Catapult', desc: 'Catapults you straight above the clouds (Circle 98)!' },
-  103: { type: 'catapult', target: 111, label: 'Summit Catapult', desc: 'Big boost right toward the Castle (Circle 111)!' },
+  9: { type: 'catapult', target: 20, label: 'Meadow Catapult', desc: 'Springs upward — launches you to Tile 20!' },
+  25: { type: 'catapult', target: 36, label: 'Timber Catapult', desc: 'Flings you high up the cliff to Tile 36!' },
+  46: { type: 'catapult', target: 58, label: 'Canyon Catapult', desc: 'Soaring arc across the ridge to Tile 58!' },
+  69: { type: 'catapult', target: 80, label: 'Cloud-Bound Catapult', desc: 'Launches you toward the mist at Tile 80!' },
+  88: { type: 'catapult', target: 98, label: 'Sky-Piercer Catapult', desc: 'Catapults you straight above the clouds (Tile 98)!' },
+  103: { type: 'catapult', target: 111, label: 'Summit Catapult', desc: 'Big boost right toward the Castle (Tile 111)!' },
 
   // 8 Hinged Trapdoors — visibly swing open & drop you down the cliff!
-  16: { type: 'trapdoor', target: 5, label: 'Foothill Trapdoor', desc: 'Hatch snaps open — tumble back to Circle 5!' },
-  34: { type: 'trapdoor', target: 22, label: 'Terrace Trapdoor', desc: 'False stone drops you down to Circle 22!' },
-  51: { type: 'trapdoor', target: 39, label: 'Canyon Trapdoor', desc: 'Floor gives way — slide down to Circle 39!' },
-  62: { type: 'trapdoor', target: 50, label: 'Ridge Trapdoor', desc: 'Cliff hatch drops you down to Circle 50!' },
-  78: { type: 'trapdoor', target: 67, label: 'Precipice Trapdoor', desc: 'Tumble down the rock face to Circle 67!' },
-  90: { type: 'trapdoor', target: 79, label: 'Cloud Trapdoor', desc: 'Mist-hidden hatch drops you to Circle 79!' },
-  101: { type: 'trapdoor', target: 91, label: 'Glacier Trapdoor', desc: 'Icy hatch bounces you back to Circle 91!' },
-  116: { type: 'trapdoor', target: 105, label: 'Royal Moat Trapdoor', desc: 'So close to the Castle! Drop to Circle 105!' },
+  16: { type: 'trapdoor', target: 5, label: 'Foothill Trapdoor', desc: 'Hatch snaps open — tumble back to Tile 5!' },
+  34: { type: 'trapdoor', target: 22, label: 'Terrace Trapdoor', desc: 'False stone drops you down to Tile 22!' },
+  51: { type: 'trapdoor', target: 39, label: 'Canyon Trapdoor', desc: 'Floor gives way — slide down to Tile 39!' },
+  62: { type: 'trapdoor', target: 50, label: 'Ridge Trapdoor', desc: 'Cliff hatch drops you down to Tile 50!' },
+  78: { type: 'trapdoor', target: 67, label: 'Precipice Trapdoor', desc: 'Tumble down the rock face to Tile 67!' },
+  90: { type: 'trapdoor', target: 79, label: 'Cloud Trapdoor', desc: 'Mist-hidden hatch drops you to Tile 79!' },
+  101: { type: 'trapdoor', target: 91, label: 'Glacier Trapdoor', desc: 'Icy hatch bounces you back to Tile 91!' },
+  116: { type: 'trapdoor', target: 105, label: 'Royal Moat Trapdoor', desc: 'So close to the Castle! Drop to Tile 105!' },
 
   // Playful Updraft Pinwheels & Rolling Boulders
-  23: { type: 'tailwind', delta: 4, label: 'Valley Updraft', desc: 'Warm alpine breeze lifts you +4 circles!' },
-  40: { type: 'boulder', delta: -4, label: 'Rolling Boulder', desc: 'Dodge a runaway rock — hop back 4 circles!' },
-  60: { type: 'tailwind', delta: 4, label: 'Thermal Current', desc: 'Rising mountain wind carries you +4 circles!' },
-  82: { type: 'boulder', delta: -4, label: 'Tumbling Stone', desc: 'Watch out below — hop back 4 circles!' },
-  109: { type: 'tailwind', delta: 3, label: 'Summit Thermal', desc: 'Crisp summit gust lifts you +3 circles!' },
+  23: { type: 'tailwind', delta: 4, label: 'Valley Updraft', desc: 'Warm alpine breeze lifts you +4 tiles!' },
+  40: { type: 'boulder', delta: -4, label: 'Rolling Boulder', desc: 'Dodge a runaway rock — hop back 4 tiles!' },
+  60: { type: 'tailwind', delta: 4, label: 'Thermal Current', desc: 'Rising mountain wind carries you +4 tiles!' },
+  82: { type: 'boulder', delta: -4, label: 'Tumbling Stone', desc: 'Watch out below — hop back 4 tiles!' },
+  109: { type: 'tailwind', delta: 3, label: 'Summit Thermal', desc: 'Crisp summit gust lifts you +3 tiles!' },
 };
 
 MYSTERY_DOOR_TILES.forEach((tileIdx, doorIndex) => {
@@ -178,43 +178,70 @@ export const MOUNTAIN_TILES = RAW_POINTS.map((pt) => {
 });
 
 /**
- * Balanced 48-card deck tuned for the 120-tile climb with illustrated card metadata.
+ * Statistically calibrated 60-card bell-curve deck for the 120-tile climb!
+ * Forward cards span +1..+10 with heavyweight center at +4 / +5 (mean ~4.98 tiles)
+ * and rare exciting extremes (+1 and +10), plus Uno-stackable Minus & Double ×2 cards!
  */
 export const CARD_BLUEPRINT = [
-  { kind: 'move', value: 2, count: 2, title: 'Step +2', subtitle: 'Steady alpine footing', accent: '#38BDF8', pocketable: false },
-  { kind: 'move', value: 3, count: 4, title: 'Climb +3', subtitle: 'Brisk switchback stride', accent: '#38BDF8', pocketable: false },
+  { kind: 'move', value: 1, count: 2, title: 'Cautious +1', subtitle: 'One careful tile forward', accent: '#64748B', pocketable: false },
+  { kind: 'move', value: 2, count: 3, title: 'Step +2', subtitle: 'Steady alpine footing', accent: '#38BDF8', pocketable: false },
+  { kind: 'move', value: 3, count: 5, title: 'Climb +3', subtitle: 'Brisk switchback stride', accent: '#38BDF8', pocketable: false },
   { kind: 'move', value: 4, count: 7, title: 'Stride +4', subtitle: 'Swift mountain pace', accent: '#34D399', pocketable: false },
   { kind: 'move', value: 5, count: 7, title: 'Sprint +5', subtitle: 'Bound up the ledges', accent: '#34D399', pocketable: false },
-  { kind: 'move', value: 6, count: 6, title: 'Ridge Dash +6', subtitle: 'Big mountain surge!', accent: '#FBBF24', pocketable: false },
-  { kind: 'move', value: 8, count: 3, title: 'Peak Leap +8', subtitle: 'Heroic summit jump!', accent: '#F59E0B', pocketable: false },
+  { kind: 'move', value: 6, count: 5, title: 'Ridge Dash +6', subtitle: 'Strong cliff surge', accent: '#2DD4BF', pocketable: false },
+  { kind: 'move', value: 7, count: 4, title: 'Alpine Leap +7', subtitle: 'Big mountain stride!', accent: '#FBBF24', pocketable: false },
+  { kind: 'move', value: 8, count: 3, title: 'Peak Charge +8', subtitle: 'Heroic uphill rush!', accent: '#F59E0B', pocketable: false },
+  { kind: 'move', value: 9, count: 2, title: 'Sky Surge +9', subtitle: 'Rare soaring climb!', accent: '#FB923C', pocketable: false },
+  { kind: 'move', value: 10, count: 2, title: 'Summit Rocket +10', subtitle: 'Legendary 10-tile boost!', accent: '#F43F5E', pocketable: false },
 
-  { kind: 'back', value: -2, count: 2, title: 'Slip -2', subtitle: 'Loose scree underfoot', accent: '#FB7185', pocketable: false },
-  { kind: 'back', value: -3, count: 2, title: 'Slide -3', subtitle: 'Back down the trail', accent: '#FB7185', pocketable: false },
-  { kind: 'back', value: -4, count: 1, title: 'Tumble -4', subtitle: 'Watch your footing!', accent: '#F43F5E', pocketable: false },
+  { kind: 'back', value: -2, count: 2, title: 'Slip -2', subtitle: 'Loose scree — slide back 2 tiles', accent: '#FB7185', pocketable: false },
+  { kind: 'back', value: -3, count: 2, title: 'Slide -3', subtitle: 'Back down 3 tiles', accent: '#FB7185', pocketable: false },
 
-  { kind: 'switch', value: 0, count: 3, title: 'Switch Places!', subtitle: 'Must swap circles with another climber', accent: '#A78BFA', pocketable: false },
+  { kind: 'switch', value: 0, count: 3, title: 'Switch Places!', subtitle: 'Must swap tiles with another climber', accent: '#A78BFA', pocketable: false },
 
-  { kind: 'give_minus', value: -3, count: 3, title: 'Hex -3', subtitle: 'Send a rival 3 steps back (combo with ×2!)', accent: '#FB7185', pocketable: true },
-  { kind: 'give_minus', value: -4, count: 2, title: 'Avalanche -4', subtitle: 'Blast a rival 4 steps back (combo with ×2!)', accent: '#F43F5E', pocketable: true },
-  { kind: 'double', value: 2, count: 4, title: 'Double ×2', subtitle: 'Double your next Move OR double a Minus attack!', accent: '#FBBF24', pocketable: true },
-  { kind: 'shield', value: 1, count: 2, title: 'Pitons Shield', subtitle: 'Blocks the next rival Minus or Trapdoor drop', accent: '#5EEAD4', pocketable: true },
+  // Uno-stackable Sabotage & Counter Cards (tuck in Secret Pocket to build chains!)
+  { kind: 'give_minus', value: -2, count: 3, title: 'Shove -2', subtitle: 'Send a rival -2 tiles (stacks Uno-style!)', accent: '#FB7185', pocketable: true },
+  { kind: 'give_minus', value: -3, count: 3, title: 'Hex -3', subtitle: 'Send a rival -3 tiles (stacks Uno-style!)', accent: '#FB7185', pocketable: true },
+  { kind: 'give_minus', value: -4, count: 2, title: 'Avalanche -4', subtitle: 'Blast a rival -4 tiles (stacks Uno-style!)', accent: '#F43F5E', pocketable: true },
+  { kind: 'give_minus', value: -5, count: 1, title: 'Blizzard -5', subtitle: 'Rare -5 tile strike (stacks Uno-style!)', accent: '#E11D48', pocketable: true },
+  { kind: 'double', value: 2, count: 4, title: 'Double ×2', subtitle: 'Double your Move OR multiply any Minus chain!', accent: '#FBBF24', pocketable: true },
+  { kind: 'shield', value: 1, count: 2, title: 'Pitons Shield', subtitle: 'Blocks an entire Minus chain or 1 Trapdoor drop', accent: '#5EEAD4', pocketable: true },
 ];
 
 export const ROYAL_RELICS = [
-  { id: 'crown', name: 'Sunburst Crown', icon: '👑', color: '#FBBF24' },
-  { id: 'scepter', name: 'Glacier Scepter', icon: '🪄', color: '#38BDF8' },
-  { id: 'chalice', name: 'Cloud Chalice', icon: '🏆', color: '#FB7185' },
-  { id: 'key', name: 'Starlight Key', icon: '🗝️', color: '#A78BFA' },
-  { id: 'compass', name: 'Summit Compass', icon: '🧭', color: '#34D399' },
+  { id: 'crown', name: 'Summit Crown', icon: '👑', color: '#FBBF24' },
 ];
 
+/**
+ * 18 rich interactive medieval curiosities across the grand multi-room Castle Hall,
+ * Armory Alcove, Hearth Lounge & Upper Royal Library Balcony (`y = 0` & `y = 4.2m`).
+ * Each match randomly turns ONE of these into the hidden latch that slides open
+ * the secret stone passage to the Crown Vault!
+ */
 export const THRONE_PROPS = [
-  { id: 'chest_left', label: 'Gilded Treasure Chest', x: -7.5, z: -2.2 },
-  { id: 'chest_right', label: 'Ivory Relic Coffer', x: 7.5, z: -2.2 },
-  { id: 'armor_left', label: 'Pastel Knight Armor', x: -8.2, z: 4.5 },
-  { id: 'armor_right', label: 'Guard Halberd Stand', x: 8.2, z: 4.5 },
-  { id: 'throne', label: 'Grand Alpine Throne', x: 0, z: -8.2 },
-  { id: 'banner_left', label: 'Coral Velvet Tapestry', x: -8.6, z: -7.4 },
-  { id: 'banner_right', label: 'Sky-Blue Royal Banner', x: 8.6, z: -7.4 },
-  { id: 'urn_center', label: 'Carved Marble Pedestal', x: 0, z: 5.8 },
+  // Great Hall Floor (y = 0)
+  { id: 'torch_west_south', kind: 'torch', label: 'South-West Iron Torch', room: 'Great Hall', x: -12.6, y: 0, z: 12.0, emptyNote: 'Bolted solidly to the limestone pillar.' },
+  { id: 'torch_east_south', kind: 'torch', label: 'South-East Iron Torch', room: 'Great Hall', x: 12.6, y: 0, z: 12.0, emptyNote: 'Crackles warmly, but the sconce does not budge.' },
+  { id: 'torch_west_mid', kind: 'torch', label: 'North-West Iron Torch', room: 'Great Hall', x: -12.6, y: 0, z: -2.0, emptyNote: 'Just soot and hammered iron.' },
+  { id: 'torch_east_mid', kind: 'torch', label: 'North-East Iron Torch', room: 'Great Hall', x: 12.6, y: 0, z: -2.0, emptyNote: 'A sturdy sconce — no hidden hinge here.' },
+  { id: 'armor_nw', kind: 'armor', label: 'Northern Knight Armor', room: 'Great Hall', x: -7.5, y: 0, z: -11.5, emptyNote: 'Hollow steel greaves — nothing inside the visor.' },
+  { id: 'armor_ne', kind: 'armor', label: 'Royal Guard Armor', room: 'Great Hall', x: 7.5, y: 0, z: -11.5, emptyNote: 'Its gauntlet is rusted stiff.' },
+  { id: 'throne_seat', kind: 'throne', label: 'High Stone Throne', room: 'Great Hall', x: 0, y: 0, z: -14.2, emptyNote: 'Carved alpine granite — no lever under the armrests.' },
+  { id: 'statue_lion_l', kind: 'statue', label: 'Left Stone Griffin', room: 'Great Hall', x: -5.2, y: 0, z: 3.5, emptyNote: 'Cold carved stone with weathered wings.' },
+  { id: 'statue_lion_r', kind: 'statue', label: 'Right Stone Griffin', room: 'Great Hall', x: 5.2, y: 0, z: 3.5, emptyNote: 'Heavy marble pedestal — solidly anchored.' },
+  { id: 'banner_crimson', kind: 'banner', label: 'Crimson Tapestry', room: 'Great Hall', x: -12.8, y: 0, z: 5.0, emptyNote: 'Only bare ashlar stone behind the velvet cloth.' },
+
+  // West Armory Alcove (y = 0)
+  { id: 'armory_shield', kind: 'shield', label: 'Heraldic Wall Shield', room: 'West Armory', x: -15.6, y: 0, z: -6.5, emptyNote: 'Mounted cleanly on oak pegs.' },
+  { id: 'armory_chest', kind: 'chest', label: 'Iron-Bound War Chest', room: 'West Armory', x: -15.0, y: 0, z: 0.5, emptyNote: 'Filled with old climbing ropes and lanterns.' },
+
+  // East Hearth & Portrait Lounge (y = 0)
+  { id: 'hearth_mantel', kind: 'fireplace', label: 'Grand Hearth Mantel', room: 'East Hearth', x: 15.6, y: 0, z: -5.5, emptyNote: 'Warm embers glow, but the bricks are solid.' },
+  { id: 'portrait_king', kind: 'portrait', label: 'Founder Portrait Frame', room: 'East Hearth', x: 15.6, y: 0, z: 2.0, emptyNote: 'Stares sternly — fixed flat against the wall.' },
+
+  // Upper Royal Library Balcony (reached via Grand Medieval Stone Staircase, y = 4.2m!)
+  { id: 'book_west', kind: 'bookshelf', label: 'West Chronicle Shelf', room: 'Upper Library', x: -10.8, y: 4.2, z: 18.8, emptyNote: 'Dusty mountaineering journals — none pull out.' },
+  { id: 'book_center', kind: 'bookshelf', label: 'Ancient Atlas Bookcase', room: 'Upper Library', x: -3.2, y: 4.2, z: 19.6, emptyNote: 'Leather-bound maps of distant peaks.' },
+  { id: 'globe_stand', kind: 'globe', label: 'Celestial Brass Globe', room: 'Upper Library', x: 3.6, y: 4.2, z: 18.8, emptyNote: 'Spins smoothly on its brass axis, no click.' },
+  { id: 'book_east', kind: 'bookshelf', label: 'Royal Archives Shelf', room: 'Upper Library', x: 10.6, y: 4.2, z: 18.8, emptyNote: 'Tightly packed royal decrees.' },
 ];

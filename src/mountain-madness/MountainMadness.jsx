@@ -31,6 +31,7 @@ export default function MountainMadness() {
   const [localGame, setLocalGame] = useState(null);
 
   const [viewMode, setViewMode] = useState('3d'); // '3d' | '2d'
+  const [isAnimatingMove, setIsAnimatingMove] = useState(false);
   const [peekingOutside, setPeekingOutside] = useState(false);
   const [muted, setMuted] = useState(false);
   const [chatInput, setChatInput] = useState('');
@@ -72,12 +73,29 @@ export default function MountainMadness() {
   }, [game, isOnlineMatch, online.uid, offlineMode]);
 
   const currentPlayer = game ? game.players[game.turnIndex] : null;
+  const counterResponder =
+    game?.phase === 'counter_chain' && game.attackChain
+      ? game.players.find((p) => p.id === game.attackChain.targetId) || null
+      : null;
+
+  // Strict animation lockout: NO move can start until the previous climber's hops/hazards finish!
   const canActTurn = Boolean(
     game &&
+      !isAnimatingMove &&
       game.phase !== 'finished' &&
+      game.phase !== 'counter_chain' &&
       currentPlayer &&
       !currentPlayer.isBot &&
       (!isOnlineMatch || currentPlayer.id === online.uid)
+  );
+
+  const canCounterTurn = Boolean(
+    game &&
+      !isAnimatingMove &&
+      game.phase === 'counter_chain' &&
+      counterResponder &&
+      !counterResponder.isBot &&
+      (!isOnlineMatch || counterResponder.id === online.uid)
   );
 
   // Play victory sound once when game finishes
@@ -88,21 +106,27 @@ export default function MountainMadness() {
     }
   }, [gameWinnerId]);
 
-  // Bot turn autopilot (leisurely board-game pacing so you clearly see bot cards & tile-by-tile steps!)
+  // Bot turn & Uno Counter autopilot — STRICTLY waits for `isAnimatingMove` to finish!
   const botTurnActive = Boolean(
     game &&
+      !isAnimatingMove &&
       game.phase !== 'finished' &&
-      currentPlayer?.isBot &&
+      ((game.phase === 'counter_chain' && counterResponder?.isBot) ||
+        (game.phase !== 'counter_chain' && currentPlayer?.isBot)) &&
       (!isOnlineMatch || online.isHost)
   );
   const gameSeq = game?.seq ?? -1;
 
   useEffect(() => {
     if (!botTurnActive || !game) return undefined;
-    // Leisurely board-game pacing: hold revealed cards clearly (~3.8s) and wait (~3.6s)
-    // after a move so all step-by-step hops & trapdoors finish before the next draw!
     const delay =
-      game.phase === 'card_reveal' ? 3800 : game.phase === 'draw' ? 3600 : 2500;
+      game.phase === 'card_reveal'
+        ? 3400
+        : game.phase === 'counter_chain'
+          ? 2400
+          : game.phase === 'draw'
+            ? 1400
+            : 2100;
     const timer = setTimeout(() => {
       const act = chooseBotAction(game);
       if (act) {
@@ -322,12 +346,15 @@ export default function MountainMadness() {
               <ThroneRoom3D
                 player={myPlayer}
                 relic={game.throneRoom.relic}
-                relicPropId={game.throneRoom.relicPropId}
+                secretDoorOpen={Boolean(game.throneRoom.secretDoorOpenByPlayer?.[myPlayer.id])}
                 inspectedPropIds={game.throneRoom.inspectedByPlayer[myPlayer.id] || []}
                 rivals={game.players.filter((p) => p.id !== myPlayer.id)}
                 lastMessage={game.lastEvent?.text || ''}
                 onInspectProp={(propId) =>
                   dispatchGame({ type: 'INSPECT_THRONE_PROP', playerId: myPlayer.id, propId })
+                }
+                onClaimCrown={() =>
+                  dispatchGame({ type: 'CLAIM_CASTLE_CROWN', playerId: myPlayer.id })
                 }
                 onPeekMountain={() => setPeekingOutside(true)}
               />
@@ -340,11 +367,28 @@ export default function MountainMadness() {
                 </div>
               }
             >
-              <Board3D game={game} isRaining={isRaining} onFallback2D={() => setViewMode('2d')} />
+              <Board3D
+                game={game}
+                focusPlayerId={myPlayer?.id}
+                isRaining={isRaining}
+                onAnimatingChange={setIsAnimatingMove}
+                onFallback2D={() => setViewMode('2d')}
+              />
             </Suspense>
           ) : (
             <Board2D game={game} />
           )}
+
+          {/* Unmistakable Hazard / Shield Toast Banner */}
+          {!showThroneRoom &&
+            game.phase !== 'finished' &&
+            (game.lastEvent?.hazardKind === 'shield_trapdoor' ||
+              game.lastEvent?.kind === 'shield_block' ||
+              isAnimatingMove) && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-xl border border-amber-300/40 bg-slate-950/85 px-4 py-1.5 text-xs font-bold text-amber-100 shadow-xl backdrop-blur">
+                {game.lastEvent?.text || 'Climber moving...'}
+              </div>
+            )}
 
           {/* Rare Alpine Rain HUD Banner */}
           {!showThroneRoom && isRaining && game.phase !== 'finished' && (
@@ -361,8 +405,11 @@ export default function MountainMadness() {
             <DrawnCardOverlay
               phase={game.phase}
               activeCard={game.activeCard}
+              attackChain={game.attackChain}
+              players={game.players}
               currentPlayer={currentPlayer}
               canAct={canActTurn}
+              canCounter={canCounterTurn}
               rivals={rivalsOfCurrent}
               onResolveCard={() => dispatchGame({ type: 'RESOLVE_DRAWN_CARD' })}
               onPocketCard={() => {
@@ -371,6 +418,11 @@ export default function MountainMadness() {
               }}
               onPlaySpecial={() => dispatchGame({ type: 'PLAY_DRAWN_SPECIAL' })}
               onChooseTarget={(targetId) => dispatchGame({ type: 'RESOLVE_TARGET', targetId })}
+              onCounterStack={(cardUids, nextTargetId) =>
+                dispatchGame({ type: 'COUNTER_STACK', cardUids, nextTargetId })
+              }
+              onCounterShield={() => dispatchGame({ type: 'COUNTER_SHIELD' })}
+              onAcceptCounterHit={() => dispatchGame({ type: 'ACCEPT_COUNTER_HIT' })}
             />
           )}
 
@@ -503,7 +555,7 @@ export default function MountainMadness() {
                           )}
                         </span>
                         <span className="font-mono text-[11px] text-slate-300">
-                          Circle {pl.tile}
+                          Tile {pl.tile}
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">

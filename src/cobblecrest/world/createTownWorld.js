@@ -253,8 +253,8 @@ export function createTownWorld(
   syncFlagStandVisibility();
 
   function spawnArrow(ownerId, ox, oy, oz, dirX, dirY, dirZ, power) {
-    // High-velocity long-range bow physics (28..64 m/s!) — arcs gracefully 80–140m across the city!
-    const speed = 28 + power * 36;
+    // High-power longbow physics (48..108 m/s!) — arcs dramatically 150–240m across the entire city!
+    const speed = 48 + power * 60;
     const mesh = createArrowMesh();
     mesh.position.set(ox, oy, oz);
     scene.add(mesh);
@@ -264,10 +264,10 @@ export function createTownWorld(
       y: oy,
       z: oz,
       vx: dirX * speed,
-      vy: dirY * speed + 2.8,
+      vy: dirY * speed + 3.2,
       vz: dirZ * speed,
       stuck: false,
-      life: 7.0,
+      life: 10.0,
       mesh,
     });
   }
@@ -366,9 +366,9 @@ export function createTownWorld(
     const me = actors.get(playerId);
     if (!me) return;
     if (pointerLocked) {
-      // Smooth balanced sensitivity so mouse doesn't unfairly dominate keyboard players
+      // Wide skyward aim up to ~70° (-1.22 rad) for high long-range bow arcs!
       me.yaw -= e.movementX * 0.0028;
-      me.pitch = Math.max(-0.68, Math.min(0.78, me.pitch + e.movementY * 0.0024));
+      me.pitch = Math.max(-1.22, Math.min(0.85, me.pitch + e.movementY * 0.0024));
       return;
     }
     if (!mouseDragging) return;
@@ -377,7 +377,7 @@ export function createTownWorld(
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
     me.yaw -= dx * 0.0042;
-    me.pitch = Math.max(-0.68, Math.min(0.78, me.pitch + dy * 0.0036));
+    me.pitch = Math.max(-1.22, Math.min(0.85, me.pitch + dy * 0.0036));
   };
 
   const onPointerUp = () => {
@@ -391,10 +391,19 @@ export function createTownWorld(
     pointerLocked = document.pointerLockElement === renderer.domElement;
   };
 
+  // Clear stuck held keys when window loses focus so avatar NEVER spins in place automatically!
+  const onWindowBlur = () => {
+    keys.clear();
+    mouseDragging = false;
+    bowDrawing = false;
+    bowCharge = 0;
+  };
+
   const onContextMenu = (e) => e.preventDefault();
 
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onWindowBlur);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
@@ -455,12 +464,12 @@ export function createTownWorld(
       }
     }
 
-    // 2. Local Player Controls (Balanced Mouse+Keyboard & Pure Keyboard!)
+    // 2. Local Player Controls (Balanced Mouse+Keyboard & Pure Keyboard — High Skyward Aim!)
     const turnSpeed = 2.15;
     if (keys.has('ArrowLeft')) me.yaw += turnSpeed * dt;
     if (keys.has('ArrowRight')) me.yaw -= turnSpeed * dt;
-    if (keys.has('KeyQ')) me.pitch = Math.max(-0.68, me.pitch - 1.2 * dt);
-    if (keys.has('KeyR')) me.pitch = Math.min(0.78, me.pitch + 1.2 * dt);
+    if (keys.has('KeyQ') || keys.has('PageUp')) me.pitch = Math.max(-1.22, me.pitch - 1.35 * dt);
+    if (keys.has('KeyR') || keys.has('PageDown')) me.pitch = Math.min(0.85, me.pitch + 1.35 * dt);
 
     let fwd = 0;
     let strafe = 0;
@@ -734,7 +743,7 @@ export function createTownWorld(
         continue;
       }
       if (!ar.stuck) {
-        ar.vy -= 11.5 * dt;
+        ar.vy -= 9.0 * dt;
         const stepX = ar.vx * dt;
         const stepY = ar.vy * dt;
         const stepZ = ar.vz * dt;
@@ -1086,6 +1095,7 @@ export function createTownWorld(
       resizeObserver.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);

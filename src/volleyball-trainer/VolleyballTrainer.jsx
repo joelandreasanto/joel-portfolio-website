@@ -61,6 +61,7 @@ const TEXT = {
     rallyStop: 'Stopp',
     rallyCount: 'Ballwechsel',
     stepMode: 'Schritt-für-Schritt',
+    setterDigNote: (backupLabel) => `K2: Pass verteidigt -> Ersatz-Zuspiel durch ${backupLabel}!`,
     fivbNote: 'FIVB-Regel: Wechsel erlaubt ab gegnerischem Aufwurf',
     opponentLabel: 'GEGNER',
     ownLabel: 'EIGENES FELD',
@@ -160,6 +161,7 @@ const TEXT = {
     rallyStop: 'Stop',
     rallyCount: 'Rally',
     stepMode: 'Step-by-Step',
+    setterDigNote: (backupLabel) => `K2: Setter digs -> Backup set by ${backupLabel}!`,
     fivbNote: 'FIVB Rule: Switching allowed on opponent ball toss',
     opponentLabel: 'OPPONENT',
     ownLabel: 'OWN COURT',
@@ -749,11 +751,21 @@ function computeRallyFrame(systemId, rotation, useLibera, elapsedSec) {
   const oppBack = { x: 4.5, y: 2.6, z: 1.2 };
   const oppSet = { x: 3.4, y: 8.1, z: 2.3 };
 
+  // In K1 receive, pick a real non-setter passer so the setter NEVER receives and sets to themselves!
+  const k1Passer =
+    players.find((p) => p.id !== setter.id && p.pos === 6) ||
+    players.find((p) => p.id !== setter.id && p.pos === 5) ||
+    players.find((p) => p.id !== setter.id && p.pos === 1) ||
+    players[1];
+  const k1PassPt = posReceive[k1Passer?.id] || { x: 4.5, y: 15.6 };
+  const k1PassSpot = { x: k1PassPt.x, y: k1PassPt.y, z: 1.0 };
+
   let positions = posReceive;
   let trailsFrom = posReceive;
   let trailsTo = posAttack;
   let ball = { x: 2.2, y: -0.4, z: 1.5 };
   let activeDefLane = null;
+  let backupSetterLabel = null;
 
   if (rallyNum === 1) {
     if (localT < 0.16) {
@@ -763,11 +775,11 @@ function computeRallyFrame(systemId, rotation, useLibera, elapsedSec) {
     } else if (localT < 0.40) {
       const p = (localT - 0.16) / 0.24;
       positions = lerpPosMap(posReceive, posAttack, 0.45 + p * 0.55);
-      ball = ballArc(oppServe, { x: 4.8, y: 15.6, z: 1.0 }, p, 3.8);
+      ball = ballArc(oppServe, k1PassSpot, p, 3.8);
     } else if (localT < 0.62) {
       const p = (localT - 0.40) / 0.22;
       positions = posAttack;
-      ball = ballArc({ x: 4.8, y: 15.6, z: 1.0 }, setterSpot, p, 3.4);
+      ball = ballArc(k1PassSpot, setterSpot, p, 3.4);
     } else if (localT < 0.80) {
       const p = (localT - 0.62) / 0.18;
       positions = posAttack;
@@ -790,7 +802,41 @@ function computeRallyFrame(systemId, rotation, useLibera, elapsedSec) {
           ? { x: 1.6, y: 8.2, z: 2.7 }
           : { x: 4.5, y: 8.2, z: 2.7 };
     const digSpot = lane === 'left' ? { x: 2.5, y: 15.6, z: 1.0 } : { x: 6.5, y: 15.6, z: 1.0 };
-    const ownHit = rallyNum % 2 === 0 ? hitterRight : hitterLeft;
+
+    // ASVZ K2 Rule Check: Did the active Setter have to dig the ball in Pos 1?
+    // If YES, the Setter CANNOT touch the 2nd ball! Instead, per ASVZ PDF (p.7 & p.18),
+    // the backup setter (front-right Pos 2 / P2 in 6-2 & Läufer 1, or front-middle M / Pos 3 in 5-1)
+    // steps to 2.5 to play the 2nd ball while the Setter stays back in Pos 1 cover!
+    const setterDefPos = defTarget[setter.id];
+    const setterDugBall =
+      Boolean(setterDefPos) && Math.hypot(digSpot.x - setterDefPos.x, digSpot.y - setterDefPos.y) < 1.9;
+
+    let transAttack = posAttack;
+    let ownHit = rallyNum % 2 === 0 ? hitterRight : hitterLeft;
+
+    if (setterDugBall) {
+      const frontPlayers = players.filter((p) => !p.isBackRow && p.id !== setter.id);
+      const backupSetter =
+        systemId === '5-1'
+          ? frontPlayers.find((p) => p.role === 'M') || frontPlayers[0]
+          : frontPlayers.find((p) => p.role === 'P') ||
+            frontPlayers.find((p) => p.pos === 2) ||
+            frontPlayers.find((p) => p.role === 'M') ||
+            frontPlayers[0];
+
+      if (backupSetter) {
+        backupSetterLabel = backupSetter.label;
+        transAttack = {
+          ...posAttack,
+          // Active setter stays back in Pos 1 after digging (never sets to themselves!)
+          [setter.id]: { x: 6.8, y: 15.1 },
+          // Backup setter steps cleanly into setting spot 2.5!
+          [backupSetter.id]: { x: 5.9, y: 10.0 },
+        };
+        // Set goes to an available front-row attacker (always Pos 4 left so backup doesn't hit their own set!)
+        ownHit = hitterLeft;
+      }
+    }
 
     if (localT < 0.24) {
       const p = localT / 0.24;
@@ -808,26 +854,26 @@ function computeRallyFrame(systemId, rotation, useLibera, elapsedSec) {
       ball = ballArc(oppHit, digSpot, p, 1.5);
     } else if (localT < 0.66) {
       const p = (localT - 0.44) / 0.22;
-      positions = lerpPosMap(defTarget, posAttack, p);
+      positions = lerpPosMap(defTarget, transAttack, p);
       trailsFrom = defTarget;
-      trailsTo = posAttack;
+      trailsTo = transAttack;
       ball = ballArc(digSpot, setterSpot, p, 3.6);
     } else if (localT < 0.82) {
       const p = (localT - 0.66) / 0.16;
-      positions = posAttack;
+      positions = transAttack;
       trailsFrom = defTarget;
-      trailsTo = posAttack;
+      trailsTo = transAttack;
       ball = ballArc(setterSpot, ownHit, p, 2.2);
     } else {
       const p = (localT - 0.82) / 0.18;
-      positions = lerpPosMap(posAttack, posDefBase, p);
-      trailsFrom = posAttack;
+      positions = lerpPosMap(transAttack, posDefBase, p);
+      trailsFrom = transAttack;
       trailsTo = posDefBase;
       ball = ballArc(ownHit, oppBack, p, 1.4);
     }
   }
 
-  return { positions, ball, rallyNum, trailsFrom, trailsTo, activeDefLane, setterId: setter?.id };
+  return { positions, ball, rallyNum, trailsFrom, trailsTo, activeDefLane, setterId: setter?.id, backupSetterLabel };
 }
 
 function computeStepSnapshot(systemId, rotation, useLibera, stepIdx) {
@@ -2249,9 +2295,16 @@ export default function VolleyballTrainer({ lang: externalLang, setLang: externa
               </div>
 
               {(animMode === 'playing' || animMode === 'paused') && (
-                <span className="text-xs font-mono text-[#5EEAD4]">
-                  {t.rallyCount} {animFrame?.rallyNum || 1} / 5
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-mono text-[#5EEAD4]">
+                    {t.rallyCount} {animFrame?.rallyNum || 1} / 5
+                  </span>
+                  {animFrame?.backupSetterLabel && (
+                    <span className="rounded-full bg-amber-400/15 border border-amber-400/40 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                      {t.setterDigNote(animFrame.backupSetterLabel)}
+                    </span>
+                  )}
+                </div>
               )}
 
               <button

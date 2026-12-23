@@ -1,19 +1,19 @@
 /* ============================================================================
    MOUNTAIN MADNESS — PURE JS DETERMINISTIC GAME ENGINE
-   - Interactive Deck Stack with automatic reshuffle when empty
-   - Discreet multi-card Secret Pocket (up to 4 pocketable special cards;
-     tucking a card lets you immediately draw the next card so opponents
-     cannot tell you just pocketed a juicy Double ×2 or Give-Minus!)
-   - Double ×2 combo: applies to your next Move card OR to a Give-Minus attack!
-   - Mandatory Switch: must swap with another player
-   - Trapdoors (visible drop), Mine Shafts (up/down mountain shortcuts),
-     Tailwinds, Boulders, Pitons Shield protection
-   - Independent Summit / 3D Castle Throne Room entry + Relic / Trapdoor resolution
+   - Weighted 60-card bell-curve deck (+1..+10 peaking at +4/+5) + reshuffle
+   - Discreet multi-card Secret Pocket (up to 4 special cards)
+   - TRUE UNO-STYLE MINUS COUNTER-STACKING (`phase: 'counter_chain'`):
+     Example: Player A plays ×2 + -2 (-4) -> Target B counters with -4 ->
+     (-2 + -4) × 2 = -12 bounced right back or passed to the next rival!
+   - Reliable Trapdoors, Catapults, ±3 Mystery Portals, Updrafts & Boulders
+     (with `hazardKind` preserved across every move source + clear Shield alerts!)
+   - Grand Multi-Room Castle Hall Finale: NO setback trapdoors! Search close-up
+     for the randomized Secret Mechanism (torch/book/armor/portrait) to slide
+     open the hidden stone passage and reach the Summit Crown to win!
    ============================================================================ */
 
 import {
   CARD_BLUEPRINT,
-  CASTLE_DROP_TILE,
   CLIMBER_ROSTER,
   MAX_DOOR_JUMP,
   MOUNTAIN_TILES,
@@ -70,15 +70,10 @@ export function createMountainGame({
   const rng = createRng(seed);
   const { cards: deck, nextSerial } = buildFreshDeck(rng, 1);
 
-  // Pick randomized Royal Relic + secret hiding prop + 2 cheeky decoy trapdoor props!
-  const relic = ROYAL_RELICS[Math.floor(rng() * ROYAL_RELICS.length)];
+  // Pick randomized Secret Mechanism prop inside the grand Castle Hall!
+  const relic = ROYAL_RELICS[0];
   const propIds = THRONE_PROPS.map((p) => p.id);
-  for (let i = propIds.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [propIds[i], propIds[j]] = [propIds[j], propIds[i]];
-  }
-  const relicPropId = propIds[0];
-  const trapPropIds = [propIds[1], propIds[2]];
+  const secretPropId = propIds[Math.floor(rng() * propIds.length)];
 
   const roster =
     players && players.length >= 2
@@ -108,25 +103,26 @@ export function createMountainGame({
         hat: av.hat,
         accent: av.accent,
         tile: 0,
-        pocket: [], // Secret multi-card pocket!
-        doubleArmed: false, // True if player primed Double ×2 on this turn
-        shielded: false, // Blocks next Give-Minus or Trapdoor!
+        pocket: [],
+        doubleArmed: false,
+        shielded: false,
         inThroneRoom: false,
-        botThroneProgress: 0, // Independent AI search progress inside Castle Throne Room
       };
     }),
     turnIndex: 0,
-    phase: 'draw', // 'draw' | 'card_choice' | 'choose_target' | 'finished'
-    activeCard: null, // Card just drawn or played from pocket awaiting choice/target
+    phase: 'draw', // 'draw' | 'card_reveal' | 'card_choice' | 'choose_target' | 'counter_chain' | 'finished'
+    activeCard: null,
     activeCardFromPocket: false,
+    attackChain: null, // { originTurnIndex, fromPocket, attackerId, targetId, baseMinus, multiplier, cardsPlayed }
     winnerId: null,
-    lastEvent: null, // { id, kind, actorId, targetId, fromTile, toTile, via, text }
+    lastEvent: null,
     log: ['Base Camp is ready! Draw from the stack to begin the climb.'],
     throneRoom: {
       relic,
-      relicPropId,
-      trapPropIds,
-      inspectedByPlayer: {}, // { [playerId]: [propId, ...] }
+      relicPropId: secretPropId,
+      trapPropIds: [], // Zero setback trapdoors — stay in the Castle and hunt the hidden door!
+      inspectedByPlayer: {},
+      secretDoorOpenByPlayer: {}, // { [playerId]: true } once the hidden latch is found!
     },
   };
 }
@@ -135,21 +131,17 @@ function pushLog(state, text) {
   return [...state.log.slice(-28), text];
 }
 
-function advanceTurn(state) {
+function advanceTurn(state, fromIdx = state.turnIndex) {
   const n = state.players.length;
-  // Find next player who is still climbing on the mountain (or cycle if everyone is in Throne Room)
   for (let step = 1; step <= n; step += 1) {
-    const idx = (state.turnIndex + step) % n;
+    const idx = (fromIdx + step) % n;
     if (!state.players[idx].inThroneRoom) {
       return idx;
     }
   }
-  return (state.turnIndex + 1) % n;
+  return (fromIdx + 1) % n;
 }
 
-/**
- * Draw top card from stack, automatically reshuffling discard pile when depleted!
- */
 function pullTopCard(state) {
   let deck = [...state.deck];
   let discard = [...state.discard];
@@ -180,76 +172,83 @@ function pullTopCard(state) {
 }
 
 /**
- * Apply movement + any special tile landing effect (trapdoor, mine shaft, tailwind, boulder, castle gate).
+ * Applies movement + resolves any special tile landing effect (Trapdoor, Catapult,
+ * Mystery Portal ±3, Updraft, Boulder, or Summit Castle Gate!).
  */
 function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
   const players = state.players.map((p) => ({ ...p, pocket: [...p.pocket] }));
   const pl = players[playerIndex];
   const fromTile = pl.tile;
-  let landTile = clampTile(fromTile + delta);
-  let via = 'walk';
-  let eventText = `${pl.name} ${reasonPrefix} (${delta >= 0 ? `+${delta}` : delta}) → Circle ${landTile}`;
+  const landedAt = clampTile(fromTile + delta);
+  let finalTile = landedAt;
+  let hazardKind = 'walk';
+  let eventText = `${pl.name} ${reasonPrefix} (${delta >= 0 ? `+${delta}` : delta} tiles) → Tile ${landedAt}`;
 
-  const tileDef = MOUNTAIN_TILES[landTile];
+  const tileDef = MOUNTAIN_TILES[landedAt];
   let extraEvent = {};
   if (tileDef?.special) {
     const sp = tileDef.special;
     if (sp.type === 'trapdoor') {
       if (pl.shielded) {
         pl.shielded = false;
-        eventText += ` · Pitons Shield caught the ${sp.label}!`;
+        hazardKind = 'shield_trapdoor';
+        eventText += ` · 🛡️ Pitons Shield saved ${pl.name} from the ${sp.label}!`;
       } else {
-        via = 'trapdoor';
-        landTile = sp.target;
-        eventText += ` · ${sp.label} snapped open! Dropped to Circle ${landTile}!`;
+        hazardKind = 'trapdoor';
+        finalTile = sp.target;
+        eventText += ` · ${sp.label} snapped open! Dropped to Tile ${finalTile}!`;
       }
     } else if (sp.type === 'catapult') {
-      via = 'catapult';
-      landTile = sp.target;
-      eventText += ` · ${sp.label} sprung! Launched UP to Circle ${landTile}!`;
+      hazardKind = 'catapult';
+      finalTile = sp.target;
+      eventText += ` · ${sp.label} sprung! Launched UP to Tile ${finalTile}!`;
     } else if (sp.type === 'mystery_door') {
-      // RANDOM MYSTERY PORTAL WARP strictly on move end, within ±3 portals (fresh roll every time!)
       const k = sp.doorIndex;
       const candidates = [];
-      for (let j = Math.max(0, k - MAX_DOOR_JUMP); j <= Math.min(MYSTERY_DOOR_TILES.length - 1, k + MAX_DOOR_JUMP); j += 1) {
+      for (
+        let j = Math.max(0, k - MAX_DOOR_JUMP);
+        j <= Math.min(MYSTERY_DOOR_TILES.length - 1, k + MAX_DOOR_JUMP);
+        j += 1
+      ) {
         if (j !== k) candidates.push(j);
       }
       const doorRng = createRng(
-        state.seed ^ ((state.seq + 1) * 48611) ^ ((playerIndex + 1) * 7919) ^ (landTile * 3571)
+        state.seed ^ ((state.seq + 1) * 48611) ^ ((playerIndex + 1) * 7919) ^ (landedAt * 3571)
       );
       const destDoorIdx = candidates[Math.floor(doorRng() * candidates.length)];
       const destTile = MYSTERY_DOOR_TILES[destDoorIdx];
       const jumpDoors = destDoorIdx - k;
-      via = jumpDoors > 0 ? 'door_up' : 'door_down';
+      hazardKind = jumpDoors > 0 ? 'door_up' : 'door_down';
       extraEvent = { fromDoorIndex: k, toDoorIndex: destDoorIdx, doorJump: jumpDoors };
-      landTile = destTile;
-      eventText += ` · Sucked into ${sp.label} → spat out ${Math.abs(jumpDoors)} portal${Math.abs(jumpDoors) > 1 ? 's' : ''} ${jumpDoors > 0 ? 'HIGHER' : 'LOWER'} at Circle ${landTile}!`;
+      finalTile = destTile;
+      eventText += ` · Sucked into ${sp.label} → spat out ${Math.abs(jumpDoors)} portal${Math.abs(jumpDoors) > 1 ? 's' : ''} ${jumpDoors > 0 ? 'HIGHER' : 'LOWER'} at Tile ${finalTile}!`;
     } else if (sp.type === 'tailwind') {
-      via = 'tailwind';
-      landTile = clampTile(landTile + sp.delta);
-      eventText += ` · ${sp.label} lifted to Circle ${landTile}!`;
+      hazardKind = 'tailwind';
+      finalTile = clampTile(landedAt + sp.delta);
+      eventText += ` · ${sp.label} lifted to Tile ${finalTile}!`;
     } else if (sp.type === 'boulder') {
-      via = 'boulder';
-      landTile = clampTile(landTile + sp.delta);
-      eventText += ` · ${sp.label} bumped back to Circle ${landTile}!`;
+      hazardKind = 'boulder';
+      finalTile = clampTile(landedAt + sp.delta);
+      eventText += ` · ${sp.label} bumped back to Tile ${finalTile}!`;
     }
   }
 
-  pl.tile = landTile;
-  if (landTile >= TOTAL_TILES - 1) {
+  pl.tile = finalTile;
+  if (finalTile >= TOTAL_TILES - 1) {
     pl.tile = TOTAL_TILES - 1;
     pl.inThroneRoom = true;
-    eventText = `${pl.name} reached the Summit Castle and entered the 3D Throne Room!`;
+    eventText = `${pl.name} reached the Summit Castle and entered the Great Hall!`;
   }
 
   return {
     players,
     event: {
       id: state.seq + 1,
-      kind: via,
+      kind: hazardKind,
+      hazardKind,
       actorId: pl.id,
       fromTile,
-      landTile: clampTile(fromTile + delta),
+      landTile: landedAt,
       toTile: pl.tile,
       ...extraEvent,
       text: eventText,
@@ -258,9 +257,6 @@ function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
   };
 }
 
-/**
- * Pure reducer for all Mountain Madness game actions.
- */
 export function mountainReducer(state, action) {
   if (state.phase === 'finished' && action.type !== 'RESET') return state;
 
@@ -276,7 +272,6 @@ export function mountainReducer(state, action) {
         : state.log;
 
       const card = pulled.card;
-      // Pocketable cards give the player the secret choice: Play Now OR Tuck in Pocket & Draw Next!
       if (card.pocketable && curPlayer.pocket.length < MAX_POCKET_SIZE) {
         return {
           ...state,
@@ -298,7 +293,6 @@ export function mountainReducer(state, action) {
         };
       }
 
-      // Mandatory Switch requires choosing another climber
       if (card.kind === 'switch') {
         return {
           ...state,
@@ -315,12 +309,11 @@ export function mountainReducer(state, action) {
             id: state.seq + 1,
             kind: 'switch_prompt',
             actorId: curPlayer.id,
-            text: `${curPlayer.name} must switch circles with another climber!`,
+            text: `${curPlayer.name} must switch tiles with another climber!`,
           },
         };
       }
 
-      // Give-Minus drawn when pocket is already full -> go straight to choose target
       if (card.kind === 'give_minus') {
         return {
           ...state,
@@ -336,7 +329,6 @@ export function mountainReducer(state, action) {
         };
       }
 
-      // Double or Shield drawn when pocket is full -> activate immediately & allow next draw!
       if (card.kind === 'double' || card.kind === 'shield') {
         const players = state.players.map((p, i) =>
           i === curIdx
@@ -361,8 +353,6 @@ export function mountainReducer(state, action) {
         };
       }
 
-      // Normal Move or Back card -> pause in `card_reveal` so the player clearly sees
-      // the illustrated card flip onto the center of the screen before stepping!
       return {
         ...state,
         seq: state.seq + 1,
@@ -408,7 +398,6 @@ export function mountainReducer(state, action) {
     }
 
     case 'SLIP_ALL_RAIN': {
-      // Rare alpine shower: every 10 seconds of rain, every climber outside the dry Castle slips 1 circle!
       if (state.phase === 'finished') return state;
       let slippedAny = false;
       const players = state.players.map((p) => {
@@ -417,7 +406,7 @@ export function mountainReducer(state, action) {
         return { ...p, tile: Math.max(0, p.tile - 1) };
       });
       if (!slippedAny) return state;
-      const msg = '🌧️ Slippery mountain rain! Every climber on the trail slid back 1 circle!';
+      const msg = '🌧️ Slippery mountain rain! Every climber on the trail slid back 1 tile!';
       return {
         ...state,
         seq: state.seq + 1,
@@ -432,8 +421,6 @@ export function mountainReducer(state, action) {
     }
 
     case 'POCKET_DRAWN_CARD': {
-      // Secretly tuck drawn pocketable card into player's pocket & immediately allow drawing the next card
-      // without broadcasting what was pocketed!
       if (state.phase !== 'card_choice' || !state.activeCard?.pocketable) return state;
       if (curPlayer.pocket.length >= MAX_POCKET_SIZE) return state;
 
@@ -441,7 +428,6 @@ export function mountainReducer(state, action) {
         i === curIdx ? { ...p, pocket: [...p.pocket, state.activeCard] } : p
       );
 
-      // Keep public log discreet so opponents cannot tell a special card was tucked!
       return {
         ...state,
         seq: state.seq + 1,
@@ -587,12 +573,11 @@ export function mountainReducer(state, action) {
         const bTile = players[targetIdx].tile;
         players[curIdx].tile = bTile;
         players[targetIdx].tile = aTile;
-        // If someone swapped onto the summit gate, they enter the Throne Room!
         if (players[curIdx].tile >= TOTAL_TILES - 1) players[curIdx].inThroneRoom = true;
         if (players[targetIdx].tile >= TOTAL_TILES - 1) players[targetIdx].inThroneRoom = true;
         else players[targetIdx].inThroneRoom = false;
 
-        const msg = `${players[curIdx].name} swapped places with ${players[targetIdx].name} (Circle ${aTile} ↔ Circle ${bTile})!`;
+        const msg = `${players[curIdx].name} swapped places with ${players[targetIdx].name} (Tile ${aTile} ↔ Tile ${bTile})!`;
         const nextState = {
           ...state,
           seq: state.seq + 1,
@@ -617,131 +602,237 @@ export function mountainReducer(state, action) {
       }
 
       if (card.kind === 'give_minus') {
+        // LAUNCH UNO-STYLE COUNTER-STACKING CHAIN!
+        // Target gets a chance to Counter-Stack with Minus / ×2, Block with Shield, or Accept!
         const mult = curPlayer.doubleArmed ? 2 : 1;
-        const penalty = card.value * mult;
+        const baseMinus = Math.abs(card.value);
+        const totalDrop = baseMinus * mult;
         const targetPl = state.players[targetIdx];
 
-        if (targetPl.shielded) {
-          const players = state.players.map((p, i) => {
-            if (i === targetIdx) return { ...p, shielded: false };
-            if (i === curIdx) return { ...p, doubleArmed: false };
-            return p;
-          });
-          const msg = `${curPlayer.name} threw ${card.title}${mult === 2 ? ' (×2!)' : ''} at ${targetPl.name}, but Pitons Shield blocked it!`;
-          const nextState = {
-            ...state,
-            seq: state.seq + 1,
-            players,
-            discard: [...state.discard, card],
-            phase: 'draw',
-            activeCard: null,
-            activeCardFromPocket: false,
-            log: pushLog(state, msg),
-            lastEvent: {
-              id: state.seq + 1,
-              kind: 'shield_block',
-              actorId: curPlayer.id,
-              targetId: targetPl.id,
-              text: msg,
-            },
-          };
-          // Playing a pocket Give-Minus still lets you draw on your turn if it came from pocket!
-          if (!state.activeCardFromPocket) {
-            nextState.turnIndex = advanceTurn(nextState);
-          }
-          return nextState;
-        }
-
-        const moved = movePlayerAndResolveTile(
-          state,
-          targetIdx,
-          penalty,
-          `was hit by ${curPlayer.name}'s ${card.title}${mult === 2 ? ' (DOUBLED!)' : ''}`
+        const players = state.players.map((p, i) =>
+          i === curIdx ? { ...p, doubleArmed: false } : p
         );
-        moved.players[curIdx].doubleArmed = false;
-        // If target was in Throne Room and got knocked back, they fall out onto the cliff!
-        if (moved.players[targetIdx].tile < TOTAL_TILES - 1) {
-          moved.players[targetIdx].inThroneRoom = false;
-        }
 
-        const nextState = {
+        const label = mult === 2 ? `×2 + ${card.title}` : card.title;
+        const msg = `⚡ ${curPlayer.name} launched ${label} (-${totalDrop} tiles) at ${targetPl.name}! Counter or take the hit!`;
+
+        return {
           ...state,
           seq: state.seq + 1,
-          players: moved.players,
+          players,
           discard: [...state.discard, card],
-          phase: 'draw',
+          phase: 'counter_chain',
           activeCard: null,
           activeCardFromPocket: false,
-          lastEvent: { ...moved.event, kind: 'give_minus', attackerId: curPlayer.id },
-          log: moved.log,
+          attackChain: {
+            originTurnIndex: curIdx,
+            fromPocket: Boolean(state.activeCardFromPocket),
+            attackerId: curPlayer.id,
+            targetId: targetPl.id,
+            baseMinus,
+            multiplier: mult,
+            cardsPlayed: [{ by: curPlayer.name, label }],
+          },
+          log: pushLog(state, msg),
+          lastEvent: {
+            id: state.seq + 1,
+            kind: 'counter_chain_start',
+            actorId: curPlayer.id,
+            targetId: targetPl.id,
+            text: msg,
+          },
         };
-        if (!state.activeCardFromPocket) {
-          nextState.turnIndex = advanceTurn(nextState);
-        }
-        return nextState;
       }
 
       return state;
     }
 
+    case 'COUNTER_STACK': {
+      // Target player counters an incoming Uno Minus chain with a Minus card and/or Double ×2!
+      if (state.phase !== 'counter_chain' || !state.attackChain) return state;
+      const chain = state.attackChain;
+      const respIdx = state.players.findIndex((p) => p.id === chain.targetId);
+      if (respIdx === -1) return state;
+      const resp = state.players[respIdx];
+
+      const cardUids = Array.isArray(action.cardUids)
+        ? action.cardUids
+        : action.cardUid
+          ? [action.cardUid]
+          : [];
+      if (cardUids.length === 0) return state;
+
+      const playedCards = [];
+      let nextPocket = [...resp.pocket];
+      for (const uid of cardUids) {
+        const idx = nextPocket.findIndex((c) => c.uid === uid);
+        if (idx === -1) continue;
+        const c = nextPocket[idx];
+        if (c.kind !== 'give_minus' && c.kind !== 'double') continue;
+        playedCards.push(c);
+        nextPocket.splice(idx, 1);
+      }
+      if (playedCards.length === 0) return state;
+
+      let nextBase = chain.baseMinus;
+      let nextMult = chain.multiplier;
+      for (const c of playedCards) {
+        if (c.kind === 'give_minus') nextBase += Math.abs(c.value);
+        if (c.kind === 'double') nextMult *= 2;
+      }
+
+      // Pick next target (explicitly chosen rival, or bounce straight back to previous attacker!)
+      let nextTarget = state.players.find((p) => p.id === action.nextTargetId && p.id !== resp.id);
+      if (!nextTarget) {
+        nextTarget = state.players.find((p) => p.id === chain.attackerId && p.id !== resp.id)
+          || state.players.find((p) => p.id !== resp.id);
+      }
+      if (!nextTarget) return state;
+
+      const totalDrop = nextBase * nextMult;
+      const comboLabel = playedCards.map((c) => c.title).join(' + ');
+      const players = state.players.map((p, i) =>
+        i === respIdx ? { ...p, pocket: nextPocket } : p
+      );
+
+      const msg = `🔥 UNO COUNTER! ${resp.name} stacked ${comboLabel} → -${totalDrop} tiles (${nextBase} × ${nextMult}) hurled at ${nextTarget.name}!`;
+
+      return {
+        ...state,
+        seq: state.seq + 1,
+        players,
+        discard: [...state.discard, ...playedCards],
+        attackChain: {
+          ...chain,
+          attackerId: resp.id,
+          targetId: nextTarget.id,
+          baseMinus: nextBase,
+          multiplier: nextMult,
+          cardsPlayed: [...chain.cardsPlayed, { by: resp.name, label: comboLabel }],
+        },
+        log: pushLog(state, msg),
+        lastEvent: {
+          id: state.seq + 1,
+          kind: 'counter_stack',
+          actorId: resp.id,
+          targetId: nextTarget.id,
+          text: msg,
+        },
+      };
+    }
+
+    case 'COUNTER_SHIELD': {
+      if (state.phase !== 'counter_chain' || !state.attackChain) return state;
+      const chain = state.attackChain;
+      const respIdx = state.players.findIndex((p) => p.id === chain.targetId);
+      if (respIdx === -1) return state;
+      const resp = state.players[respIdx];
+
+      const shieldInPocketIdx = resp.pocket.findIndex((c) => c.kind === 'shield');
+      if (!resp.shielded && shieldInPocketIdx === -1) return state;
+
+      let discard = [...state.discard];
+      const players = state.players.map((p, i) => {
+        if (i !== respIdx) return p;
+        if (p.shielded) return { ...p, shielded: false };
+        const usedCard = p.pocket[shieldInPocketIdx];
+        discard = [...discard, usedCard];
+        return { ...p, pocket: p.pocket.filter((_, k) => k !== shieldInPocketIdx) };
+      });
+
+      const totalDrop = chain.baseMinus * chain.multiplier;
+      const msg = `🛡️ ${resp.name} raised a Pitons Shield and deflected the entire -${totalDrop} tile chain!`;
+      const nextState = {
+        ...state,
+        seq: state.seq + 1,
+        players,
+        discard,
+        phase: 'draw',
+        attackChain: null,
+        log: pushLog(state, msg),
+        lastEvent: {
+          id: state.seq + 1,
+          kind: 'shield_block',
+          actorId: resp.id,
+          text: msg,
+        },
+      };
+      nextState.turnIndex = chain.fromPocket ? chain.originTurnIndex : advanceTurn(nextState, chain.originTurnIndex);
+      return nextState;
+    }
+
+    case 'ACCEPT_COUNTER_HIT': {
+      if (state.phase !== 'counter_chain' || !state.attackChain) return state;
+      const chain = state.attackChain;
+      const respIdx = state.players.findIndex((p) => p.id === chain.targetId);
+      if (respIdx === -1) return state;
+
+      const totalDrop = chain.baseMinus * chain.multiplier;
+      const stackSummary = chain.cardsPlayed.length > 1
+        ? `took the ${chain.cardsPlayed.length}-card stack (-${chain.baseMinus} × ${chain.multiplier})`
+        : `was hit by ${chain.cardsPlayed[0]?.label || 'a Minus card'}`;
+
+      const moved = movePlayerAndResolveTile(state, respIdx, -totalDrop, stackSummary);
+      if (moved.players[respIdx].tile < TOTAL_TILES - 1) {
+        moved.players[respIdx].inThroneRoom = false;
+      }
+
+      const nextState = {
+        ...state,
+        seq: state.seq + 1,
+        players: moved.players,
+        phase: 'draw',
+        attackChain: null,
+        lastEvent: {
+          ...moved.event,
+          // Preserve hazardKind so Trapdoor / Catapult / Portal ALWAYS animates cleanly!
+          attackerId: chain.attackerId,
+        },
+        log: moved.log,
+      };
+      nextState.turnIndex = chain.fromPocket ? chain.originTurnIndex : advanceTurn(nextState, chain.originTurnIndex);
+      return nextState;
+    }
+
     case 'INSPECT_THRONE_PROP': {
-      // Independent real-time Throne Room inspection by a summit player!
+      // Independent real-time Castle Hall exploration — ZERO setback trapdoors!
       const pIdx = state.players.findIndex((p) => p.id === action.playerId);
       if (pIdx === -1 || !state.players[pIdx].inThroneRoom) return state;
       const propId = action.propId;
       const pl = state.players[pIdx];
       const prevList = state.throneRoom.inspectedByPlayer[pl.id] || [];
+      const nextInspected = prevList.includes(propId) ? prevList : [...prevList, propId];
 
-      // Found the Royal Relic -> VICTORY!
+      // Found the randomized Secret Mechanism -> SLIDES OPEN THE HIDDEN VAULT DOOR!
       if (propId === state.throneRoom.relicPropId) {
-        const msg = `${pl.name} discovered the ${state.throneRoom.relic.name} inside the Throne Room and conquered the Mountain!`;
+        const propLabel = THRONE_PROPS.find((pr) => pr.id === propId)?.label || 'mechanism';
+        const msg = `🗝️ CLICK! ${pl.name} triggered the ${propLabel} — a hidden stone doorway rumbled open behind the Throne! Run inside for the Crown!`;
         return {
           ...state,
           seq: state.seq + 1,
-          phase: 'finished',
-          winnerId: pl.id,
-          log: pushLog(state, msg),
-          lastEvent: {
-            id: state.seq + 1,
-            kind: 'victory',
-            actorId: pl.id,
-            text: msg,
-          },
-        };
-      }
-
-      // Cheeky spring-loaded decoy trapdoor -> boots player back out above the clouds!
-      if (state.throneRoom.trapPropIds.includes(propId)) {
-        const players = state.players.map((p, i) =>
-          i === pIdx ? { ...p, tile: CASTLE_DROP_TILE, inThroneRoom: false } : p
-        );
-        const msg = `TRAP! ${pl.name} triggered a cheeky Castle Trapdoor and bounced out to Circle ${CASTLE_DROP_TILE}!`;
-        return {
-          ...state,
-          seq: state.seq + 1,
-          players,
           throneRoom: {
             ...state.throneRoom,
             inspectedByPlayer: {
               ...state.throneRoom.inspectedByPlayer,
-              [pl.id]: prevList.includes(propId) ? prevList : [...prevList, propId],
+              [pl.id]: nextInspected,
+            },
+            secretDoorOpenByPlayer: {
+              ...(state.throneRoom.secretDoorOpenByPlayer || {}),
+              [pl.id]: true,
             },
           },
           log: pushLog(state, msg),
           lastEvent: {
             id: state.seq + 1,
-            kind: 'throne_trap',
+            kind: 'secret_door_open',
             actorId: pl.id,
-            fromTile: TOTAL_TILES - 1,
-            toTile: CASTLE_DROP_TILE,
             text: msg,
           },
         };
       }
 
-      // Empty decoy prop
-      const propLabel = THRONE_PROPS.find((pr) => pr.id === propId)?.label || 'prop';
-      const msg = `${pl.name} checked the ${propLabel} — empty! Keep hunting!`;
+      const propDef = THRONE_PROPS.find((pr) => pr.id === propId);
+      const msg = `${pl.name} checked the ${propDef?.label || 'item'}: ${propDef?.emptyNote || 'Nothing unusual.'}`;
       return {
         ...state,
         seq: state.seq + 1,
@@ -749,7 +840,7 @@ export function mountainReducer(state, action) {
           ...state.throneRoom,
           inspectedByPlayer: {
             ...state.throneRoom.inspectedByPlayer,
-            [pl.id]: prevList.includes(propId) ? prevList : [...prevList, propId],
+            [pl.id]: nextInspected,
           },
         },
         log: pushLog(state, msg),
@@ -762,11 +853,37 @@ export function mountainReducer(state, action) {
       };
     }
 
+    case 'CLAIM_CASTLE_CROWN': {
+      // Player walked through the opened Secret Passage and reached the Summit Crown!
+      const pIdx = state.players.findIndex((p) => p.id === action.playerId);
+      if (pIdx === -1 || !state.players[pIdx].inThroneRoom) return state;
+      const pl = state.players[pIdx];
+      if (!state.throneRoom.secretDoorOpenByPlayer?.[pl.id]) return state;
+
+      const msg = `👑 ${pl.name} entered the Secret Vault and claimed the ${state.throneRoom.relic.name} to win Mountain Madness!`;
+      return {
+        ...state,
+        seq: state.seq + 1,
+        phase: 'finished',
+        winnerId: pl.id,
+        log: pushLog(state, msg),
+        lastEvent: {
+          id: state.seq + 1,
+          kind: 'victory',
+          actorId: pl.id,
+          text: msg,
+        },
+      };
+    }
+
     case 'BOT_THRONE_TICK': {
-      // Independent background search for AI bots currently inside the 3D Throne Room
       const botIdx = state.players.findIndex((p) => p.id === action.playerId && p.isBot && p.inThroneRoom);
       if (botIdx === -1) return state;
       const bot = state.players[botIdx];
+      // If bot already opened the secret door, claim the Crown on the next tick!
+      if (state.throneRoom.secretDoorOpenByPlayer?.[bot.id]) {
+        return mountainReducer(state, { type: 'CLAIM_CASTLE_CROWN', playerId: bot.id });
+      }
       const checked = state.throneRoom.inspectedByPlayer[bot.id] || [];
       const unchecked = THRONE_PROPS.filter((p) => !checked.includes(p.id));
       if (unchecked.length === 0) return state;
@@ -784,10 +901,39 @@ export function mountainReducer(state, action) {
 }
 
 /**
- * Smart AI Bot turn decision helper (supports pocketing, Double + Give-Minus combos, and smart switching!).
+ * Smart AI Bot turn & Uno Counter-Stack decision helper!
  */
 export function chooseBotAction(state) {
   if (state.phase === 'finished') return null;
+
+  // Handle Uno Counter-Chain response if a bot is the current target!
+  if (state.phase === 'counter_chain' && state.attackChain) {
+    const resp = state.players.find((p) => p.id === state.attackChain.targetId);
+    if (!resp?.isBot) return null;
+
+    const minusCard = resp.pocket.find((c) => c.kind === 'give_minus');
+    const doubleCard = resp.pocket.find((c) => c.kind === 'double');
+    const shieldCard = resp.pocket.find((c) => c.kind === 'shield');
+    const rivals = state.players.filter((p) => p.id !== resp.id);
+    const leader = [...rivals].sort((a, b) => b.tile - a.tile)[0];
+
+    // Counter-stack Uno-style if bot holds a Minus or Double card!
+    if (minusCard || doubleCard) {
+      const cardUids = [];
+      if (minusCard) cardUids.push(minusCard.uid);
+      if (doubleCard && (state.attackChain.baseMinus >= 3 || !minusCard)) cardUids.push(doubleCard.uid);
+      return {
+        type: 'COUNTER_STACK',
+        cardUids,
+        nextTargetId: leader?.id || state.attackChain.attackerId,
+      };
+    }
+    if (resp.shielded || shieldCard) {
+      return { type: 'COUNTER_SHIELD' };
+    }
+    return { type: 'ACCEPT_COUNTER_HIT' };
+  }
+
   const cur = state.players[state.turnIndex];
   if (!cur?.isBot) return null;
 
@@ -795,44 +941,43 @@ export function chooseBotAction(state) {
   const leader = [...rivals].sort((a, b) => b.tile - a.tile)[0];
 
   if (state.phase === 'draw') {
-    // Combo check: if bot holds Double + Give-Minus and a rival is ahead or near top, unleash it!
     const doubleCard = cur.pocket.find((c) => c.kind === 'double');
     const minusCard = cur.pocket.find((c) => c.kind === 'give_minus');
     const shieldCard = cur.pocket.find((c) => c.kind === 'shield');
 
-    if (shieldCard && !cur.shielded && cur.tile >= 45) {
+    if (shieldCard && !cur.shielded && cur.tile >= 14) {
       return { type: 'PLAY_POCKET_CARD', cardUid: shieldCard.uid };
     }
-    if (doubleCard && minusCard && !cur.doubleArmed && leader && leader.tile >= 55) {
+    if (doubleCard && minusCard && leader && leader.tile >= Math.max(20, cur.tile + 3) && !cur.doubleArmed) {
       return { type: 'PLAY_POCKET_CARD', cardUid: doubleCard.uid };
     }
-    if (minusCard && (cur.doubleArmed || (leader && leader.tile >= 78))) {
+    if (minusCard && leader && (cur.doubleArmed || leader.tile >= cur.tile + 10 || leader.tile >= TOTAL_TILES - 18)) {
       return { type: 'PLAY_POCKET_CARD', cardUid: minusCard.uid };
     }
-    if (doubleCard && !cur.doubleArmed && cur.tile >= 86) {
+    if (doubleCard && !cur.doubleArmed && cur.tile >= TOTAL_TILES - 24) {
       return { type: 'PLAY_POCKET_CARD', cardUid: doubleCard.uid };
     }
     return { type: 'DRAW_CARD' };
   }
 
-  if (state.phase === 'card_reveal' && state.activeCard) {
+  if (state.phase === 'card_reveal') {
     return { type: 'RESOLVE_DRAWN_CARD' };
   }
 
   if (state.phase === 'card_choice' && state.activeCard) {
-    // Tuck Double or Give-Minus secretly if early in climb and pocket has room!
-    if (
-      state.activeCard.pocketable &&
-      cur.pocket.length < MAX_POCKET_SIZE &&
-      (state.activeCard.kind === 'double' || (state.activeCard.kind === 'give_minus' && (!leader || leader.tile < 40)))
-    ) {
+    if (cur.pocket.length < MAX_POCKET_SIZE && (state.activeCard.kind === 'double' || state.activeCard.kind === 'give_minus')) {
+      if (state.activeCard.kind === 'give_minus' && leader && leader.tile >= cur.tile + 12) {
+        return { type: 'PLAY_DRAWN_SPECIAL' };
+      }
       return { type: 'POCKET_DRAWN_CARD' };
     }
     return { type: 'PLAY_DRAWN_SPECIAL' };
   }
 
-  if (state.phase === 'choose_target' && state.activeCard && leader) {
-    return { type: 'RESOLVE_TARGET', targetId: leader.id };
+  if (state.phase === 'choose_target' && state.activeCard) {
+    if (leader) {
+      return { type: 'RESOLVE_TARGET', targetId: leader.id };
+    }
   }
 
   return null;

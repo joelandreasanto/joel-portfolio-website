@@ -287,7 +287,7 @@ function createRichTownMaterials() {
 /**
  * Builds crisp stepped 3D staircases supporting BOTH X-axis and Z-axis ramps!
  */
-function buildVisualStaircase(ramp, mat, railMat = null) {
+function buildVisualStaircase(ramp, mat) {
   const g = new THREE.Group();
   const riseTotal = Math.abs(ramp.yEnd - ramp.yStart);
   const steps = Math.max(8, Math.round(riseTotal * 3.4));
@@ -295,11 +295,14 @@ function buildVisualStaircase(ramp, mat, railMat = null) {
   const d = ramp.maxZ - ramp.minZ;
   const rise = (ramp.yEnd - ramp.yStart) / steps;
   const isX = ramp.axis === 'x';
+  const isCity = !ramp.buildingId;
+  const minFloor = Math.min(ramp.yStart, ramp.yEnd);
 
   for (let i = 0; i < steps; i += 1) {
     const f = (i + 0.5) / steps;
     const stepTop = ramp.yStart + (i + 1) * rise;
-    const stepH = Math.max(0.28, Math.abs(rise) + 0.2);
+    // City stairways sit solidly grounded to the lower terrace (zero floating gaps or protruding cheek walls!)
+    const stepH = isCity ? Math.max(0.32, stepTop - minFloor + 0.12) : Math.max(0.28, Math.abs(rise) + 0.2);
 
     if (isX) {
       const tread = w / steps;
@@ -315,24 +318,6 @@ function buildVisualStaircase(ramp, mat, railMat = null) {
       m.position.set((ramp.minX + ramp.maxX) * 0.5, stepTop - stepH * 0.5, z);
       m.receiveShadow = true;
       g.add(m);
-    }
-  }
-
-  // Add subtle flanking stone cheek-walls on Grand City Stairways!
-  if (railMat && !ramp.buildingId) {
-    const midY = (ramp.yStart + ramp.yEnd) * 0.5 + 0.55;
-    if (isX) {
-      for (const sz of [ramp.minZ - 0.22, ramp.maxZ + 0.22]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(w, riseTotal * 0.55 + 0.8, 0.44), railMat);
-        wall.position.set((ramp.minX + ramp.maxX) * 0.5, midY - 0.35, sz);
-        g.add(wall);
-      }
-    } else {
-      for (const sx of [ramp.minX - 0.22, ramp.maxX + 0.22]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.44, riseTotal * 0.55 + 0.8, d), railMat);
-        wall.position.set(sx, midY - 0.35, (ramp.minZ + ramp.maxZ) * 0.5);
-        g.add(wall);
-      }
     }
   }
   return g;
@@ -385,7 +370,7 @@ export function buildTownScene(scene, layout, initialRadius = 128) {
     staticRaw.add(cap);
   }
 
-  // Distinct Roadways & Narrow Medieval Alley Strips (placed cleanly at terrace elevation!)
+  // Distinct Roadways & Narrow Medieval Alley Strips (finely segmented, NEVER jutting off terrace cliffs!)
   for (const rd of layout.roads) {
     const mat =
       rd.style === 'modern_asphalt'
@@ -393,30 +378,51 @@ export function buildTownScene(scene, layout, initialRadius = 128) {
         : rd.style === 'asphalt_worn'
           ? mats.road_worn
           : mats.road_cobble;
-    // Split long roads into segments so each sits flush on its exact local terrace height!
     const isHoriz = rd.w > rd.d;
-    const segCount = isHoriz ? 16 : 14;
+    const span = isHoriz ? rd.w : rd.d;
+    const segCount = Math.max(8, Math.ceil(span / 4.0));
     for (let s = 0; s < segCount; s += 1) {
       const f0 = s / segCount - 0.5;
       const f1 = (s + 1) / segCount - 0.5;
       const sx = isHoriz ? rd.x + (f0 + f1) * 0.5 * rd.w : rd.x;
       const sz = isHoriz ? rd.z : rd.z + (f0 + f1) * 0.5 * rd.d;
-      if (Math.abs(sx - layout.canal.x) < layout.canal.width * 0.55) continue;
-      const sy = getCityBaseY(sx, sz);
-      const sw = isHoriz ? rd.w / segCount + 0.1 : rd.w;
-      const sd = isHoriz ? rd.d : rd.d / segCount + 0.1;
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.08, sd), mat);
-      seg.position.set(sx, sy + 0.04, sz);
+      if (Math.abs(sx - layout.canal.x) < layout.canal.width * 0.62) continue;
+      const sw = isHoriz ? rd.w / segCount : rd.w;
+      const sd = isHoriz ? rd.d : rd.d / segCount;
+      // Only place segment if all 4 corners share the exact same terrace elevation (zero mid-air overhanging strips!)
+      const yC = getCityBaseY(sx, sz);
+      const yA = getCityBaseY(sx - sw * 0.48, sz - sd * 0.48);
+      const yB = getCityBaseY(sx + sw * 0.48, sz + sd * 0.48);
+      const yD = getCityBaseY(sx - sw * 0.48, sz + sd * 0.48);
+      const yE = getCityBaseY(sx + sw * 0.48, sz - sd * 0.48);
+      if (yA !== yC || yB !== yC || yD !== yC || yE !== yC) continue;
+
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.04, 0.08, sd + 0.04), mat);
+      seg.position.set(sx, yC + 0.04, sz);
       seg.receiveShadow = true;
       staticRaw.add(seg);
     }
   }
   for (const al of layout.alleys) {
-    const ay = getCityBaseY(al.x, al.z);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(al.w, 0.07, al.d), mats.road_cobble);
-    strip.position.set(al.x, ay + 0.04, al.z);
-    strip.receiveShadow = true;
-    staticRaw.add(strip);
+    const isHoriz = al.w > al.d;
+    const span = isHoriz ? al.w : al.d;
+    const segCount = Math.max(4, Math.ceil(span / 4.0));
+    for (let s = 0; s < segCount; s += 1) {
+      const f0 = s / segCount - 0.5;
+      const f1 = (s + 1) / segCount - 0.5;
+      const sx = isHoriz ? al.x + (f0 + f1) * 0.5 * al.w : al.x;
+      const sz = isHoriz ? al.z : al.z + (f0 + f1) * 0.5 * al.d;
+      const sw = isHoriz ? al.w / segCount : al.w;
+      const sd = isHoriz ? al.d : al.d / segCount;
+      const yC = getCityBaseY(sx, sz);
+      const yA = getCityBaseY(sx - sw * 0.46, sz - sd * 0.46);
+      const yB = getCityBaseY(sx + sw * 0.46, sz + sd * 0.46);
+      if (yA !== yC || yB !== yC) continue;
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.04, 0.07, sd + 0.04), mats.road_cobble);
+      strip.position.set(sx, yC + 0.04, sz);
+      strip.receiveShadow = true;
+      staticRaw.add(strip);
+    }
   }
 
   // Overhead Vaulted Stone Alley Archways spanning the narrow Old Town cut-throughs!
@@ -674,7 +680,7 @@ export function buildTownScene(scene, layout, initialRadius = 128) {
       : isCity
         ? mats.gothic_stone
         : mats.wood_floor;
-    staticRaw.add(buildVisualStaircase(r, stairMat, isCity ? mats.gothic_trim : null));
+    staticRaw.add(buildVisualStaircase(r, stairMat));
   }
 
   // Interactive Hinged Swinging 3D Doors (kept in dynamicGroup!)
@@ -893,23 +899,10 @@ export function buildTownScene(scene, layout, initialRadius = 128) {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.65, radius + 0.65, 96), boundaryRingMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - 0.55, radius + 0.55, 96), boundaryRingMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.2;
+    ring.position.y = 0.22;
     boundaryGroup.add(ring);
-
-    const wallRibbon = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, 5.5, 72, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: '#fbbf24',
-        transparent: true,
-        opacity: 0.065,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    wallRibbon.position.y = 2.8;
-    boundaryGroup.add(wallRibbon);
   }
   setPlayRadiusVisual(initialRadius);
 

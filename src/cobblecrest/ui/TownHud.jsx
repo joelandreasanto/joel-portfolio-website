@@ -6,7 +6,7 @@
    - Interactive `[E] Open / Close Door` prompt when near any enterable doorway!
    ============================================================================ */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { PLAY_RADII } from '../data/townLayout.js';
 import { TOWN_MODES } from '../engine/townModes.js';
 
@@ -23,6 +23,7 @@ export default function TownHud({
   onToggleCam,
   onLockMouse,
 }) {
+  const [controlsOpen, setControlsOpen] = useState(false);
   const modeInfo = TOWN_MODES.find((m) => m.id === hud.modeId) || TOWN_MODES[0];
   const mins = Math.floor((hud.roundTime || 0) / 60);
   const secs = String((hud.roundTime || 0) % 60).padStart(2, '0');
@@ -102,6 +103,17 @@ export default function TownHud({
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setControlsOpen((v) => !v)}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold backdrop-blur cursor-pointer ${
+                controlsOpen
+                  ? 'border-amber-400/60 bg-amber-400/20 text-amber-200'
+                  : 'border-white/10 bg-slate-950/75 text-slate-200 hover:border-amber-400/50'
+              }`}
+            >
+              {controlsOpen ? '✕ Hide Keys' : '? Controls'}
+            </button>
+            <button
+              type="button"
               onClick={onToggleCam}
               className="rounded-lg border border-white/10 bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-slate-200 backdrop-blur hover:border-amber-400/50 cursor-pointer"
             >
@@ -115,6 +127,42 @@ export default function TownHud({
               {hud.pointerLocked ? 'Mouse Locked (Esc)' : 'Lock Mouse Look'}
             </button>
           </div>
+
+          {controlsOpen && (
+            <div className="w-64 rounded-2xl border border-amber-300/35 bg-slate-950/90 p-3 text-[11px] text-slate-200 shadow-2xl backdrop-blur-md space-y-1.5">
+              <div className="font-bold uppercase tracking-wider text-amber-300 text-[10px]">
+                Key Controls Legend
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Move</span>
+                <span className="font-mono text-white">W A S D / ↑ ↓</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Turn Left / Right</span>
+                <span className="font-mono text-white">← → / Mouse</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Aim / Cam Up &amp; Down</span>
+                <span className="font-mono text-amber-200">Q (Up) · R (Down)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Jump / Sprint</span>
+                <span className="font-mono text-white">Space · Shift</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Open / Close Doors</span>
+                <span className="font-mono text-white">E</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">1st / 3rd Person Cam</span>
+                <span className="font-mono text-white">V</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Bow Draw &amp; Shoot</span>
+                <span className="font-mono text-emerald-300">Hold F / Click</span>
+              </div>
+            </div>
+          )}
 
           {isHostOrSolo && (
             <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-slate-950/75 p-1 backdrop-blur-md text-[10px]">

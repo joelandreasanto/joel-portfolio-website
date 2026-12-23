@@ -52,6 +52,64 @@ const DEMO_SPOTIFY_STREAMS = [
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+/**
+ * Strips common Spotify live / remaster / acoustic / deluxe / edition suffixes
+ * so multiple releases or live recordings of the same song consolidate cleanly
+ * when the user toggles "Consolidate Song Versions" ON.
+ */
+function canonicalTrackName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  // Strip parenthetical or bracketed version tags (Live, Remaster, Acoustic, Edit, Demo, Deluxe, Mono/Stereo, Year, etc.)
+  const parenTagRe =
+    /\s*[([]([^)\]]*\b(live|remaster\w*|acoustic|deluxe|anniversary|radio\s*edit|single\s*version|album\s*version|original\s*mix|demo|edit|version|mono|stereo|remix|session|unplugged|instrumental|reissue|bonus|mix|mtv|bbc|recorded\s+at|from\s+the)\b[^)\]]*)[)\]]\s*/gi;
+  // Strip trailing " - Live...", " - 2011 Remaster...", " - Acoustic...", etc.
+  const dashTagRe =
+    /\s*[-–—]\s*((19|20)\d{2}\s*)?(live\b|remaster\w*|acoustic\b|deluxe\b|anniversary\b|radio\s*edit\b|single\s*version\b|album\s*version\b|demo\b|mono\b|stereo\b|remix\b|unplugged\b|instrumental\b|reissue\b|version\b|edit\b|session\b).*$/i;
+
+  let prev = '';
+  for (let i = 0; i < 4 && s !== prev; i += 1) {
+    prev = s;
+    s = s.replace(parenTagRe, ' ').replace(dashTagRe, '').replace(/\s+/g, ' ').trim();
+  }
+  return s || String(raw || '').trim();
+}
+
+function consolidateTrackList(list) {
+  const map = new Map();
+  for (const t of list) {
+    const cleanName = canonicalTrackName(t.track);
+    const key = `${t.artist.toLowerCase()}|||${cleanName.toLowerCase()}`;
+    const tMs = t.totalMs || t.ms * t.plays;
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        ...t,
+        track: cleanName,
+        totalMs: tMs,
+        plays: t.plays,
+        skips: t.skips || 0,
+        mergedCount: 1,
+        // Keep shortest non-live album name when merging!
+        _isOriginal: cleanName.toLowerCase() === t.track.toLowerCase(),
+      });
+    } else {
+      existing.totalMs += tMs;
+      existing.plays += t.plays;
+      existing.skips = (existing.skips || 0) + (t.skips || 0);
+      existing.ms = Math.round(existing.totalMs / Math.max(1, existing.plays));
+      existing.genre = existing.ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
+      existing.mergedCount += 1;
+      const incomingIsOriginal = cleanName.toLowerCase() === t.track.toLowerCase();
+      if (!existing._isOriginal && incomingIsOriginal) {
+        existing._isOriginal = true;
+        if (t.album) existing.album = t.album;
+      }
+    }
+  }
+  return Array.from(map.values());
+}
+
 export default function SpotifyLabView({ onBackToHub, onLock }) {
   const [dataset, setDataset] = useState(null);
   const [cacheLoaded, setCacheLoaded] = useState(false);
@@ -60,6 +118,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   const [uploadStatus, setUploadStatus] = useState('');
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'tracks' | 'explorer' | 'staging' | 'live'
   const [selectedYear, setSelectedYear] = useState('all'); // 'all' | '2026' | '2025' | ...
+  const [consolidateVersions, setConsolidateVersions] = useState(false);
   const [selectedArtist, setSelectedArtist] = useState('');
 
   // Explorer & Staging filters
@@ -111,8 +170,8 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   const activeYear =
     selectedYear !== 'all' && availableYears.includes(selectedYear) && hasYearFilterData ? selectedYear : 'all';
 
-  // Scoped tracks for the selected year (or All Time)
-  const streams = useMemo(() => {
+  // Scoped tracks for the selected year (or All Time), optionally consolidating Live/Remaster versions!
+  const rawScopedStreams = useMemo(() => {
     const raw = dataset?.tracks || DEMO_SPOTIFY_STREAMS;
     if (activeYear === 'all') return raw;
     const out = [];
@@ -129,6 +188,13 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     }
     return out;
   }, [dataset, activeYear]);
+
+  const streams = useMemo(
+    () => (consolidateVersions ? consolidateTrackList(rawScopedStreams) : rawScopedStreams),
+    [rawScopedStreams, consolidateVersions]
+  );
+
+  const mergedVersionCount = consolidateVersions ? Math.max(0, rawScopedStreams.length - streams.length) : 0;
 
   // Sync 24/7 ListenBrainz Listens into IndexedDB (100% free, unlimited catch-up, zero API key!)
   const runListenBrainzSync = useCallback(async (overrideUser = '', overrideDataset = null) => {
@@ -372,7 +438,12 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   // Scoped KPI metadata (All Time vs. Selected Year)
   const scopedMeta = useMemo(() => {
     if (!dataset?.meta) return null;
-    if (activeYear === 'all') return dataset.meta;
+    if (activeYear === 'all') {
+      return {
+        ...dataset.meta,
+        uniqueTracks: streams.length,
+      };
+    }
     const yd = dataset.yearDetails?.[activeYear];
     if (!yd) return dataset.meta;
     const uniqueArtistsSet = new Set();
@@ -772,47 +843,69 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
           </div>
         )}
 
-        {/* Instant Year Filter Pill Bar */}
-        {availableYears.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-800/90 bg-slate-900/50 px-3.5 py-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1.5">
-              Year Filter:
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedYear('all')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                activeYear === 'all'
-                  ? 'bg-[#5EEAD4] text-slate-950'
-                  : 'bg-slate-800/80 text-slate-300 hover:text-white'
-              }`}
-            >
-              All Time
-            </button>
-            {availableYears.map((yr) => (
-              <button
-                key={yr}
-                type="button"
-                disabled={!hasYearFilterData}
-                onClick={() => setSelectedYear(yr)}
-                title={
-                  hasYearFilterData
-                    ? `Filter all Spotify Lab views to ${yr}`
-                    : 'Re-drop your .zip once to unlock per-year filtering'
-                }
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono transition ${
-                  !hasYearFilterData
-                    ? 'bg-slate-900 text-slate-600 cursor-not-allowed'
-                    : activeYear === yr
-                      ? 'bg-[#5EEAD4] text-slate-950 font-bold cursor-pointer'
-                      : 'bg-slate-800/80 text-slate-300 hover:text-white cursor-pointer'
-                }`}
-              >
-                {yr}
-              </button>
-            ))}
+        {/* Instant Year Filter Pill Bar + Song Version Consolidation Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/90 bg-slate-900/50 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {availableYears.length > 0 && (
+              <>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1.5">
+                  Year Filter:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedYear('all')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    activeYear === 'all'
+                      ? 'bg-[#5EEAD4] text-slate-950'
+                      : 'bg-slate-800/80 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  All Time
+                </button>
+                {availableYears.map((yr) => (
+                  <button
+                    key={yr}
+                    type="button"
+                    disabled={!hasYearFilterData}
+                    onClick={() => setSelectedYear(yr)}
+                    title={
+                      hasYearFilterData
+                        ? `Filter all Spotify Lab views to ${yr}`
+                        : 'Re-drop your .zip once to unlock per-year filtering'
+                    }
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono transition ${
+                      !hasYearFilterData
+                        ? 'bg-slate-900 text-slate-600 cursor-not-allowed'
+                        : activeYear === yr
+                          ? 'bg-[#5EEAD4] text-slate-950 font-bold cursor-pointer'
+                          : 'bg-slate-800/80 text-slate-300 hover:text-white cursor-pointer'
+                    }`}
+                  >
+                    {yr}
+                  </button>
+                ))}
+              </>
+            )}
           </div>
-        )}
+
+          <button
+            type="button"
+            onClick={() => setConsolidateVersions((v) => !v)}
+            title="Combines Remasters, Live, Acoustic, Deluxe & Edit versions of the same song into one unified track across all stats"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+              consolidateVersions
+                ? 'bg-amber-400/20 border-amber-400/50 text-amber-200'
+                : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-white'
+            }`}
+          >
+            <span>{consolidateVersions ? '● Merge Song Versions: ON' : '○ Merge Song Versions: OFF'}</span>
+            {consolidateVersions && mergedVersionCount > 0 && (
+              <span className="rounded bg-amber-400/25 px-1.5 py-0.5 font-mono text-[10px] text-amber-100">
+                -{mergedVersionCount.toLocaleString()} dupes
+              </span>
+            )}
+          </button>
+        </div>
 
         {/* Rich KPI Strip (automatically scoped to All Time or Selected Year!) */}
         {scopedMeta && (
@@ -1166,6 +1259,11 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                       <div className="font-medium text-slate-100 truncate">
                         <span className="font-mono text-slate-500 mr-2">#{t.rank}</span>
                         {t.track}
+                        {t.mergedCount > 1 && (
+                          <span className="ml-1.5 rounded bg-amber-400/15 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+                            {t.mergedCount} vers.
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">
                         {t.artist} {t.album ? `· ${t.album}` : ''}

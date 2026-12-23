@@ -51,10 +51,16 @@ const PHASE_ICON = {
   Night: '🌙',
 };
 
-function Board3DCanvas({ game, isRaining = false }) {
+function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChange }) {
   const containerRef = useRef(null);
   const worldRef = useRef(null);
   const initialGameRef = useRef(game);
+  const initialFocusRef = useRef(focusPlayerId);
+  const animCbRef = useRef(onAnimatingChange);
+
+  useEffect(() => {
+    animCbRef.current = onAnimatingChange;
+  }, [onAnimatingChange]);
 
   const [camPreset, setCamPreset] = useState('follow');
   const [skyMode, setSkyMode] = useState('auto');
@@ -65,7 +71,9 @@ function Board3DCanvas({ game, isRaining = false }) {
     const el = containerRef.current;
     if (!el) return undefined;
     const world = createMountainWorld(el, initialGameRef.current, {
+      focusPlayerId: initialFocusRef.current,
       onPhaseChange: (phase) => setLivePhase(phase),
+      onAnimatingChange: (busy) => animCbRef.current?.(busy),
     });
     worldRef.current = world;
     return () => {
@@ -75,8 +83,8 @@ function Board3DCanvas({ game, isRaining = false }) {
   }, []);
 
   useEffect(() => {
-    worldRef.current?.updateGame(game);
-  }, [game]);
+    worldRef.current?.updateGame(game, focusPlayerId);
+  }, [game, focusPlayerId]);
 
   useEffect(() => {
     worldRef.current?.setTimeMode(skyMode);
@@ -143,7 +151,7 @@ function Board3DCanvas({ game, isRaining = false }) {
       {/* Bottom Camera Presets */}
       <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border border-sky-300/25 bg-slate-950/80 p-1 shadow-xl backdrop-blur-md">
         {[
-          { id: 'follow', label: 'Follow Climber' },
+          { id: 'follow', label: 'My Climber' },
           { id: 'overview', label: 'Full Mountain' },
           { id: 'summit', label: 'Castle Peak' },
         ].map((cam) => (

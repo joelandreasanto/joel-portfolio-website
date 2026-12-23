@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspens
 import { createPortal } from 'react-dom';
 import FamilyTree from './FamilyTree';
 import EXTERNAL_GALLERY_VIDEOS from './assets/gallery/videos.json';
+import GALLERY_MANIFEST from './assets/gallery/manifest.json';
 
 // Games: isolated in their own folders and loaded on demand.
 const GamesHub = lazy(() => import('./games/GamesHub.jsx'));
@@ -3101,6 +3102,13 @@ const AUTO_GALLERY_ITEMS = (() => {
         .trim();
     const cleanTitle = formatSegment(rawTitlePart);
     const cleanLoc = rawLocPart ? formatSegment(rawLocPart) : null;
+    const manifestEntry = GALLERY_MANIFEST?.[`${cat}/${fileName}`.toLowerCase()];
+    const aspect =
+      manifestEntry && manifestEntry.w && manifestEntry.h
+        ? manifestEntry.w / manifestEntry.h
+        : isVideo
+          ? 16 / 9
+          : 1.5;
     return {
       id: `local_${idx}`,
       cat,
@@ -3108,6 +3116,7 @@ const AUTO_GALLERY_ITEMS = (() => {
       src: url,
       thumb: isVideo ? null : thumb || url,
       embedUrl: null,
+      aspect,
       title: { en: cleanTitle || `Media ${idx + 1}`, de: cleanTitle || `Medium ${idx + 1}` },
       loc: cleanLoc,
       specs: isVideo ? 'Video' : 'Photo',
@@ -3131,6 +3140,7 @@ const AUTO_GALLERY_ITEMS = (() => {
         src: embedUrl ? null : entry.url.trim(),
         thumb: entry.thumbnail || autoThumb || null,
         embedUrl,
+        aspect: 16 / 9,
         title: titleObj,
         loc: entry.location || null,
         specs: entry.specs || '4K Video',
@@ -3171,39 +3181,169 @@ function shuffleGalleryItems(list) {
   return weighted.map((w) => w.item);
 }
 
-// Interlocking 10-card editorial Bento rhythm on a 6-column desktop grid (zero orphan gaps per 5-card spread).
-const BENTO_PATTERN = [
-  { cls: 'col-span-1 row-span-3 sm:col-span-2 sm:row-span-3 lg:col-span-4 lg:row-span-3', featured: true },
-  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-4', featured: true },
-  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-3', featured: false },
-  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-2 lg:col-span-2 lg:row-span-3', featured: false },
-  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-2 lg:col-span-2 lg:row-span-2', featured: false },
-  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-4', featured: true },
-  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-3 lg:col-span-4 lg:row-span-2', featured: true },
-  { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-2 lg:col-span-2 lg:row-span-2', featured: false },
-  { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-4', featured: true },
-  { cls: 'col-span-1 row-span-2 sm:col-span-2 sm:row-span-2 lg:col-span-4 lg:row-span-2', featured: true },
-];
+// Build zero-crop editorial spreads: alternates asymmetric "1 Big Hero + 2 Stacked"
+// spreads with justified 2-photo and 3-photo rows so every image renders at its exact
+// natural aspect ratio with flush edges and varied visual scale.
+function buildEditorialSpreads(list, aspectMap, spreadOffset = 0) {
+  const getAr = (item) => aspectMap[item.id] || item.aspect || 1.5;
+  const spreads = [];
+  if (list.length === 0) return spreads;
+  if (list.length === 1) {
+    spreads.push({ type: 'single', items: [list[0]] });
+    return spreads;
+  }
 
-function getBentoSlot(idx, total, spreadOffset = 0) {
-  if (total === 1) {
-    return { cls: 'col-span-1 row-span-3 sm:col-span-2 sm:row-span-4 lg:col-span-4 lg:row-span-4', featured: true };
+  // Rhythm of spread styles; avoids leaving a lonely 1-item orphan at the bottom.
+  const rhythm = ['hero-left', 'row-2', 'row-3', 'hero-right', 'row-2'];
+  let i = 0;
+  let step = spreadOffset;
+
+  while (i < list.length) {
+    const rem = list.length - i;
+    if (rem === 1) {
+      spreads.push({ type: 'single', items: [list[i]] });
+      break;
+    }
+    if (rem === 2) {
+      spreads.push({ type: 'row', items: list.slice(i, i + 2) });
+      break;
+    }
+    if (rem === 4) {
+      spreads.push({ type: 'row', items: list.slice(i, i + 2) });
+      spreads.push({ type: 'row', items: list.slice(i + 2, i + 4) });
+      break;
+    }
+
+    let kind = rhythm[step % rhythm.length];
+    if (rem === 3 && kind === 'row-2') kind = 'hero-left';
+    if (rem === 5 && kind === 'row-3') kind = 'hero-left';
+    step += 1;
+
+    if ((kind === 'hero-left' || kind === 'hero-right') && rem >= 3) {
+      const slice = list.slice(i, i + 3);
+      // Prefer a landscape photo in the big hero slot so the 1+2 spread stays balanced.
+      const heroIdx = slice.findIndex((it) => getAr(it) >= 1.1);
+      if (heroIdx >= 0) {
+        const hero = slice[heroIdx];
+        const stack = slice.filter((_, idx) => idx !== heroIdx);
+        const a = getAr(hero);
+        const b = getAr(stack[0]);
+        const c = getAr(stack[1]);
+        // Exact gap-compensated flex split on ~1104px desktop width (16px gap)
+        const W = 1104;
+        const g = 16;
+        const S = 1 / b + 1 / c;
+        const wHero = ((W - g) * S + g) / (1 / a + S);
+        const wStack = Math.max(120, W - g - wHero);
+        spreads.push({
+          type: kind,
+          hero,
+          stack,
+          heroFlex: wHero,
+          stackFlex: wStack,
+        });
+        i += 3;
+        continue;
+      }
+      // If all 3 are vertical portraits, a clean 3-photo row looks far better
+      spreads.push({ type: 'row', items: slice });
+      i += 3;
+    } else if (kind === 'row-3' && rem >= 3) {
+      spreads.push({ type: 'row', items: list.slice(i, i + 3) });
+      i += 3;
+    } else {
+      spreads.push({ type: 'row', items: list.slice(i, i + 2) });
+      i += 2;
+    }
   }
-  if (total === 2) {
-    return idx === 0
-      ? { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-4 lg:row-span-3', featured: true }
-      : { cls: 'col-span-1 row-span-3 sm:col-span-1 sm:row-span-3 lg:col-span-2 lg:row-span-3', featured: false };
-  }
-  if (total === 3) {
-    if (idx === 0) return { cls: 'col-span-1 row-span-3 sm:col-span-2 sm:row-span-3 lg:col-span-3 lg:row-span-4', featured: true };
-    return { cls: 'col-span-1 row-span-2 sm:col-span-1 sm:row-span-2 lg:col-span-3 lg:row-span-2', featured: false };
-  }
-  return BENTO_PATTERN[(idx + spreadOffset) % BENTO_PATTERN.length];
+
+  return spreads;
 }
 
 const INITIAL_SHUFFLED_GALLERY = shuffleGalleryItems(
   AUTO_GALLERY_ITEMS.length > 0 ? AUTO_GALLERY_ITEMS : GALLERY_ITEMS
 );
+
+function GalleryPhotoCard({ item, lang, featured = false, onOpen, onMeasure }) {
+  const catLabel = formatCategoryLabel(item.cat, lang);
+  const subtitleLine = [item.loc || catLabel, item.specs].filter(Boolean).join(' · ');
+  const hasVisual = Boolean(item.thumb || item.src);
+  const primarySrc = featured ? item.src || item.thumb : item.thumb || item.src;
+  const imgSrcSet =
+    item.thumb && item.src && item.thumb !== item.src
+      ? `${item.thumb} 1600w, ${item.src} 2400w`
+      : undefined;
+
+  return (
+    <button
+      onClick={() => onOpen(item)}
+      className={`group relative block w-full rounded-2xl overflow-hidden border border-[#2A303B]/90 hover:border-[#5EEAD4]/60 hover:shadow-[0_14px_38px_-14px_rgba(94,234,212,0.22)] bg-gradient-to-br ${item.grad} text-left transition-all duration-300 hover:-translate-y-0.5`}
+    >
+      {primarySrc && !item.isVideo ? (
+        <img
+          src={primarySrc}
+          srcSet={imgSrcSet}
+          sizes={featured ? '(max-width: 768px) 100vw, 68vw' : '(max-width: 768px) 100vw, 45vw'}
+          alt={item.title[lang]}
+          loading="lazy"
+          decoding="async"
+          onLoad={(e) => {
+            const { naturalWidth, naturalHeight } = e.currentTarget;
+            if (naturalWidth && naturalHeight && onMeasure) {
+              onMeasure(item.id, naturalWidth / naturalHeight);
+            }
+          }}
+          className="w-full h-auto block transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+        />
+      ) : item.thumb && item.isVideo ? (
+        <img
+          src={item.thumb}
+          alt={item.title[lang]}
+          loading="lazy"
+          decoding="async"
+          className="w-full aspect-video object-cover block transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+        />
+      ) : item.src && item.isVideo ? (
+        <video
+          src={item.src}
+          muted
+          playsInline
+          preload="metadata"
+          className="w-full aspect-video object-cover block transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="w-full aspect-[3/2]" />
+      )}
+
+      {hasVisual && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#0B0D11]/88 via-[#0B0D11]/35 to-transparent" />
+      )}
+
+      <div className="pointer-events-none absolute inset-0 p-4 sm:p-5 flex flex-col justify-between">
+        <div className="flex items-center justify-between w-full">
+          <span className="px-2.5 py-1 rounded-full bg-[#0B0D11]/55 backdrop-blur-md border border-white/10 text-[10px] font-mono text-[#5EEAD4] uppercase tracking-wider">
+            {catLabel}
+          </span>
+          {(item.isVideo || item.cat === 'drone') && (
+            <span className="w-8 h-8 rounded-full bg-[#0B0D11]/65 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:border-[#5EEAD4]/60 transition">
+              <Icons.Play className="w-3.5 h-3.5 text-[#F1F5F9] group-hover:text-[#5EEAD4]" />
+            </span>
+          )}
+        </div>
+        <div className="space-y-0.5">
+          <div
+            className={`${
+              featured ? 'text-base sm:text-lg' : 'text-sm'
+            } font-medium text-[#F1F5F9] leading-snug drop-shadow`}
+          >
+            {item.title[lang]}
+          </div>
+          <div className="text-[11px] text-[#CBD5E1]/90 drop-shadow">{subtitleLine}</div>
+        </div>
+      </div>
+    </button>
+  );
+}
 
 function PhotographyPage({ lang, onNavigateContact }) {
   const t = TRANSLATIONS[lang].photography;
@@ -3211,13 +3351,21 @@ function PhotographyPage({ lang, onNavigateContact }) {
   const [activeItem, setActiveItem] = useState(null);
   const [orderedItems, setOrderedItems] = useState(INITIAL_SHUFFLED_GALLERY);
   const [spreadOffset, setSpreadOffset] = useState(0);
+  const [aspectMap, setAspectMap] = useState({});
 
   const hasRealMedia = AUTO_GALLERY_ITEMS.length > 0;
   const items = orderedItems;
 
+  const handleMeasure = useCallback((id, ar) => {
+    setAspectMap((prev) => {
+      if (prev[id] && Math.abs(prev[id] - ar) < 0.01) return prev;
+      return { ...prev, [id]: ar };
+    });
+  }, []);
+
   const handleShuffle = useCallback(() => {
     setOrderedItems((prev) => shuffleGalleryItems(prev));
-    setSpreadOffset((prev) => (prev === 0 ? 5 : 0));
+    setSpreadOffset((prev) => (prev + 1) % 5);
   }, []);
 
   const filterKeys = useMemo(() => {
@@ -3241,6 +3389,11 @@ function PhotographyPage({ lang, onNavigateContact }) {
   const visible = useMemo(
     () => (activeFilter === 'all' ? items : items.filter((i) => i.cat === activeFilter)),
     [items, activeFilter]
+  );
+
+  const spreads = useMemo(
+    () => buildEditorialSpreads(visible, aspectMap, spreadOffset),
+    [visible, aspectMap, spreadOffset]
   );
 
   const activeIndex = useMemo(
@@ -3322,60 +3475,91 @@ function PhotographyPage({ lang, onNavigateContact }) {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 auto-rows-[105px] sm:auto-rows-[110px] grid-flow-dense gap-4">
-        {visible.map((item, idx) => {
-          const slot = getBentoSlot(idx, visible.length, spreadOffset);
-          const catLabel = formatCategoryLabel(item.cat, lang);
-          const subtitleLine = [item.loc || catLabel, item.specs].filter(Boolean).join(' · ');
-          const hasVisual = Boolean(item.thumb || item.src);
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveItem(item)}
-              className={`group relative rounded-2xl overflow-hidden border border-[#2A303B]/90 hover:border-[#5EEAD4]/60 hover:shadow-[0_14px_38px_-14px_rgba(94,234,212,0.24)] bg-gradient-to-br ${item.grad} p-4 sm:p-5 flex flex-col justify-between text-left transition-all duration-300 hover:-translate-y-0.5 ${slot.cls}`}
-            >
-              {item.thumb && (
-                <img
-                  src={item.thumb}
-                  alt={item.title[lang]}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045]"
+      <div className="space-y-4">
+        {spreads.map((spread, sIdx) => {
+          if (spread.type === 'single') {
+            return (
+              <div key={`spread_${sIdx}`} className="max-w-3xl mx-auto">
+                <GalleryPhotoCard
+                  item={spread.items[0]}
+                  lang={lang}
+                  featured
+                  onOpen={setActiveItem}
+                  onMeasure={handleMeasure}
                 />
-              )}
-              {!item.thumb && item.src && item.isVideo && (
-                <video
-                  src={item.src}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.045]"
+              </div>
+            );
+          }
+
+          if (spread.type === 'hero-left' || spread.type === 'hero-right') {
+            const heroCol = (
+              <div
+                style={{ '--g-flex': spread.heroFlex }}
+                className="w-full min-w-0 md:w-auto md:[flex:var(--g-flex)_1_0%]"
+              >
+                <GalleryPhotoCard
+                  item={spread.hero}
+                  lang={lang}
+                  featured
+                  onOpen={setActiveItem}
+                  onMeasure={handleMeasure}
                 />
-              )}
-              {hasVisual && (
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/88 via-[#0B0D11]/12 to-transparent transition-opacity duration-300 group-hover:from-[#0B0D11]/92" />
-              )}
-              <div className="relative z-10 flex items-center justify-between w-full">
-                <span className="px-2.5 py-1 rounded-full bg-[#0B0D11]/55 backdrop-blur-md border border-white/10 text-[10px] font-mono text-[#5EEAD4] uppercase tracking-wider">
-                  {catLabel}
-                </span>
-                {(item.isVideo || item.cat === 'drone') && (
-                  <span className="w-8 h-8 rounded-full bg-[#0B0D11]/65 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:border-[#5EEAD4]/60 transition">
-                    <Icons.Play className="w-3.5 h-3.5 text-[#F1F5F9] group-hover:text-[#5EEAD4]" />
-                  </span>
+              </div>
+            );
+            const stackCol = (
+              <div
+                style={{ '--g-flex': spread.stackFlex }}
+                className="w-full min-w-0 md:w-auto md:[flex:var(--g-flex)_1_0%] flex flex-col gap-4"
+              >
+                {spread.stack.map((it) => (
+                  <GalleryPhotoCard
+                    key={it.id}
+                    item={it}
+                    lang={lang}
+                    onOpen={setActiveItem}
+                    onMeasure={handleMeasure}
+                  />
+                ))}
+              </div>
+            );
+            return (
+              <div key={`spread_${sIdx}`} className="flex flex-col md:flex-row gap-4 items-start">
+                {spread.type === 'hero-left' ? (
+                  <>
+                    {heroCol}
+                    {stackCol}
+                  </>
+                ) : (
+                  <>
+                    {stackCol}
+                    {heroCol}
+                  </>
                 )}
               </div>
-              <div className="relative z-10 space-y-0.5 pt-6">
-                <div
-                  className={`${
-                    slot.featured ? 'text-base sm:text-lg' : 'text-sm'
-                  } font-medium text-[#F1F5F9] leading-snug drop-shadow-sm`}
-                >
-                  {item.title[lang]}
-                </div>
-                <div className="text-[11px] text-[#CBD5E1]/85 drop-shadow-sm">{subtitleLine}</div>
-              </div>
-            </button>
+            );
+          }
+
+          return (
+            <div key={`spread_${sIdx}`} className="flex flex-col md:flex-row gap-4 items-start">
+              {spread.items.map((item) => {
+                const ar = aspectMap[item.id] || item.aspect || 1.5;
+                return (
+                  <div
+                    key={item.id}
+                    style={{ '--g-flex': ar }}
+                    className="w-full min-w-0 md:w-auto md:[flex:var(--g-flex)_1_0%]"
+                  >
+                    <GalleryPhotoCard
+                      item={item}
+                      lang={lang}
+                      featured={spread.items.length === 2}
+                      onOpen={setActiveItem}
+                      onMeasure={handleMeasure}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           );
         })}
       </div>

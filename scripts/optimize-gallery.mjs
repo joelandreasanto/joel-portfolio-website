@@ -19,6 +19,7 @@ const STARTER_CATEGORIES = ['automotive', 'drone', 'landscape', 'urban', 'astro'
 const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp', '.avif']);
 const VIDEO_EXTS = new Set(['.mp4', '.webm']);
 const MAX_INLINE_VIDEO_MB = 25;
+const FORCE = process.argv.includes('--force');
 
 async function ensureDir(dir) {
   await fs.mkdir(dir, { recursive: true });
@@ -75,25 +76,25 @@ async function run() {
         const fullOut = path.join(outCatDir, `${base}.webp`);
         const thumbOut = path.join(outCatDir, `${base}.thumb.webp`);
 
-        if ((await isFresh(srcPath, fullOut)) && (await isFresh(srcPath, thumbOut))) {
+        if (!FORCE && (await isFresh(srcPath, fullOut)) && (await isFresh(srcPath, thumbOut))) {
           skipped += 1;
           continue;
         }
 
-        // Full lightbox WebP (2400px long edge, sharp on 4K displays, strips GPS/EXIF)
+        // Full lightbox WebP (2400px long edge, high quality for 4K/Retina displays, strips GPS/EXIF)
         await sharp(srcPath)
           .rotate()
           .resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true })
           .toColorspace('srgb')
-          .webp({ quality: 86, effort: 4 })
+          .webp({ quality: 90, smartSubsample: true, effort: 5 })
           .toFile(fullOut);
 
-        // Fast grid thumbnail WebP (900px long edge)
+        // Crisp HiDPI preview WebP (1600px long edge)
         await sharp(srcPath)
           .rotate()
-          .resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true })
+          .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
           .toColorspace('srgb')
-          .webp({ quality: 80, effort: 4 })
+          .webp({ quality: 86, smartSubsample: true, effort: 5 })
           .toFile(thumbOut);
 
         const [fullStat, thumbStat] = await Promise.all([fs.stat(fullOut), fs.stat(thumbOut)]);
@@ -124,10 +125,34 @@ async function run() {
     }
   }
 
+  // Write dimension manifest for zero-crop aspect-ratio editorial layout
+  const manifest = {};
+  const outCats = await fs.readdir(OUT_ROOT, { withFileTypes: true });
+  for (const dirent of outCats) {
+    if (!dirent.isDirectory()) continue;
+    const catDir = path.join(OUT_ROOT, dirent.name);
+    const catFiles = await fs.readdir(catDir, { withFileTypes: true });
+    for (const f of catFiles) {
+      if (!f.isFile() || f.name.startsWith('.') || /\.thumb\.webp$/i.test(f.name)) continue;
+      const ext = path.extname(f.name).toLowerCase();
+      if (!IMAGE_EXTS.has(ext)) continue;
+      try {
+        const meta = await sharp(path.join(catDir, f.name)).metadata();
+        if (meta.width && meta.height) {
+          manifest[`${dirent.name}/${f.name}`.toLowerCase()] = { w: meta.width, h: meta.height };
+        }
+      } catch {
+        // Ignore unreadable image
+      }
+    }
+  }
+  await fs.writeFile(path.join(OUT_ROOT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
   console.log('\nGallery optimization summary:');
   console.log(`- Converted photos: ${converted}${converted > 0 ? ` (${formatMB(totalInBytes)} -> ${formatMB(totalOutBytes)})` : ''}`);
   console.log(`- Copied clips (<= ${MAX_INLINE_VIDEO_MB} MB): ${videosCopied}`);
   console.log(`- Already up to date (skipped): ${skipped}`);
+  console.log(`- Manifest entries: ${Object.keys(manifest).length}`);
   if (videosTooBig > 0) {
     console.log(`- Large videos skipped (> ${MAX_INLINE_VIDEO_MB} MB): ${videosTooBig} (link via src/assets/gallery/videos.json)`);
   }

@@ -1,0 +1,82 @@
+{
+  "automotive/bugatti_divo,_samedan.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "automotive/bugatti_eb110,_samedan.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "automotive/ferrari_360_cs.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "automotive/ferrari_dino,_samedan.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "automotive/ferrari_enzo,_ambri.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "automotive/ferrari_f12_tdf,_gstaad.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "automotive/ford_gt40,_ice_st._moritz.webp": {
+    "w": 1920,
+    "h": 2400
+  },
+  "automotive/pagani_huayra_roadster_bc,_ice_st._moritz.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "automotive/porsche_911_993_gt2,_villa_d'este.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "automotive/porsche_911_gt3,_como.webp": {
+    "w": 1920,
+    "h": 2400
+  },
+  "automotive/porsche_911_gt3_touring,_wheel.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "automotive/porsche_911_gt3_touring,_zurich.webp": {
+    "w": 1920,
+    "h": 2400
+  },
+  "landscape/dunes,_huacachina.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "landscape/dunes,_paracas.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "landscape/laguna_de_salinas,_arequipa.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "landscape/lightning_strike_i,_switzerland.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "landscape/lightning_strike_ii,_switzerland.webp": {
+    "w": 2400,
+    "h": 1602
+  },
+  "landscape/peruvian_andes_i.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "life/bison.webp": {
+    "w": 2400,
+    "h": 1600
+  },
+  "urban/louvre,_paris.webp": {
+    "w": 2400,
+    "h": 1600
+  }
+}

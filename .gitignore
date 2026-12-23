@@ -25,3 +25,6 @@ dist-ssr
 
 # Private AI context (never commit)
 CLAUDE.local.md
+
+# Full-resolution 20-60MB photo/video originals (optimized into src/assets/gallery/ via npm.cmd run gallery:optimize)
+media-originals/

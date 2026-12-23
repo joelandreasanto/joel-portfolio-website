@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import FamilyTree from './FamilyTree';
+import EXTERNAL_GALLERY_VIDEOS from './assets/gallery/videos.json';
 
 // Games: isolated in their own folders and loaded on demand.
 const GamesHub = lazy(() => import('./games/GamesHub.jsx'));
@@ -103,6 +104,16 @@ const Icons = {
     <IconBase {...p}>
       <path d="M5 12h14" />
       <path d="M13 6l6 6-6 6" />
+    </IconBase>
+  ),
+  ChevronLeft: (p) => (
+    <IconBase {...p}>
+      <path d="M15 6l-6 6 6 6" />
+    </IconBase>
+  ),
+  ChevronRight: (p) => (
+    <IconBase {...p}>
+      <path d="M9 6l6 6-6 6" />
     </IconBase>
   ),
   ExternalLink: (p) => (
@@ -254,8 +265,16 @@ const TRANSLATIONS = {
     photography: {
       tag: 'Visual Archive',
       title: 'Photo & Drone Cinematography',
-      subtitle: 'Calm aerial perspectives, alpine light, and quiet architectural frames.',
-      filters: { all: 'All', drone: 'Drone', landscape: 'Landscape', urban: 'Urban & Minimal' },
+      subtitle: 'Automotive, aerial perspectives, alpine light, astrophotography, wildlife and quiet architectural frames.',
+      filters: {
+        all: 'All',
+        automotive: 'Automotive',
+        drone: 'Drone',
+        landscape: 'Landscape',
+        urban: 'Urban & Minimal',
+        astro: 'Astro',
+        life: 'Life & Wildlife',
+      },
       bookCta: 'Inquire for Photo / Drone Shoot',
       mediaNote: 'Curated preview, more photos and clips coming soon.',
     },
@@ -288,7 +307,7 @@ const TRANSLATIONS = {
       bio: [
         "I'm Joel, a second-year Computer Science student at the University of Zurich, also enrolled at ETH Zurich, with a major in Software Systems and a minor in Neuroinformatics.",
         'I came to computer science the long way: a commercial apprenticeship in an industrial company, the adult Matura, and jobs at SVA Zürich, at the ETH insect collection and at UBS during the Credit Suisse integration. That taught me how real business processes work and how to stay calm when a lot is at stake.',
-        'Today I am most interested in full-stack and frontend work, cybersecurity and AI. This website and the Tourist Trap board game are where I try ideas out: concept, design and rules come from me, and I build them together with AI coding tools.',
+        'Today I am most interested in full-stack and frontend work, cybersecurity and AI. This website is where I try out ideas: concepts, design and rules come from me, and I build them together with AI coding tools.',
         'Away from the screen I play badminton several times a week, plus volleyball and tennis. I play chess, hike in the Alps, shoot photos and drone footage, and listen to a lot of music, mostly progressive rock and metal.',
       ],
       currentlyTitle: 'Currently',
@@ -442,8 +461,16 @@ const TRANSLATIONS = {
     photography: {
       tag: 'Visuelles Archiv',
       title: 'Foto & Drohnen-Videografie',
-      subtitle: 'Ruhige Luftaufnahmen, alpines Licht und minimalistische Architektur.',
-      filters: { all: 'Alle', drone: 'Drohne', landscape: 'Landschaft', urban: 'Urban & Minimal' },
+      subtitle: 'Autos, Luftaufnahmen, alpines Licht, Astrofotografie, Tierwelt und minimalistische Architektur.',
+      filters: {
+        all: 'Alle',
+        automotive: 'Autos',
+        drone: 'Drohne',
+        landscape: 'Landschaft',
+        urban: 'Urban & Minimal',
+        astro: 'Astro',
+        life: 'Tiere & Leben',
+      },
       bookCta: 'Foto- / Drohnen-Anfrage senden',
       mediaNote: 'Kuratierte Vorschau, weitere Fotos und Clips folgen.',
     },
@@ -476,7 +503,7 @@ const TRANSLATIONS = {
       bio: [
         'Ich bin Joel, Informatikstudent im 2. Studienjahr an der Universität Zürich und zusätzlich an der ETH Zürich eingeschrieben, mit Major Softwaresysteme und Minor Neuroinformatik.',
         'Zur Informatik bin ich auf Umwegen gekommen: über eine kaufmännische Lehre in einem Industriebetrieb, die Erwachsenenmatura und Stellen bei der SVA Zürich, in der Insektensammlung der ETH und bei der UBS während der Credit-Suisse-Integration. Dabei habe ich gelernt, wie echte Geschäftsprozesse funktionieren und wie man ruhig bleibt, wenn viel auf dem Spiel steht.',
-        'Heute interessieren mich vor allem Full-Stack- und Frontend-Entwicklung, Cybersecurity und KI. Diese Website und das Brettspiel Tourist Trap sind mein Experimentierfeld: Konzept, Design und Spielregeln kommen von mir, gebaut werden sie zusammen mit KI-Coding-Tools.',
+        'Heute interessieren mich vor allem Full-Stack- und Frontend-Entwicklung, Cybersecurity und KI. Diese Website ist mein Experimentierfeld: Konzepte, Design und Spielregeln kommen von mir, gebaut wird alles zusammen mit KI-Coding-Tools.',
         'Neben dem Bildschirm spiele ich mehrmals pro Woche Badminton, dazu Volleyball und Tennis. Ich spiele Schach, bin gerne in den Bergen unterwegs, fotografiere und filme mit der Drohne und höre viel Musik, am liebsten Prog Rock und Prog Metal.',
       ],
       currentlyTitle: 'Aktuell',
@@ -2995,12 +3022,171 @@ function EmployersPage({ lang, onOpenCV, onNavigateContact }) {
   );
 }
 
+const GALLERY_CATEGORY_ORDER = ['automotive', 'drone', 'landscape', 'urban', 'astro', 'life'];
+
+function formatCategoryLabel(slug, lang) {
+  const known = TRANSLATIONS[lang]?.photography?.filters?.[slug];
+  if (known) return known;
+  return slug
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function parseExternalVideoUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return { embedUrl: null, autoThumb: null };
+  const ytMatch = rawUrl.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+  );
+  if (ytMatch) {
+    const id = ytMatch[1];
+    return {
+      embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
+      autoThumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+    };
+  }
+  const vimeoMatch = rawUrl.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (vimeoMatch) {
+    return {
+      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1`,
+      autoThumb: null,
+    };
+  }
+  return { embedUrl: null, autoThumb: null };
+}
+
+const LOCAL_GALLERY_FILES = import.meta.glob(
+  './assets/gallery/**/*.{jpg,jpeg,JPG,JPEG,png,PNG,webp,WEBP,mp4,MP4,webm,WEBM}',
+  { eager: true, import: 'default' }
+);
+
+const AUTO_GALLERY_ITEMS = (() => {
+  const thumbMap = new Map();
+  const mainEntries = [];
+
+  for (const [path, url] of Object.entries(LOCAL_GALLERY_FILES)) {
+    if (/\.thumb\.webp$/i.test(path)) {
+      thumbMap.set(path.replace(/\.thumb\.webp$/i, '').toLowerCase(), url);
+    } else {
+      mainEntries.push([path, url]);
+    }
+  }
+
+  mainEntries.sort(([a], [b]) => a.localeCompare(b));
+
+  const localItems = mainEntries.map(([path, url], idx) => {
+    const parts = path.split('/');
+    const fileName = parts[parts.length - 1] || `media-${idx + 1}`;
+    const folder = (parts[parts.length - 2] || 'landscape').toLowerCase();
+    const cat = folder === 'gallery' ? 'landscape' : folder;
+    const isVideo = /\.(mp4|webm)$/i.test(fileName);
+    const stemKey = path.replace(/\.[^.]+$/, '').toLowerCase();
+    const thumb = thumbMap.get(stemKey) || null;
+    const stemName = fileName.replace(/\.[^.]+$/, '');
+    const splitMatch = stemName.match(/^(.*?)(?:__|,\s*_?)(.+)$/);
+    const rawTitlePart = splitMatch ? splitMatch[1] : stemName;
+    const rawLocPart = splitMatch ? splitMatch[2] : null;
+    const formatSegment = (seg) =>
+      (seg || '')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const cleanTitle = formatSegment(rawTitlePart);
+    const cleanLoc = rawLocPart ? formatSegment(rawLocPart) : null;
+    return {
+      id: `local_${idx}`,
+      cat,
+      isVideo,
+      src: url,
+      thumb: isVideo ? null : thumb || url,
+      embedUrl: null,
+      title: { en: cleanTitle || `Media ${idx + 1}`, de: cleanTitle || `Medium ${idx + 1}` },
+      loc: cleanLoc,
+      specs: isVideo ? 'Video' : 'Photo',
+      grad: 'from-[#16202C] via-[#1B2532] to-[#12161E]',
+    };
+  });
+
+  const externalItems = (Array.isArray(EXTERNAL_GALLERY_VIDEOS) ? EXTERNAL_GALLERY_VIDEOS : [])
+    .filter((entry) => entry && typeof entry.url === 'string' && entry.url.trim().length > 0)
+    .map((entry, idx) => {
+      const cat = String(entry.category || 'drone').trim().toLowerCase();
+      const { embedUrl, autoThumb } = parseExternalVideoUrl(entry.url.trim());
+      const titleObj =
+        typeof entry.title === 'object' && entry.title !== null
+          ? { en: entry.title.en || entry.title.de || `Video ${idx + 1}`, de: entry.title.de || entry.title.en || `Video ${idx + 1}` }
+          : { en: String(entry.title || `Video ${idx + 1}`), de: String(entry.title || `Video ${idx + 1}`) };
+      return {
+        id: `ext_vid_${idx}`,
+        cat,
+        isVideo: true,
+        src: embedUrl ? null : entry.url.trim(),
+        thumb: entry.thumbnail || autoThumb || null,
+        embedUrl,
+        title: titleObj,
+        loc: entry.location || null,
+        specs: entry.specs || '4K Video',
+        grad: 'from-[#14232E] via-[#1A2936] to-[#10161E]',
+      };
+    });
+
+  return [...localItems, ...externalItems];
+})();
+
 function PhotographyPage({ lang, onNavigateContact }) {
   const t = TRANSLATIONS[lang].photography;
   const [filter, setFilter] = useState('all');
   const [activeItem, setActiveItem] = useState(null);
 
-  const visible = filter === 'all' ? GALLERY_ITEMS : GALLERY_ITEMS.filter((i) => i.cat === filter);
+  const hasRealMedia = AUTO_GALLERY_ITEMS.length > 0;
+  const items = hasRealMedia ? AUTO_GALLERY_ITEMS : GALLERY_ITEMS;
+
+  const filterKeys = useMemo(() => {
+    const present = new Set(items.map((i) => i.cat));
+    const orderedKnown = GALLERY_CATEGORY_ORDER.filter((k) => present.has(k));
+    const customExtras = [...present]
+      .filter((k) => !GALLERY_CATEGORY_ORDER.includes(k))
+      .sort((a, b) => a.localeCompare(b));
+    return ['all', ...orderedKnown, ...customExtras];
+  }, [items]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = { all: items.length };
+    for (const item of items) {
+      counts[item.cat] = (counts[item.cat] || 0) + 1;
+    }
+    return counts;
+  }, [items]);
+
+  const activeFilter = filterKeys.includes(filter) ? filter : 'all';
+  const visible = useMemo(
+    () => (activeFilter === 'all' ? items : items.filter((i) => i.cat === activeFilter)),
+    [items, activeFilter]
+  );
+
+  const activeIndex = useMemo(
+    () => (activeItem ? visible.findIndex((i) => i.id === activeItem.id) : -1),
+    [visible, activeItem]
+  );
+
+  const stepLightbox = useCallback(
+    (delta) => {
+      if (visible.length <= 1 || activeIndex < 0) return;
+      const nextIdx = (activeIndex + delta + visible.length) % visible.length;
+      setActiveItem(visible[nextIdx]);
+    },
+    [visible, activeIndex]
+  );
+
+  useEffect(() => {
+    if (!activeItem) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setActiveItem(null);
+      else if (e.key === 'ArrowRight') stepLightbox(1);
+      else if (e.key === 'ArrowLeft') stepLightbox(-1);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeItem, stepLightbox]);
 
   return (
     <div className="max-w-5xl mx-auto px-6 pt-28 pb-28 space-y-10">
@@ -3020,72 +3206,163 @@ function PhotographyPage({ lang, onNavigateContact }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {Object.entries(t.filters).map(([key, label]) => (
+        {filterKeys.map((key) => (
           <button
             key={key}
             onClick={() => setFilter(key)}
-            className={`px-3.5 py-1.5 rounded-full text-xs border transition ${
-              filter === key
+            className={`px-3.5 py-1.5 rounded-full text-xs border transition inline-flex items-center gap-1.5 ${
+              activeFilter === key
                 ? 'bg-[#5EEAD4] text-[#16191E] border-[#5EEAD4] font-semibold'
                 : 'bg-[#1E2229] text-[#CBD5E1] border-[#2A303B] hover:border-[#5EEAD4]/40'
             }`}
           >
-            {label}
+            <span>{formatCategoryLabel(key, lang)}</span>
+            {hasRealMedia && (
+              <span
+                className={`text-[10px] font-mono ${
+                  activeFilter === key ? 'text-[#16191E]/75' : 'text-[#64748B]'
+                }`}
+              >
+                {categoryCounts[key] || 0}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {visible.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setActiveItem(item)}
-            className={`group relative h-60 rounded-2xl overflow-hidden border border-[#2A303B] hover:border-[#5EEAD4]/55 bg-gradient-to-br ${item.grad} p-5 flex flex-col justify-between text-left transition-all hover:-translate-y-1`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span className="px-2.5 py-1 rounded-full bg-[#16191E]/75 text-[10px] font-mono text-[#5EEAD4] uppercase">
-                {t.filters[item.cat]}
-              </span>
-              {item.cat === 'drone' && <Icons.Play className="w-4 h-4 text-[#CBD5E1] group-hover:text-[#5EEAD4]" />}
-            </div>
-            <div className="space-y-1">
-              <div className="text-sm font-medium text-[#F1F5F9]">{item.title[lang]}</div>
-              <div className="text-[11px] text-[#94A3B8]">
-                {item.loc} · {item.specs}
+        {visible.map((item) => {
+          const catLabel = formatCategoryLabel(item.cat, lang);
+          const subtitleLine = [item.loc || catLabel, item.specs].filter(Boolean).join(' · ');
+          const hasVisual = Boolean(item.thumb || item.src);
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveItem(item)}
+              className={`group relative h-60 rounded-2xl overflow-hidden border border-[#2A303B] hover:border-[#5EEAD4]/55 bg-gradient-to-br ${item.grad} p-5 flex flex-col justify-between text-left transition-all hover:-translate-y-1`}
+            >
+              {item.thumb && (
+                <img
+                  src={item.thumb}
+                  alt={item.title[lang]}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              )}
+              {!item.thumb && item.src && item.isVideo && (
+                <video
+                  src={item.src}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+              )}
+              {hasVisual && (
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0D11]/85 via-[#0B0D11]/15 to-[#0B0D11]/35" />
+              )}
+              <div className="relative z-10 flex items-center justify-between w-full">
+                <span className="px-2.5 py-1 rounded-full bg-[#16191E]/80 text-[10px] font-mono text-[#5EEAD4] uppercase">
+                  {catLabel}
+                </span>
+                {(item.isVideo || item.cat === 'drone') && (
+                  <span className="w-7 h-7 rounded-full bg-[#16191E]/75 border border-[#2A303B] flex items-center justify-center">
+                    <Icons.Play className="w-3.5 h-3.5 text-[#CBD5E1] group-hover:text-[#5EEAD4]" />
+                  </span>
+                )}
               </div>
-            </div>
-          </button>
-        ))}
+              <div className="relative z-10 space-y-1">
+                <div className="text-sm font-medium text-[#F1F5F9]">{item.title[lang]}</div>
+                <div className="text-[11px] text-[#94A3B8]">{subtitleLine}</div>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      <p className="text-xs font-mono text-[#64748B]">{t.mediaNote}</p>
+      {!hasRealMedia && <p className="text-xs font-mono text-[#64748B]">{t.mediaNote}</p>}
 
       {activeItem && (
         <div
           onClick={() => setActiveItem(null)}
-          className="fixed inset-0 z-50 bg-[#0B0D11]/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0B0D11]/90 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-3xl bg-[#1E2229] border border-[#2A303B] overflow-hidden shadow-2xl"
+            className="relative w-full max-w-5xl rounded-3xl bg-[#1E2229] border border-[#2A303B] overflow-hidden shadow-2xl"
           >
-            <div className={`h-72 sm:h-96 bg-gradient-to-br ${activeItem.grad} flex items-center justify-center p-6`}>
-              <div className="text-center space-y-2">
-                <Icons.Camera className="w-8 h-8 text-[#5EEAD4] mx-auto opacity-80" />
-                <div className="text-xs font-mono text-[#CBD5E1]">{activeItem.specs}</div>
+            {visible.length > 1 && (
+              <>
+                <button
+                  onClick={() => stepLightbox(-1)}
+                  aria-label="Previous"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-full bg-[#0B0D11]/75 border border-[#2A303B] text-[#CBD5E1] hover:text-[#5EEAD4] hover:border-[#5EEAD4]/50 transition"
+                >
+                  <Icons.ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => stepLightbox(1)}
+                  aria-label="Next"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-full bg-[#0B0D11]/75 border border-[#2A303B] text-[#CBD5E1] hover:text-[#5EEAD4] hover:border-[#5EEAD4]/50 transition"
+                >
+                  <Icons.ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+            {activeItem.embedUrl ? (
+              <div className="bg-[#0B0D11] aspect-video w-full">
+                <iframe
+                  src={activeItem.embedUrl}
+                  title={activeItem.title[lang]}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
               </div>
-            </div>
-            <div className="p-5 flex items-center justify-between">
-              <div>
-                <div className="text-base font-medium text-[#F1F5F9]">{activeItem.title[lang]}</div>
-                <div className="text-xs text-[#94A3B8]">{activeItem.loc}</div>
+            ) : activeItem.src && !activeItem.isVideo ? (
+              <div className="bg-[#0B0D11] flex items-center justify-center max-h-[78vh] overflow-hidden">
+                <img
+                  src={activeItem.src}
+                  alt={activeItem.title[lang]}
+                  className="max-h-[78vh] w-full object-contain"
+                />
               </div>
-              <button
-                onClick={() => setActiveItem(null)}
-                className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9]"
-              >
-                <Icons.X className="w-4 h-4" />
-              </button>
+            ) : activeItem.src && activeItem.isVideo ? (
+              <div className="bg-[#0B0D11] flex items-center justify-center max-h-[78vh] overflow-hidden">
+                <video src={activeItem.src} controls autoPlay playsInline className="max-h-[78vh] w-full" />
+              </div>
+            ) : (
+              <div className={`h-72 sm:h-96 bg-gradient-to-br ${activeItem.grad} flex items-center justify-center p-6`}>
+                <div className="text-center space-y-2">
+                  <Icons.Camera className="w-8 h-8 text-[#5EEAD4] mx-auto opacity-80" />
+                  <div className="text-xs font-mono text-[#CBD5E1]">{activeItem.specs}</div>
+                </div>
+              </div>
+            )}
+            <div className="p-5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-base font-medium text-[#F1F5F9] truncate">{activeItem.title[lang]}</div>
+                <div className="text-xs text-[#94A3B8]">
+                  {[activeItem.loc || formatCategoryLabel(activeItem.cat, lang), activeItem.specs]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                {visible.length > 1 && activeIndex >= 0 && (
+                  <span className="text-xs font-mono text-[#64748B]">
+                    {activeIndex + 1} / {visible.length}
+                  </span>
+                )}
+                <button
+                  onClick={() => setActiveItem(null)}
+                  aria-label="Close"
+                  className="p-2 rounded-lg text-[#94A3B8] hover:text-[#F1F5F9]"
+                >
+                  <Icons.X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -4247,24 +4524,26 @@ function PortfolioApp({ lang, setLang }) {
         >
           <style>{`
             @media print {
-              @page { margin: 12mm; }
+              @page { size: A4 portrait; margin: 12mm; }
               html, body {
                 background: #ffffff !important;
+                width: 100% !important;
+                min-width: 0 !important;
                 height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
                 overflow: visible !important;
+                font-size: 13px !important;
+                zoom: 1 !important;
+                transform: none !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
               }
               body > *:not(.cv-print-root) { display: none !important; }
               .cv-print-root {
                 position: static !important;
+                inset: auto !important;
                 display: block !important;
-                height: auto !important;
-                overflow: visible !important;
-                padding: 0 !important;
-                background: #ffffff !important;
-                backdrop-filter: none !important;
-              }
-              #printable-cv {
-                position: static !important;
                 width: 100% !important;
                 max-width: none !important;
                 height: auto !important;
@@ -4272,10 +4551,25 @@ function PortfolioApp({ lang, setLang }) {
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #ffffff !important;
+                backdrop-filter: none !important;
+                transform: none !important;
+              }
+              #printable-cv {
+                position: static !important;
+                width: 100% !important;
+                max-width: 186mm !important;
+                height: auto !important;
+                overflow: visible !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                background: #ffffff !important;
                 color: #1f2937 !important;
                 border: none !important;
                 border-radius: 0 !important;
                 box-shadow: none !important;
+                font-size: 9.5pt !important;
+                line-height: 1.35 !important;
+                transform: none !important;
               }
               #printable-cv .cv-entry { break-inside: avoid; page-break-inside: avoid; }
               #printable-cv .cv-heading { color: #111827 !important; }

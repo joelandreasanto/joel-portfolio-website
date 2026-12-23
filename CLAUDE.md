@@ -254,7 +254,7 @@ never copy its content into tracked files.
   the header and LinkedIn banner. The game has its own TT (π-style) monogram.
 - EN / DE switcher, `Ctrl+K` / `Cmd+K` command palette (jump to pages, toggle language, open
   the 3D Park), AI Guide button.
-- Media folder `public/media/` (About Me portrait `profile.png`; dropzone for drone videos and photos).
+- Media folders: About Me portrait in `public/media/profile.png`. Photo & Video gallery uses a 2-stage pipeline: drop raw 20-60 MB edits into gitignored `media-originals/<category>/` (starters: `automotive`, `drone`, `landscape`, `urban`, `astro`, `life`, or any custom folder; optional `Title__Location.ext` naming auto-splits title and location), run `npm.cmd run gallery:optimize` (`scripts/optimize-gallery.mjs` using `sharp`) to generate 2400px `.webp` + 900px `.thumb.webp` thumbnails into `src/assets/gallery/<category>/` (auto-loaded via `import.meta.glob`, falling back to placeholders when empty). Large 4K drone videos (> 25 MB) are linked via `src/assets/gallery/videos.json` (YouTube/Vimeo/direct MP4 embeds).
 
 ### 6.3 Sections
 1. **Home:** routes to Employers, Projects, Arts, Travels, About, Contact, 3D Park.

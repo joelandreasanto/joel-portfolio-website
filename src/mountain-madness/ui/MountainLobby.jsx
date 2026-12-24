@@ -10,6 +10,7 @@ import { MountainMonogram } from './MountainLogo.jsx';
 export default function MountainLobby({
   initialRoomCode = '',
   online,
+  pwa,
   onStartOffline,
 }) {
   const [tab, setTab] = useState(initialRoomCode ? 'online' : 'offline');
@@ -20,6 +21,7 @@ export default function MountainLobby({
   const [joinCode, setJoinCode] = useState(initialRoomCode);
   const [onlineBots, setOnlineBots] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [showIosGuide, setShowIosGuide] = useState(false);
 
   const handleCopyInvite = async () => {
     if (!online.roomCode) return;
@@ -155,19 +157,59 @@ export default function MountainLobby({
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#2a244d_0%,#0f1624_62%)] text-slate-100">
-      <div className="mx-auto max-w-3xl px-5 py-8 sm:py-12">
-        <div className="flex items-center justify-between">
+    <div className="min-h-[100dvh] bg-[radial-gradient(circle_at_top,#2a244d_0%,#0f1624_62%)] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-slate-100">
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:px-5 sm:py-12">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <a
             href="#games"
             className="rounded-lg border border-slate-800 bg-slate-900/80 px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:border-slate-600 hover:text-white"
           >
             ← Back to Games
           </a>
-          <span className="rounded-full border border-sky-400/35 bg-sky-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-            3D Climb · Throne Room Finale · Online
-          </span>
+          <div className="flex items-center gap-2">
+            {pwa && !pwa.isStandalone && pwa.canNativeInstall && (
+              <button
+                type="button"
+                onClick={() => pwa.promptInstall()}
+                className="rounded-full border border-emerald-400/50 bg-emerald-400/15 px-3 py-1 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-400/25 cursor-pointer"
+              >
+                ⬇ Install App
+              </button>
+            )}
+            {pwa && !pwa.isStandalone && !pwa.canNativeInstall && pwa.isIos && (
+              <button
+                type="button"
+                onClick={() => setShowIosGuide((v) => !v)}
+                className="rounded-full border border-sky-400/45 bg-sky-400/15 px-3 py-1 text-[11px] font-bold text-sky-200 transition hover:bg-sky-400/25 cursor-pointer"
+              >
+                ⬇ Add to Home Screen
+              </button>
+            )}
+            <span className="hidden rounded-full border border-sky-400/35 bg-sky-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sky-300 sm:inline-block">
+              3D Climb · Throne Room Finale · Online
+            </span>
+          </div>
         </div>
+
+        {showIosGuide && pwa?.isIos && !pwa.isStandalone && (
+          <div className="mt-3 flex items-start justify-between gap-3 rounded-xl border border-sky-400/40 bg-slate-900/90 px-4 py-3 text-xs text-slate-200 shadow-lg backdrop-blur">
+            <div>
+              <p className="font-bold text-sky-200">Install Mountain Madness on iPhone / iPad</p>
+              <p className="mt-1 text-slate-300">
+                1. Tap the <strong>Share</strong> icon in Safari&apos;s toolbar · 2. Scroll down and tap{' '}
+                <strong>Add to Home Screen</strong> · 3. Launch it full-screen from your Home Screen.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowIosGuide(false)}
+              className="text-slate-400 hover:text-white cursor-pointer"
+              aria-label="Close install tip"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* Hero */}
         <div className="mt-7 text-center">

@@ -12,6 +12,7 @@ import { TOTAL_TILES } from './data/mountainConfig.js';
 import { chooseBotAction, createMountainGame, mountainReducer } from './engine/mountainEngine.js';
 import { mountainAudio } from './audio/mountainAudio.js';
 import { useMountainOnline } from './hooks/useMountainOnline.js';
+import { useMountainPwa } from './hooks/useMountainPwa.js';
 import { buildMMInviteUrl, readMMRoomCodeFromUrl } from './net/mountainRoomApi.js';
 import Board2D from './ui/Board2D.jsx';
 import DeckStack from './ui/DeckStack.jsx';
@@ -26,6 +27,7 @@ const ThroneRoom3D = lazy(() => import('./ui/ThroneRoom3D.jsx'));
 export default function MountainMadness() {
   const initialRoomCode = useMemo(() => readMMRoomCodeFromUrl(), []);
   const online = useMountainOnline();
+  const pwa = useMountainPwa();
 
   const [offlineMode, setOfflineMode] = useState(null); // null | 'solo' | 'local'
   const [localGame, setLocalGame] = useState(null);
@@ -48,8 +50,11 @@ export default function MountainMadness() {
   useEffect(() => {
     const prev = document.title;
     document.title = 'Mountain Madness · Joel Santo';
+    const unlockAudio = () => mountainAudio.unlock();
+    window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
     return () => {
       document.title = prev;
+      window.removeEventListener('pointerdown', unlockAudio);
     };
   }, []);
 
@@ -259,6 +264,7 @@ export default function MountainMadness() {
       <MountainLobby
         initialRoomCode={initialRoomCode}
         online={online}
+        pwa={pwa}
         onStartOffline={handleStartOffline}
       />
     );
@@ -272,9 +278,9 @@ export default function MountainMadness() {
   const rivalsOfCurrent = game.players.filter((p) => p.id !== currentPlayer?.id);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0d1321] text-slate-100 lg:h-screen lg:overflow-hidden">
+    <div className="flex min-h-[100dvh] flex-col bg-[#0d1321] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-slate-100 lg:h-[100dvh] lg:overflow-hidden">
       {/* Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/90 px-4 py-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/90 px-3 py-2 sm:px-4 sm:py-2.5">
         <div className="flex items-center gap-2.5">
           <button
             type="button"

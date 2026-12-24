@@ -25,6 +25,11 @@ class MountainAudioEngine {
     this.muted = Boolean(m);
   }
 
+  /** Unlock iOS Safari / mobile Web Audio cleanly on first user tap */
+  unlock() {
+    this.ensure();
+  }
+
   playTone(freq, delay = 0, dur = 0.16, type = 'sine', gain = 0.09, slideTo = null) {
     const ctx = this.ensure();
     if (!ctx) return;

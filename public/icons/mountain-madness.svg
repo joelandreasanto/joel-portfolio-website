@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e2242" />
+      <stop offset="60%" stop-color="#11182c" />
+      <stop offset="100%" stop-color="#0d1321" />
+    </linearGradient>
+    <linearGradient id="peak" x1="256" y1="96" x2="256" y2="444" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="45%" stop-color="#FDA4AF" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="32%" r="46%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)" />
+  <rect width="512" height="512" fill="url(#glow)" />
+
+  <!-- Tiny alpine stars -->
+  <circle cx="96" cy="94" r="3.5" fill="#E0F2FE" opacity="0.85" />
+  <circle cx="418" cy="112" r="4" fill="#FDE68A" opacity="0.85" />
+  <circle cx="378" cy="76" r="2.5" fill="#FFFFFF" opacity="0.7" />
+  <circle cx="142" cy="138" r="2.5" fill="#F9A8D4" opacity="0.75" />
+  <circle cx="436" cy="186" r="3" fill="#BAE6FD" opacity="0.7" />
+
+  <!-- Narrowing pastel Monument-Valley peak -->
+  <path d="M256 104 L436 436 H76 L256 104 Z" fill="url(#peak)" />
+
+  <!-- Summit citadel crown silhouette -->
+  <path d="M214 122 V72 H234 V92 H256 V62 H278 V92 H298 V72 H318 V122 H214 Z" fill="#FDE68A" />
+
+  <!-- Misty 3/4 cloud band -->
+  <rect x="112" y="196" width="288" height="44" rx="22" fill="#FFFFFF" fill-opacity="0.86" />
+
+  <!-- Zigzag climbing trail -->
+  <path
+    d="M156 406 L338 344 L196 284 L298 224 L256 156"
+    fill="none"
+    stroke="#0F172A"
+    stroke-width="20"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    stroke-opacity="0.52"
+  />
+
+  <!-- Stepping tiles -->
+  <circle cx="156" cy="406" r="22" fill="#FFFBEB" />
+  <circle cx="338" cy="344" r="22" fill="#FB7185" />
+  <circle cx="196" cy="284" r="22" fill="#34D399" />
+  <circle cx="298" cy="224" r="22" fill="#38BDF8" />
+  <circle cx="256" cy="156" r="23" fill="#FBBF24" />
+</svg>

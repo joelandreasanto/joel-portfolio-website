@@ -1249,8 +1249,9 @@ export function createMountainWorld(
   const height = Math.max(container.clientHeight, 320);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const maxDpr = Math.min(window.innerWidth, window.innerHeight) < 600 ? 1.5 : 2;
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1665,22 +1666,60 @@ export function createMountainWorld(
     }
   }
 
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
+  const activePointers = new Map();
+  let lastPinchDist = 0;
+  let lastPinchCenterX = 0;
   const pressedKeys = new Set();
 
+  const getPinchInfo = () => {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return null;
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.hypot(dx, dy),
+      cx: (pts[0].x + pts[1].x) * 0.5,
+    };
+  };
+
   const onPointerDown = (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const pinch = getPinchInfo();
+      if (pinch) {
+        lastPinchDist = pinch.dist;
+        lastPinchCenterX = pinch.cx;
+      }
+    }
   };
   const onPointerMove = (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    const prev = activePointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
+
+    if (activePointers.size >= 2) {
+      const pinch = getPinchInfo();
+      if (pinch && lastPinchDist > 8) {
+        const scale = lastPinchDist / Math.max(8, pinch.dist);
+        const cxDelta = pinch.cx - lastPinchCenterX;
+        if (orbit.mode === 'third_person') {
+          orbit.distance = Math.max(5.5, Math.min(38, orbit.distance * scale));
+          orbit.yaw += cxDelta * 0.0045;
+        } else {
+          orbit.distance = Math.max(20, Math.min(245, orbit.distance * scale));
+          orbit.yaw -= cxDelta * 0.004;
+        }
+      }
+      if (pinch) {
+        lastPinchDist = pinch.dist;
+        lastPinchCenterX = pinch.cx;
+      }
+      return;
+    }
+
     if (orbit.mode === 'third_person') {
       // Unbounded 360°+ look-around in 3rd Person POV
       orbit.yaw += dx * 0.0065;
@@ -1691,8 +1730,11 @@ export function createMountainWorld(
       orbit.pitch = Math.max(-0.48, Math.min(1.05, orbit.pitch + dy * 0.0052));
     }
   };
-  const onPointerUp = () => {
-    dragging = false;
+  const onPointerUp = (e) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) {
+      lastPinchDist = 0;
+    }
   };
   const onWheel = (e) => {
     e.preventDefault();
@@ -1735,6 +1777,7 @@ export function createMountainWorld(
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
@@ -2136,6 +2179,7 @@ export function createMountainWorld(
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

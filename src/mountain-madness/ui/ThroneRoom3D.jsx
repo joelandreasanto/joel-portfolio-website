@@ -67,8 +67,8 @@ export default function ThroneRoom3D({
   const closestRival = [...rivals].sort((a, b) => b.tile - a.tile)[0];
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#161321]">
-      <div ref={mountRef} className="h-full w-full cursor-pointer" />
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#161321] select-none">
+      <div ref={mountRef} className="h-full w-full touch-none cursor-pointer" />
 
       {/* Top Medieval Castle Banner */}
       <div className="pointer-events-none absolute left-4 right-4 top-4 z-10 flex flex-wrap items-start justify-between gap-2">
@@ -118,11 +118,11 @@ export default function ThroneRoom3D({
           </div>
         )}
 
-        <div className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-950/85 px-4 py-3 shadow-2xl backdrop-blur-md">
+        <div className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/15 bg-slate-950/85 px-3.5 py-2.5 shadow-2xl backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
           <div className="text-xs text-slate-300">
-            <span className="font-semibold text-white">WASD / Arrows</span> or{' '}
-            <span className="font-semibold text-white">Click</span> to explore
-            <span className="ml-2 text-slate-400">· Hall · Armory · Hearth · Upper Library</span>
+            <span className="font-semibold text-white">Tap / Click</span> or{' '}
+            <span className="font-semibold text-white">WASD</span> to explore
+            <span className="ml-2 hidden text-slate-400 sm:inline">· Hall · Armory · Hearth · Upper Library</span>
           </div>
 
           {nearCrown ? (

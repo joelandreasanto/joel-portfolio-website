@@ -65,7 +65,9 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
   const [camPreset, setCamPreset] = useState('follow');
   const [skyMode, setSkyMode] = useState('auto');
   const [livePhase, setLivePhase] = useState('Day');
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -100,8 +102,8 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#101828]">
-      <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+    <div className="relative h-full w-full overflow-hidden bg-[#101828] select-none">
+      <div ref={containerRef} className="h-full w-full touch-none cursor-grab active:cursor-grabbing" />
 
       {/* Top-Right Collapsible Sky & View Panel */}
       <div className="pointer-events-auto absolute right-3 top-3 z-10 w-60 rounded-xl border border-sky-300/25 bg-slate-950/75 text-xs text-slate-200 shadow-xl backdrop-blur-md">
@@ -134,14 +136,14 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
               ))}
             </div>
             <p className="text-[10px] leading-snug text-slate-400">
-              Smooth 5-min Day / Sunset / Night / Sunrise. Drag, touchpad, or Arrow keys (← → ↑ ↓) to look 360° · Scroll to zoom.
+              Smooth 5-min Day / Sunset / Night / Sunrise. Drag or swipe to look 360° · Pinch or scroll to zoom.
             </p>
           </div>
         )}
       </div>
 
-      {/* Compact Bottom-Left Landmark Legend */}
-      <div className="pointer-events-none absolute bottom-14 left-3 z-10 flex flex-wrap gap-2 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-1.5 text-[10px] font-semibold text-slate-200 backdrop-blur sm:bottom-3">
+      {/* Compact Bottom-Left Landmark Legend (hidden on narrow phone screens to keep 3D viewport clean) */}
+      <div className="pointer-events-none absolute bottom-14 left-3 z-10 hidden flex-wrap gap-2 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-1.5 text-[10px] font-semibold text-slate-200 backdrop-blur sm:bottom-3 sm:flex">
         <span className="text-teal-300">? Portal (±3)</span>
         <span className="text-emerald-300">⬆ Catapult</span>
         <span className="text-rose-300">⬇ Trapdoor</span>
@@ -149,7 +151,7 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
       </div>
 
       {/* Bottom Camera Presets */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border border-sky-300/25 bg-slate-950/80 p-1 shadow-xl backdrop-blur-md">
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-sky-300/25 bg-slate-950/80 p-1 shadow-xl backdrop-blur-md">
         {[
           { id: 'follow', label: 'My Climber' },
           { id: 'third_person', label: '3rd Person' },
@@ -160,7 +162,7 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
             key={cam.id}
             type="button"
             onClick={() => selectCam(cam.id)}
-            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+            className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer sm:px-3 sm:text-xs ${
               camPreset === cam.id
                 ? 'bg-sky-400 text-slate-950 shadow'
                 : 'text-slate-200 hover:bg-slate-800'

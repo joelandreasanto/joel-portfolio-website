@@ -1,0 +1,33 @@
+{
+  "id": "/#mountain-madness",
+  "name": "Mountain Madness",
+  "short_name": "Mountain Madness",
+  "description": "3D Monument-Valley alpine board game with card counter-chains, weather, and a real-time 3D Castle Throne Room.",
+  "start_url": "/#mountain-madness",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1321",
+  "theme_color": "#0d1321",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/mountain-madness-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/mountain-madness-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/mountain-madness-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

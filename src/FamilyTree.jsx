@@ -1,5 +1,7 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import SpotifyLabView from './spotify-lab/SpotifyLabView.jsx';
+
+const ChristmasGift = lazy(() => import('./christmas-gift/ChristmasGift.jsx'));
 
 // ============================================================================
 // 1. PRIVACY & ENCRYPTION CONFIGURATION
@@ -228,6 +230,14 @@ const Icon = {
   Shield: ({ className = 'w-4 h-4' }) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    </svg>
+  ),
+  Gift: ({ className = 'w-4 h-4' }) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <rect x="3" y="8" width="18" height="4" rx="1" />
+      <path d="M12 8v13" />
+      <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+      <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
     </svg>
   ),
   Calendar: ({ className = 'w-4 h-4' }) => (
@@ -2184,6 +2194,17 @@ const PRIVATE_MODULES = [
     accent: 'teal',
     icon: 'Music',
   },
+  {
+    id: 'christmas',
+    title: 'Christmas Gift',
+    subtitle: 'Interactive 3D Surprise',
+    description:
+      'A three-clue treasure hunt unlocking an interactive 3D wrapped present and a nighttime Paris balcony experience.',
+    meta: '3D Experience · Encrypted Vault',
+    status: 'active',
+    accent: 'rose',
+    icon: 'Gift',
+  },
 ];
 
 function PrivateSection() {
@@ -2391,6 +2412,21 @@ function PrivateSection() {
     );
   }
 
+  // --- VIEW 3B: INTERACTIVE 3D CHRISTMAS GIFT ---
+  if (activeView === 'christmas') {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen w-screen items-center justify-center bg-[#090d1b] text-sm text-amber-200">
+            Loading Christmas Gift...
+          </div>
+        }
+      >
+        <ChristmasGift onBackToHub={() => setActiveView('hub')} />
+      </Suspense>
+    );
+  }
+
   // --- VIEW 4: PRIVATE HUB ---
   return (
     <div className="min-h-screen w-screen relative overflow-x-hidden bg-[#11151C] text-slate-100 flex flex-col">
@@ -2454,6 +2490,7 @@ function PrivateSection() {
           {PRIVATE_MODULES.map((mod) => {
             const ModIcon = Icon[mod.icon] || Icon.Tree;
             const isWarm = mod.accent === 'amber';
+            const isRose = mod.accent === 'rose';
 
             return (
               <button
@@ -2464,10 +2501,14 @@ function PrivateSection() {
                 style={{
                   background: isWarm
                     ? 'linear-gradient(155deg, rgba(35,28,23,0.92) 0%, rgba(20,17,15,0.96) 100%)'
-                    : 'linear-gradient(155deg, rgba(22,28,37,0.88) 0%, rgba(15,19,26,0.95) 100%)',
+                    : isRose
+                      ? 'linear-gradient(155deg, rgba(40,20,34,0.92) 0%, rgba(16,14,26,0.96) 100%)'
+                      : 'linear-gradient(155deg, rgba(22,28,37,0.88) 0%, rgba(15,19,26,0.95) 100%)',
                   borderColor: isWarm
                     ? 'rgba(200,169,126,0.28)'
-                    : 'rgba(94,234,212,0.24)',
+                    : isRose
+                      ? 'rgba(251,113,133,0.34)'
+                      : 'rgba(94,234,212,0.24)',
                 }}
               >
                 <div>
@@ -2476,7 +2517,9 @@ function PrivateSection() {
                       className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
                         isWarm
                           ? 'bg-[#231C17] border-[#c8a97e]/30 text-[#e5cba5]'
-                          : 'bg-slate-900 border-[#5EEAD4]/25 text-[#5EEAD4]'
+                          : isRose
+                            ? 'bg-rose-950/70 border-rose-300/35 text-amber-200'
+                            : 'bg-slate-900 border-[#5EEAD4]/25 text-[#5EEAD4]'
                       }`}
                     >
                       <ModIcon className="w-5 h-5" />
@@ -2485,7 +2528,9 @@ function PrivateSection() {
                       className={`px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider border ${
                         isWarm
                           ? 'bg-[#282019] border-[#c8a97e]/25 text-[#e5cba5]'
-                          : 'bg-[#5EEAD4]/10 border-[#5EEAD4]/25 text-[#5EEAD4]'
+                          : isRose
+                            ? 'bg-rose-400/15 border-rose-300/30 text-amber-200'
+                            : 'bg-[#5EEAD4]/10 border-[#5EEAD4]/25 text-[#5EEAD4]'
                       }`}
                     >
                       Open
@@ -2494,14 +2539,14 @@ function PrivateSection() {
 
                   <h2
                     className={`text-lg font-medium tracking-wide ${
-                      isWarm ? 'font-serif text-[#f3ece4]' : 'text-slate-100'
+                      isWarm || isRose ? 'font-serif text-[#f3ece4]' : 'text-slate-100'
                     }`}
                   >
                     {mod.title}
                   </h2>
                   <div
                     className={`text-[11px] uppercase tracking-[0.14em] mt-0.5 ${
-                      isWarm ? 'text-[#b69468]' : 'text-[#5EEAD4]/80'
+                      isWarm ? 'text-[#b69468]' : isRose ? 'text-rose-300/85' : 'text-[#5EEAD4]/80'
                     }`}
                   >
                     {mod.subtitle}
@@ -2512,12 +2557,12 @@ function PrivateSection() {
                 </div>
 
                 <div className="pt-4 mt-5 border-t border-white/5 flex items-center justify-between text-[11px]">
-                  <span className={isWarm ? 'text-[#a89684]' : 'text-slate-500'}>
+                  <span className={isWarm ? 'text-[#a89684]' : isRose ? 'text-amber-200/75' : 'text-slate-500'}>
                     {mod.meta}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 font-medium transition-transform group-hover:translate-x-0.5 ${
-                      isWarm ? 'text-[#e5cba5]' : 'text-[#5EEAD4]'
+                      isWarm ? 'text-[#e5cba5]' : isRose ? 'text-amber-200' : 'text-[#5EEAD4]'
                     }`}
                   >
                     <span>Enter</span>

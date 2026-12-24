@@ -66,7 +66,7 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
   const [skyMode, setSkyMode] = useState('auto');
   const [livePhase, setLivePhase] = useState('Day');
   const [panelOpen, setPanelOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
 
   useEffect(() => {
@@ -105,15 +105,23 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
     <div className="relative h-full w-full overflow-hidden bg-[#101828] select-none">
       <div ref={containerRef} className="h-full w-full touch-none cursor-grab active:cursor-grabbing" />
 
-      {/* Top-Right Collapsible Sky & View Panel */}
-      <div className="pointer-events-auto absolute right-3 top-3 z-10 w-60 rounded-xl border border-sky-300/25 bg-slate-950/75 text-xs text-slate-200 shadow-xl backdrop-blur-md">
+      {/* Top-Right Collapsible Sky & View Panel (tucked below Mobile Draw Stack on phones!) */}
+      <div
+        className={`pointer-events-auto absolute right-3 top-[calc(env(safe-area-inset-top)+6.25rem)] z-10 rounded-xl border border-sky-300/25 bg-slate-950/75 text-xs text-slate-200 shadow-xl backdrop-blur-md lg:top-3 ${
+          panelOpen ? 'w-56 sm:w-60' : 'w-auto'
+        }`}
+      >
         <button
           type="button"
           onClick={() => setPanelOpen((v) => !v)}
-          className="flex w-full items-center justify-between px-3 py-2 text-left font-semibold uppercase tracking-wider text-sky-200"
+          className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-sky-200 lg:px-3 lg:py-2 lg:text-xs"
+          aria-label="Toggle sky phase controls"
         >
           <span>
-            {PHASE_ICON[livePhase] || '☀️'} Summit Sky · {livePhase}
+            {PHASE_ICON[livePhase] || '☀️'}
+            <span className={panelOpen ? ' ml-1' : ' hidden lg:inline ml-1'}>
+              Sky · {livePhase}
+            </span>
           </span>
           <span className="text-slate-400">{panelOpen ? '−' : '+'}</span>
         </button>
@@ -136,14 +144,14 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
               ))}
             </div>
             <p className="text-[10px] leading-snug text-slate-400">
-              Smooth 5-min Day / Sunset / Night / Sunrise. Drag or swipe to look 360° · Pinch or scroll to zoom.
+              Smooth 5-min Day / Sunset / Night / Sunrise. Drag to look 360° · Pinch or scroll to zoom wide in/out.
             </p>
           </div>
         )}
       </div>
 
-      {/* Compact Bottom-Left Landmark Legend (hidden on narrow phone screens to keep 3D viewport clean) */}
-      <div className="pointer-events-none absolute bottom-14 left-3 z-10 hidden flex-wrap gap-2 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-1.5 text-[10px] font-semibold text-slate-200 backdrop-blur sm:bottom-3 sm:flex">
+      {/* Compact Bottom-Left Landmark Legend (desktop only to keep mobile full-screen clean) */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden flex-wrap gap-2 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-1.5 text-[10px] font-semibold text-slate-200 backdrop-blur lg:flex">
         <span className="text-teal-300">? Portal (±3)</span>
         <span className="text-emerald-300">⬆ Catapult</span>
         <span className="text-rose-300">⬇ Trapdoor</span>
@@ -151,24 +159,25 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
       </div>
 
       {/* Bottom Camera Presets */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-full border border-sky-300/25 bg-slate-950/80 p-1 shadow-xl backdrop-blur-md">
+      <div className="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+0.7rem)] left-1/2 z-10 flex max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-full border border-sky-300/25 bg-slate-950/80 p-1 shadow-xl backdrop-blur-md lg:bottom-3 lg:gap-1">
         {[
-          { id: 'follow', label: 'My Climber' },
-          { id: 'third_person', label: '3rd Person' },
-          { id: 'overview', label: 'Full Mountain' },
-          { id: 'summit', label: 'Castle Peak' },
+          { id: 'follow', label: 'My Climber', shortLabel: 'Climber' },
+          { id: 'third_person', label: '3rd Person', shortLabel: '3rd POV' },
+          { id: 'overview', label: 'Full Mountain', shortLabel: 'Mountain' },
+          { id: 'summit', label: 'Castle Peak', shortLabel: 'Castle' },
         ].map((cam) => (
           <button
             key={cam.id}
             type="button"
             onClick={() => selectCam(cam.id)}
-            className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer sm:px-3 sm:text-xs ${
+            className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer lg:px-3 lg:text-xs ${
               camPreset === cam.id
                 ? 'bg-sky-400 text-slate-950 shadow'
                 : 'text-slate-200 hover:bg-slate-800'
             }`}
           >
-            {cam.label}
+            <span className="lg:hidden">{cam.shortLabel}</span>
+            <span className="hidden lg:inline">{cam.label}</span>
           </button>
         ))}
       </div>

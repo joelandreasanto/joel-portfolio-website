@@ -5,7 +5,7 @@
    - Clean offline fallback for solo & local pass-and-play matches
    ============================================================================ */
 
-const CACHE_NAME = 'mm-pwa-v1';
+const CACHE_NAME = 'mm-pwa-v2';
 const ICON_ASSETS = [
   '/manifest-mountain-madness.webmanifest',
   '/icons/mountain-madness-180.png',

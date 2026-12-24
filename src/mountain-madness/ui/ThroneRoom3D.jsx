@@ -71,7 +71,7 @@ export default function ThroneRoom3D({
       <div ref={mountRef} className="h-full w-full touch-none cursor-pointer" />
 
       {/* Top Medieval Castle Banner */}
-      <div className="pointer-events-none absolute left-4 right-4 top-4 z-10 flex flex-wrap items-start justify-between gap-2">
+      <div className="pointer-events-none absolute left-3 right-3 top-[calc(env(safe-area-inset-top)+3.6rem)] z-10 flex flex-wrap items-start justify-between gap-2 lg:left-4 lg:right-4 lg:top-4">
         <div className="pointer-events-auto max-w-md rounded-2xl border border-amber-300/40 bg-slate-950/82 px-4 py-2.5 text-xs text-slate-100 shadow-xl backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <span className="text-xl">{secretDoorOpen ? '👑' : '🏰'}</span>

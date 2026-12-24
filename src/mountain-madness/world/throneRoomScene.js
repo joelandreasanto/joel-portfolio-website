@@ -202,8 +202,9 @@ export function createThroneRoomWorld(
   const height = Math.max(container.clientHeight, 320);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const getTargetDpr = () => Math.min(window.devicePixelRatio || 1, 2.5);
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(getTargetDpr());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -516,6 +517,7 @@ export function createThroneRoomWorld(
     const h = Math.max(container.clientHeight, 320);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(getTargetDpr());
     renderer.setSize(w, h);
   });
   resizeObserver.observe(container);

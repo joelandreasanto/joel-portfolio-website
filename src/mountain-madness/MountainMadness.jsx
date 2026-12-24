@@ -38,6 +38,8 @@ export default function MountainMadness() {
   const [muted, setMuted] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [mobilePocketPeek, setMobilePocketPeek] = useState(false);
 
   // Occasional Rare Short Alpine Rain (10–60 seconds; every 10s all climbers outside Castle slip 1 circle!)
   const [rainSecondsLeft, setRainSecondsLeft] = useState(0);
@@ -276,11 +278,23 @@ export default function MountainMadness() {
   );
   const winnerPlayer = game.winnerId ? game.players.find((p) => p.id === game.winnerId) : null;
   const rivalsOfCurrent = game.players.filter((p) => p.id !== currentPlayer?.id);
+  const canDrawNow = canActTurn && game.phase === 'draw';
+  const canPlayPocketNow = Boolean(
+    myPlayer && canActTurn && game.phase === 'draw' && currentPlayer?.id === myPlayer.id
+  );
+  const mobilePocketVisible = offlineMode !== 'local' || mobilePocketPeek;
+
+  const shortPocketLabel = (card) => {
+    if (card.kind === 'double') return '×2';
+    if (card.kind === 'give_minus') return `-${Math.abs(card.value)}`;
+    if (card.kind === 'shield') return '🛡️';
+    return card.title?.slice(0, 4) || '?';
+  };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#0d1321] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-slate-100 lg:h-[100dvh] lg:overflow-hidden">
-      {/* Top Bar */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/90 px-3 py-2 sm:px-4 sm:py-2.5">
+    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0d1321] text-slate-100">
+      {/* Desktop Top Bar (hidden on mobile — phones get true 100% edge-to-edge full screen!) */}
+      <header className="hidden flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-950/90 px-4 py-2.5 lg:flex">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -360,9 +374,9 @@ export default function MountainMadness() {
         </div>
       </header>
 
-      {/* Main Split: Mountain / 3D Throne Room Viewport + Right Interactive Deck Stack & Secret Pocket */}
-      <div className="flex flex-1 flex-col lg:flex-row lg:overflow-hidden">
-        <main className="relative min-h-[58vh] flex-1 lg:min-h-0">
+      {/* Main Split: 100% Full-Screen Viewport on Mobile, Split Sidebar on Desktop */}
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row lg:overflow-hidden">
+        <main className="relative h-full w-full flex-1 overflow-hidden">
           {showThroneRoom ? (
             <Suspense
               fallback={
@@ -407,24 +421,297 @@ export default function MountainMadness() {
             <Board2D game={game} />
           )}
 
+          {/* ===================== MOBILE FULL-SCREEN FLOATING HUD ===================== */}
+          {/* Top-Left Compact Controls & Turn Pill */}
+          <div className="pointer-events-none absolute left-3 right-24 top-[calc(env(safe-area-inset-top)+0.65rem)] z-20 flex flex-wrap items-center gap-1.5 lg:hidden">
+            <button
+              type="button"
+              onClick={handleLeave}
+              aria-label="Back to Lobby"
+              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-slate-950/78 text-sm font-bold text-slate-200 shadow-lg backdrop-blur-md active:scale-95"
+            >
+              ←
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileSheetOpen(true)}
+              className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-xl border border-sky-300/30 bg-slate-950/78 px-2.5 text-[11px] font-bold text-white shadow-lg backdrop-blur-md active:scale-95"
+            >
+              <span
+                className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: currentPlayer?.color || '#38BDF8' }}
+              />
+              <span className="max-w-[92px] truncate">
+                {game.phase === 'finished' ? winnerPlayer?.name : currentPlayer?.name}
+              </span>
+              <span className="font-mono text-[10px] text-sky-300">
+                {myPlayer ? `${myPlayer.tile}/${TOTAL_TILES - 1}` : ''}
+              </span>
+              <span className="text-slate-400">🏆</span>
+            </button>
+
+            {!showThroneRoom && (
+              <button
+                type="button"
+                onClick={() => setViewMode((v) => (v === '3d' ? '2d' : '3d'))}
+                className="pointer-events-auto flex h-9 items-center rounded-xl border border-white/15 bg-slate-950/78 px-2.5 text-[11px] font-extrabold text-sky-200 shadow-lg backdrop-blur-md active:scale-95"
+              >
+                {viewMode === '3d' ? '2D' : '3D'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleMute}
+              aria-label={muted ? 'Unmute sound' : 'Mute sound'}
+              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-slate-950/78 text-sm shadow-lg backdrop-blur-md active:scale-95"
+            >
+              {muted ? '🔇' : '🔊'}
+            </button>
+
+            {myPlayer?.inThroneRoom && game.phase !== 'finished' && (
+              <button
+                type="button"
+                onClick={() => setPeekingOutside((v) => !v)}
+                className="pointer-events-auto flex h-9 items-center rounded-xl bg-amber-400 px-2.5 text-[11px] font-black text-slate-950 shadow-lg active:scale-95"
+              >
+                {peekingOutside ? '🏰 Castle' : '🏔️ Peak'}
+              </button>
+            )}
+          </div>
+
+          {/* Top-Right Compact Interactive Draw Card Stack (Mobile) */}
+          {!showThroneRoom && game.phase !== 'finished' && (
+            <div className="pointer-events-auto absolute right-3 top-[calc(env(safe-area-inset-top)+0.65rem)] z-20 lg:hidden">
+              <button
+                type="button"
+                disabled={!canDrawNow}
+                onClick={() => {
+                  if (!canDrawNow) return;
+                  mountainAudio.playCardFlip();
+                  if (game.deck.length === 0) mountainAudio.playShuffle();
+                  dispatchGame({ type: 'DRAW_CARD' });
+                }}
+                aria-label="Draw Card"
+                className={`relative flex h-[76px] w-[62px] flex-col items-center justify-between rounded-2xl border-2 p-1.5 text-center shadow-2xl backdrop-blur-md transition active:scale-95 ${
+                  canDrawNow
+                    ? 'border-sky-300 bg-gradient-to-br from-[#233654]/95 via-[#1b2740]/95 to-[#35213f]/95 shadow-[0_0_24px_rgba(56,189,248,0.48)] ring-2 ring-sky-400/45'
+                    : 'border-slate-700/80 bg-slate-950/75 opacity-75'
+                }`}
+              >
+                {/* Deck Count Pill */}
+                <span className="absolute -left-2 -top-2 rounded-full border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-300 shadow">
+                  {game.deck.length}
+                </span>
+                <span className="text-[8px] font-extrabold uppercase tracking-wider text-sky-200/90">
+                  {currentPlayer?.doubleArmed ? '×2 ON' : 'DECK'}
+                </span>
+                <span className="text-xl leading-none">
+                  {currentPlayer?.doubleArmed ? '✨' : '⛰️'}
+                </span>
+                <span
+                  className={`text-[9px] font-black uppercase tracking-wide ${
+                    canDrawNow ? 'text-amber-300' : 'text-slate-400'
+                  }`}
+                >
+                  {canDrawNow ? 'Draw' : 'Wait'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Bottom-Left Compact Secret Pocket Mini-Squares (Mobile) */}
+          {!showThroneRoom && game.phase !== 'finished' && myPlayer && myPlayer.pocket.length > 0 && (
+            <div className="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+3.9rem)] left-3 z-20 flex items-center gap-1.5 lg:hidden">
+              {offlineMode === 'local' && (
+                <button
+                  type="button"
+                  onClick={() => setMobilePocketPeek((v) => !v)}
+                  className="flex h-11 min-w-11 items-center justify-center rounded-xl border border-amber-300/45 bg-slate-950/85 px-2 text-xs font-extrabold text-amber-200 shadow-xl backdrop-blur-md active:scale-95"
+                >
+                  {mobilePocketVisible ? '🙈' : `🤫 ${myPlayer.pocket.length}`}
+                </button>
+              )}
+
+              {mobilePocketVisible &&
+                myPlayer.pocket.map((card) => (
+                  <button
+                    key={card.uid}
+                    type="button"
+                    disabled={!canPlayPocketNow}
+                    onClick={() => dispatchGame({ type: 'PLAY_POCKET_CARD', cardUid: card.uid })}
+                    title={card.title}
+                    style={{
+                      borderColor: `${card.accent}AA`,
+                      backgroundColor: 'rgba(15, 23, 42, 0.88)',
+                    }}
+                    className={`flex h-11 min-w-11 flex-col items-center justify-center rounded-xl border-2 px-2 font-mono text-sm font-black text-white shadow-xl backdrop-blur-md transition active:scale-95 ${
+                      canPlayPocketNow
+                        ? 'ring-2 ring-amber-300/35'
+                        : 'opacity-70'
+                    }`}
+                  >
+                    <span style={{ color: card.accent }}>{shortPocketLabel(card)}</span>
+                  </button>
+                ))}
+            </div>
+          )}
+
           {/* Unmistakable Hazard / Shield Toast Banner */}
           {!showThroneRoom &&
             game.phase !== 'finished' &&
             (game.lastEvent?.hazardKind === 'shield_trapdoor' ||
               game.lastEvent?.kind === 'shield_block' ||
               isAnimatingMove) && (
-              <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-xl border border-amber-300/40 bg-slate-950/85 px-4 py-1.5 text-xs font-bold text-amber-100 shadow-xl backdrop-blur">
+              <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+3.5rem)] z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 truncate rounded-xl border border-amber-300/40 bg-slate-950/85 px-3.5 py-1.5 text-[11px] font-bold text-amber-100 shadow-xl backdrop-blur lg:top-3 lg:max-w-none lg:text-xs">
                 {game.lastEvent?.text || 'Climber moving...'}
               </div>
             )}
 
           {/* Rare Alpine Rain HUD Banner */}
           {!showThroneRoom && isRaining && game.phase !== 'finished' && (
-            <div className="pointer-events-none absolute left-3 top-3 z-20 flex items-center gap-2 rounded-xl border border-sky-300/45 bg-slate-950/82 px-3.5 py-2 text-xs font-semibold text-sky-200 shadow-xl backdrop-blur">
-              <span>🌧️ Alpine Shower · {rainSecondsLeft}s left</span>
+            <div className="pointer-events-none absolute left-3 top-[calc(env(safe-area-inset-top)+3.6rem)] z-20 flex items-center gap-1.5 rounded-xl border border-sky-300/45 bg-slate-950/82 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 shadow-xl backdrop-blur lg:top-3 lg:px-3.5 lg:py-2 lg:text-xs">
+              <span>🌧️ {rainSecondsLeft}s</span>
               <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
-                Slip in {10 - (rainTickCounter % 10)}s
+                -{10 - (rainTickCounter % 10)}s
               </span>
+            </div>
+          )}
+
+          {/* Mobile On-Demand Slide-Up Sheet (Standings + Climb Feed + Online Room Chat) */}
+          {mobileSheetOpen && (
+            <div
+              className="fixed inset-0 z-40 flex items-end bg-slate-950/65 backdrop-blur-sm lg:hidden"
+              onClick={() => setMobileSheetOpen(false)}
+            >
+              <div
+                className="max-h-[76dvh] w-full overflow-y-auto rounded-t-3xl border-t border-sky-300/25 bg-[#0d1321] p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <MountainMonogram size={22} />
+                    <span className="text-sm font-extrabold text-white">Climb Status</span>
+                    {isOnlineMatch && (
+                      <button
+                        type="button"
+                        onClick={handleCopyRoom}
+                        className="rounded-lg border border-sky-400/35 bg-sky-400/10 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-200"
+                      >
+                        {online.roomCode} {copiedCode ? '✓' : '↗'}
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetOpen(false)}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-bold text-slate-300"
+                  >
+                    Done
+                  </button>
+                </div>
+
+                {/* Standings */}
+                <div className="space-y-1.5">
+                  {[...game.players]
+                    .sort((a, b) => b.tile - a.tile)
+                    .map((pl) => {
+                      const pct = Math.round((pl.tile / (TOTAL_TILES - 1)) * 100);
+                      const isTurn = pl.id === currentPlayer?.id && game.phase !== 'finished';
+                      return (
+                        <div
+                          key={pl.id}
+                          className={`rounded-xl border px-3 py-2 text-xs ${
+                            isTurn
+                              ? 'border-sky-400/60 bg-sky-400/10'
+                              : 'border-slate-800 bg-slate-950/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="flex items-center gap-2 font-semibold text-white">
+                              <span
+                                className="inline-block h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: pl.color }}
+                              />
+                              {pl.name}
+                              {pl.shielded && <span>🛡️</span>}
+                              {pl.inThroneRoom && (
+                                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                  🏰 Castle
+                                </span>
+                              )}
+                            </span>
+                            <span className="font-mono text-[11px] text-slate-300">
+                              Tile {pl.tile}/{TOTAL_TILES - 1}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{ width: `${pct}%`, backgroundColor: pl.color }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+
+                {/* Recent Climb Feed */}
+                <div className="mt-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-3 text-[11px]">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Climb Feed
+                  </p>
+                  <div className="mt-1.5 max-h-28 space-y-1 overflow-y-auto text-slate-300">
+                    {[...game.log].reverse().slice(0, 8).map((line, i) => (
+                      <p key={i} className="leading-snug">
+                        • {line}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Online Chat */}
+                {isOnlineMatch && (
+                  <div className="mt-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-3 text-xs">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Base Camp Radio
+                    </p>
+                    <div className="mt-1.5 max-h-24 space-y-1 overflow-y-auto text-[11px]">
+                      {online.chat.map((m) => (
+                        <div key={m.id}>
+                          <span className="font-bold text-sky-300">{m.name}: </span>
+                          <span className="text-slate-200">{m.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!chatInput.trim()) return;
+                        online.postChat(chatInput);
+                        setChatInput('');
+                      }}
+                      className="mt-2 flex gap-1.5"
+                    >
+                      <input
+                        type="text"
+                        maxLength={220}
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        placeholder="Chat..."
+                        className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-sky-400 px-3 py-1.5 text-xs font-bold text-slate-950"
+                      >
+                        Send
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -492,8 +779,8 @@ export default function MountainMadness() {
           )}
         </main>
 
-        {/* Right Interactive Sidebar: Climber Standings + Shrinking Deck Stack + Secret Pocket + Log */}
-        <aside className="flex w-full flex-col gap-3 overflow-y-auto border-t border-slate-800/90 bg-[#0d1321] p-3.5 lg:w-80 lg:border-l lg:border-t-0 xl:w-96">
+        {/* Right Interactive Sidebar (Desktop only — mobile uses floating compact full-screen HUD!) */}
+        <aside className="hidden w-full flex-col gap-3 overflow-y-auto border-t border-slate-800/90 bg-[#0d1321] p-3.5 lg:flex lg:w-80 lg:border-l lg:border-t-0 xl:w-96">
           {/* Active Turn Banner */}
           <div className="rounded-xl border border-sky-400/30 bg-slate-900/90 px-3.5 py-2.5 text-xs">
             <div className="flex items-center justify-between">

@@ -6,6 +6,7 @@
   "start_url": "/#mountain-madness",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
   "background_color": "#0d1321",
   "theme_color": "#0d1321",

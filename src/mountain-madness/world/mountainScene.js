@@ -1249,9 +1249,9 @@ export function createMountainWorld(
   const height = Math.max(container.clientHeight, 320);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  const maxDpr = Math.min(window.innerWidth, window.innerHeight) < 600 ? 1.5 : 2;
+  const getTargetDpr = () => Math.min(window.devicePixelRatio || 1, 2.5);
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  renderer.setPixelRatio(getTargetDpr());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1703,13 +1703,14 @@ export function createMountainWorld(
     if (activePointers.size >= 2) {
       const pinch = getPinchInfo();
       if (pinch && lastPinchDist > 8) {
-        const scale = lastPinchDist / Math.max(8, pinch.dist);
+        const rawScale = lastPinchDist / Math.max(8, pinch.dist);
+        const scale = Math.pow(rawScale, 1.35);
         const cxDelta = pinch.cx - lastPinchCenterX;
         if (orbit.mode === 'third_person') {
-          orbit.distance = Math.max(5.5, Math.min(38, orbit.distance * scale));
+          orbit.distance = Math.max(3.5, Math.min(55, orbit.distance * scale));
           orbit.yaw += cxDelta * 0.0045;
         } else {
-          orbit.distance = Math.max(20, Math.min(245, orbit.distance * scale));
+          orbit.distance = Math.max(9, Math.min(340, orbit.distance * scale));
           orbit.yaw -= cxDelta * 0.004;
         }
       }
@@ -1744,13 +1745,13 @@ export function createMountainWorld(
         orbit.yaw += e.deltaX * 0.0045;
       }
       if (Math.abs(e.deltaY) > 0.5) {
-        orbit.distance = Math.max(5.5, Math.min(38, orbit.distance * (1 + e.deltaY * 0.001)));
+        orbit.distance = Math.max(3.5, Math.min(55, orbit.distance * (1 + e.deltaY * 0.001)));
       }
     } else {
       if (Math.abs(e.deltaX) > 1) {
         orbit.yaw -= e.deltaX * 0.0035;
       }
-      orbit.distance = Math.max(20, Math.min(245, orbit.distance * (1 + e.deltaY * 0.0009)));
+      orbit.distance = Math.max(9, Math.min(340, orbit.distance * (1 + e.deltaY * 0.0009)));
     }
   };
 
@@ -1788,6 +1789,7 @@ export function createMountainWorld(
     const h = Math.max(container.clientHeight, 320);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(getTargetDpr());
     renderer.setSize(w, h);
   });
   resizeObserver.observe(container);

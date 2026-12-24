@@ -91,8 +91,8 @@ export default function DrawnCardOverlay({
     };
 
     return (
-      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4">
-        <div className="pointer-events-auto flex w-full max-w-sm flex-col items-center rounded-3xl border-2 border-rose-400/65 bg-slate-950/92 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.82)] backdrop-blur-md">
+      <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4">
+        <div className="pointer-events-auto flex max-h-[84dvh] w-full max-w-sm flex-col items-center overflow-y-auto rounded-3xl border-2 border-rose-400/65 bg-slate-950/92 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.82)] backdrop-blur-md">
           <div className="rounded-full bg-rose-500/20 border border-rose-400/40 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-rose-300">
             ⚡ Minus Counter Chain!
           </div>
@@ -201,9 +201,9 @@ export default function DrawnCardOverlay({
   const effSteps = activeCard.value * mult;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-4">
+    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4">
       <div
-        className="pointer-events-auto flex w-full max-w-xs flex-col items-center rounded-3xl border border-white/15 bg-slate-950/90 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.75)] backdrop-blur-md transition-all duration-700 ease-out"
+        className="pointer-events-auto flex max-h-[84dvh] w-full max-w-xs flex-col items-center overflow-y-auto rounded-3xl border border-white/15 bg-slate-950/90 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.75)] backdrop-blur-md transition-all duration-700 ease-out"
         style={{
           opacity: flipped ? 1 : 0,
           transform: flipped

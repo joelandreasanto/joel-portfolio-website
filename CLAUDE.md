@@ -274,8 +274,8 @@ never copy its content into tracked files.
    central 3-tier stone & lotus fountain plaza, 5 radial flagstone avenues, grand circular outer ring
    promenade, koi & lotus ponds, raked Karesansui rock gardens, carved Tōrō stone lanterns, Sakura/Maple/
    Niwaki/Bamboo trees (strictly zero trees on paths), and drifting cherry petals. Realistic matching
-   2-3 story landmarks: ETH Zurich *Hauptgebäude* with forecourt, symmetrical wings & oxidized-copper
-   cupola (Employers); 2-story clear Glass Gallery Pavilion displaying Joel's real optimized portfolio
+   2-3 story landmarks: ETH-inspired classical University Hall with forecourt, symmetrical wings & oxidized-copper
+   cupola without ETH signage (Employers); 2-story clear Glass Gallery Pavilion displaying Joel's real optimized portfolio
    photos inside (Photo & Video); Kengo Kuma-style Zen Timber & Glass Design Atelier + rotating brass
    armillary (Projects); curved-roof modern glass Airport Terminal with departures board, ATC tower,
    jetbridge airliner & cruising sky jet (Travels); 3-story historic *Alte Post* with sandstone arcade,

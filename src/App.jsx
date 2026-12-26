@@ -372,7 +372,7 @@ const TRANSLATIONS = {
       camBird: "Bird's Eye",
       camPitchLabel: 'Angle',
       buildings: {
-        employers: 'ETH Main Building · Employers',
+        employers: 'University Hall · Employers',
         photography: 'Glass Gallery · Photo & Video',
         projects: 'Design Atelier · Projects',
         travels: 'Airport Terminal · Travels',
@@ -568,7 +568,7 @@ const TRANSLATIONS = {
       camBird: 'Vogelperspektive',
       camPitchLabel: 'Winkel',
       buildings: {
-        employers: 'ETH-Hauptgebäude · Arbeitgeber',
+        employers: 'Uni-Hauptgebäude · Arbeitgeber',
         photography: 'Glas-Galerie · Foto & Video',
         projects: 'Atelier & Labor · Projekte',
         travels: 'Flughafen-Terminal · Reisen',

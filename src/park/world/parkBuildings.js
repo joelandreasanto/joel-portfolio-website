@@ -106,10 +106,59 @@ export function createParkLabelSprite(text, accentHex) {
   return { sprite, tex };
 }
 
+/**
+ * Builds an exact, zero-skew rectangular hipped/mansard roof frustum
+ * (avoids CylinderGeometry diagonal shear when scaling non-square roofs).
+ */
+function createHippedRoofMesh(bottomW, bottomD, topW, topD, height, material) {
+  const bw = bottomW * 0.5;
+  const bd = bottomD * 0.5;
+  const tw = topW * 0.5;
+  const td = topD * 0.5;
+  const h = height;
+
+  // 4 sloped side faces + 1 flat top deck (CCW outward winding, clean UVs)
+  const positions = [
+    // Front (+Z)
+    -bw, 0, bd,   bw, 0, bd,   tw, h, td,   -tw, h, td,
+    // Back (-Z)
+    bw, 0, -bd,   -bw, 0, -bd,   -tw, h, -td,   tw, h, -td,
+    // Right (+X)
+    bw, 0, bd,   bw, 0, -bd,   tw, h, -td,   tw, h, td,
+    // Left (-X)
+    -bw, 0, -bd,   -bw, 0, bd,   -tw, h, td,   -tw, h, -td,
+    // Top (+Y)
+    -tw, h, td,   tw, h, td,   tw, h, -td,   -tw, h, -td,
+  ];
+  const uvs = [
+    0, 0,  1, 0,  0.85, 1,  0.15, 1,
+    0, 0,  1, 0,  0.85, 1,  0.15, 1,
+    0, 0,  1, 0,  0.85, 1,  0.15, 1,
+    0, 0,  1, 0,  0.85, 1,  0.15, 1,
+    0, 0,  1, 0,  1, 1,     0, 1,
+  ];
+  const indices = [];
+  for (let f = 0; f < 5; f++) {
+    const o = f * 4;
+    indices.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 /* ============================================================================
-   1. ETH ZURICH MAIN BUILDING (HAUPTGEBÄUDE) — EMPLOYERS
+   1. CLASSICAL UNIVERSITY MAIN BUILDING — EMPLOYERS
    ============================================================================ */
-function buildEthMainBuilding(mat, trackTex, trackMat) {
+function buildEthMainBuilding(mat, _trackTex, trackMat) {
   const g = new THREE.Group();
 
   // Monumental raised entrance terrace (Platz / Polyterrasse feel) + wide stone steps
@@ -198,12 +247,9 @@ function buildEthMainBuilding(mat, trackTex, trackMat) {
     wingCornice.position.set(wx, 11.35, -0.6);
     g.add(wingCornice);
 
-    // Dark slate hipped pavilion roof
-    const wingRoof = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 5.1, 2.3, 4), mat.slateRoof);
-    wingRoof.rotation.y = Math.PI / 4;
-    wingRoof.scale.set(0.92, 1, 1.82);
-    wingRoof.position.set(wx, 12.72, -0.6);
-    wingRoof.castShadow = true;
+    // Dark slate hipped pavilion roof (exact rectangular frustum, zero skew)
+    const wingRoof = createHippedRoofMesh(6.8, 14.0, 2.2, 8.6, 2.1, mat.slateRoof);
+    wingRoof.position.set(wx, 11.55, -0.6);
     g.add(wingRoof);
   });
 
@@ -281,19 +327,15 @@ function buildEthMainBuilding(mat, trackTex, trackMat) {
     g.add(doorGlass);
   });
 
-  // Entablature + Frieze Plaque ("ETH ZÜRICH") + Triangular Neoclassical Pediment
+  // Entablature + Clean Neoclassical Recessed Frieze + Triangular Pediment
   const entablature = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.15, 3.6), mat.sandstoneTrim);
   entablature.position.set(0, 10.75, 6.85);
   entablature.castShadow = true;
   g.add(entablature);
 
-  const ethSignTex = trackTex(
-    createSignTexture('ETH ZÜRICH', 'HAUPTGEBÄUDE', '#e6dac5', '#3b342b', '#9e8d72')
-  );
-  const ethSignMat = trackMat(new THREE.MeshStandardMaterial({ map: ethSignTex, roughness: 0.72 }));
-  const ethPlaque = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.85, 0.14), ethSignMat);
-  ethPlaque.position.set(0, 10.78, 8.68);
-  g.add(ethPlaque);
+  const friezeRecess = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.52, 0.14), mat.sandstoneBase);
+  friezeRecess.position.set(0, 10.75, 8.64);
+  g.add(friezeRecess);
 
   // Sculpted triangular pediment (extruded prism shape)
   const pedShape = new THREE.Shape();
@@ -629,11 +671,8 @@ function buildProjectsAtelier(mat, trackTex, trackMat) {
   eaveUnder.castShadow = true;
   g.add(eaveUnder);
 
-  const mainRoof = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 17.5, 2.35, 4), mat.slateRoof);
-  mainRoof.rotation.y = Math.PI / 4;
-  mainRoof.scale.set(1.06, 1, 0.65);
-  mainRoof.position.set(0, 11.45, -0.2);
-  mainRoof.castShadow = true;
+  const mainRoof = createHippedRoofMesh(26.4, 15.8, 12.0, 7.6, 2.35, mat.slateRoof);
+  mainRoof.position.set(0, 10.35, -0.2);
   g.add(mainRoof);
 
   // Glazed Rooftop Engineering Observatory / Skylight Lantern
@@ -646,11 +685,8 @@ function buildProjectsAtelier(mat, trackTex, trackMat) {
   obsGlass.position.set(0, 13.15, -0.2);
   g.add(obsGlass);
 
-  const obsCap = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 5.6, 1.15, 4), mat.slateRoof);
-  obsCap.rotation.y = Math.PI / 4;
-  obsCap.scale.set(1.06, 1, 0.78);
-  obsCap.position.set(0, 14.6, -0.2);
-  obsCap.castShadow = true;
+  const obsCap = createHippedRoofMesh(8.8, 6.8, 2.6, 1.8, 1.25, mat.slateRoof);
+  obsCap.position.set(0, 14.05, -0.2);
   g.add(obsCap);
 
   // Subtle Atelier plaque over entrance
@@ -1113,78 +1149,74 @@ function buildOldCityPostOffice(mat, trackTex, trackMat) {
   postSign.position.set(0, 4.55, 6.22);
   g.add(postSign);
 
-  // Steep European Terracotta Tile Mansard Hipped Roof + 4 Charming Dormer Windows
-  const roof = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 15.2, 3.85, 4), mat.terracottaRoof);
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.set(1.06, 1, 0.62);
-  roof.position.set(0, 12.88, 0);
-  roof.castShadow = true;
+  // Steep European Terracotta Tile Mansard Hipped Roof (exact rectangular frustum, zero skew)
+  const roof = createHippedRoofMesh(22.4, 12.6, 14.2, 5.4, 3.85, mat.terracottaRoof);
+  roof.position.set(0, 11.0, 0);
   g.add(roof);
 
-  // Ridge cresting in dark bronze
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.25, 0.28), mat.darkBronze);
-  ridge.position.set(0, 14.88, 0);
+  // Ridge cresting in dark bronze along the flat mansard top
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.24, 0.3), mat.darkBronze);
+  ridge.position.set(0, 14.94, 0);
   g.add(ridge);
 
-  // 4 Attic Dormers flanking the central clock gable
-  [-6.8, -3.5, 3.5, 6.8].forEach((dx) => {
-    const dormer = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.75, 1.8), mat.stuccoCream);
-    dormer.position.set(dx, 12.05, 4.75);
+  // 4 Attic Dormers cleanly emerging from the front terracotta roof slope
+  [-7.6, -4.4, 4.4, 7.6].forEach((dx) => {
+    const dormer = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.8, 2.5), mat.stuccoCream);
+    dormer.position.set(dx, 12.15, 5.05);
     dormer.castShadow = true;
     g.add(dormer);
-    const dWin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.15, 0.2), mat.windowWarmGlass);
-    dWin.position.set(dx, 12.05, 5.66);
+    const dWin = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.16, 0.16), mat.windowWarmGlass);
+    dWin.position.set(dx, 12.15, 6.28);
     g.add(dWin);
-    const dCap = new THREE.Mesh(new THREE.ConeGeometry(1.18, 0.9, 4), mat.ethCopperDome);
-    dCap.rotation.y = Math.PI / 4;
-    dCap.position.set(dx, 13.35, 4.75);
+    const dCap = createHippedRoofMesh(1.82, 2.72, 0.3, 0.7, 0.85, mat.ethCopperDome);
+    dCap.position.set(dx, 13.05, 5.08);
     g.add(dCap);
   });
 
-  // Central Baroque/Swiss Clock Gable with LIVE Ticking Gold-Rimmed Town Clock!
-  const gable = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.45, 1.65), mat.sandstoneTrim);
-  gable.position.set(0, 12.6, 5.35);
+  // Central Baroque/Swiss Clock Gable sitting cleanly proud of the front roof slope (zero roof clipping!)
+  const gable = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.35, 2.6), mat.sandstoneTrim);
+  gable.position.set(0, 12.68, 5.15);
   gable.castShadow = true;
   g.add(gable);
 
   const archShape = new THREE.Shape();
-  archShape.absarc(0, 0, 2.1, 0, Math.PI, false);
+  archShape.absarc(0, 0, 2.2, 0, Math.PI, false);
   archShape.closePath();
-  const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: 1.66, bevelEnabled: false });
+  const archGeo = new THREE.ExtrudeGeometry(archShape, { depth: 2.62, bevelEnabled: false });
   const gableArch = new THREE.Mesh(archGeo, mat.sandstoneTrim);
-  gableArch.position.set(0, 14.3, 4.52);
+  gableArch.position.set(0, 14.34, 3.84);
   gableArch.castShadow = true;
   g.add(gableArch);
 
-  const clockRim = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.22, 0.22, 24), mat.warmBrass);
+  const clockRim = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.24, 0.22, 24), mat.warmBrass);
   clockRim.rotation.x = Math.PI / 2;
-  clockRim.position.set(0, 13.15, 6.2);
+  clockRim.position.set(0, 13.2, 6.5);
   g.add(clockRim);
 
   const clockTex = trackTex(createClockFaceTexture());
   const clockFaceMat = trackMat(new THREE.MeshBasicMaterial({ map: clockTex }));
-  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(1.1, 24), clockFaceMat);
-  clockFace.position.set(0, 13.15, 6.32);
+  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(1.12, 24), clockFaceMat);
+  clockFace.position.set(0, 13.2, 6.62);
   g.add(clockFace);
 
   // Live animated clock hands
   const clockHandMin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.05), mat.darkBronze);
   clockHandMin.geometry.translate(0, 0.34, 0);
-  clockHandMin.position.set(0, 13.15, 6.36);
+  clockHandMin.position.set(0, 13.2, 6.66);
   g.add(clockHandMin);
 
   const clockHandHour = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.56, 0.05), mat.darkBronze);
   clockHandHour.geometry.translate(0, 0.22, 0);
-  clockHandHour.position.set(0, 13.15, 6.38);
+  clockHandHour.position.set(0, 13.2, 6.68);
   g.add(clockHandHour);
 
-  // Sculpted Gilded Post-Horn Emblem atop the clock gable
-  const hornRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.1, 10, 22), mat.warmBrass);
-  hornRing.position.set(0, 15.65, 5.65);
+  // Sculpted Gilded Post-Horn Emblem atop the clock gable arch
+  const hornRing = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.095, 10, 22), mat.warmBrass);
+  hornRing.position.set(0, 17.05, 5.95);
   g.add(hornRing);
-  const hornBell = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 10), mat.warmBrass);
+  const hornBell = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.68, 10), mat.warmBrass);
   hornBell.rotation.z = -Math.PI / 2;
-  hornBell.position.set(0.75, 15.65, 5.65);
+  hornBell.position.set(0.7, 17.05, 5.95);
   g.add(hornBell);
 
   // Vintage Brass Wall Lanterns flanking the oak entrance doors

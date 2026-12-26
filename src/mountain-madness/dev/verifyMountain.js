@@ -65,13 +65,81 @@ st = mountainReducer(st, { type: 'RESOLVE_DRAWN_CARD' });
 assert.equal(st.players[0].tile, 20, `Catapult at 9 should launch to 20, got ${st.players[0].tile}`);
 assert.equal(st.lastEvent.kind, 'catapult');
 
-// 4. Test Rare Alpine Rain slip (`SLIP_ALL_RAIN`) — trail climbers slip -1, dry Throne Room climbers stay!
+// 4. Test Rare Alpine Rain slip (`SLIP_ALL_RAIN`) — trail climbers slip -1, dry Throne Room climbers stay,
+//    AND slipping onto a Trapdoor / Portal / Catapult MUST trigger that tile's hazard!
 st.players[0].tile = 20;
 st.players[1].tile = TOTAL_TILES - 1;
 st.players[1].inThroneRoom = true;
 st = mountainReducer(st, { type: 'SLIP_ALL_RAIN' });
-assert.equal(st.players[0].tile, 19);
-assert.equal(st.players[1].tile, TOTAL_TILES - 1);
+// Tile 19 is Mystery Portal #2! Slipping from 20 -> 19 MUST trigger the portal warp!
+assert.notEqual(st.players[0].tile, 19, 'Rain slip onto Mystery Portal (tile 19) must trigger warp');
+assert.ok(
+  MYSTERY_DOOR_TILES.includes(st.players[0].tile),
+  `Expected rain slip onto portal 19 to spit out at another portal, got ${st.players[0].tile}`
+);
+assert.equal(st.players[1].tile, TOTAL_TILES - 1, 'Dry Castle climber must stay in Throne Room during rain');
+
+// 4b. Test Rain slip onto Trapdoor (tile 17 -> slips to trapdoor 16 -> drops to tile 5!)
+let rainTd = createMountainGame({
+  seed: 101,
+  players: [
+    { id: 'p0', name: 'A', isBot: false, avatar: CLIMBER_ROSTER[0] },
+    { id: 'p1', name: 'B', isBot: false, avatar: CLIMBER_ROSTER[1] },
+  ],
+});
+rainTd.players[0].tile = 17;
+rainTd.players[1].tile = 10; // slips to 9 (Meadow Catapult -> launches to 20!)
+rainTd = mountainReducer(rainTd, { type: 'SLIP_ALL_RAIN' });
+assert.equal(rainTd.players[0].tile, 5, `Rain slip 17 -> Trapdoor 16 must drop to 5, got ${rainTd.players[0].tile}`);
+assert.equal(rainTd.players[1].tile, 20, `Rain slip 10 -> Catapult 9 must launch to 20, got ${rainTd.players[1].tile}`);
+assert.equal(rainTd.lastEvent.hasHazard, true);
+
+// 4c. Test Castle Sanctuary: Switch Places MUST NEVER yank a climber out of the Summit Castle!
+let sw = createMountainGame({
+  seed: 202,
+  players: [
+    { id: 'p0', name: 'Bot', isBot: true, avatar: CLIMBER_ROSTER[0] },
+    { id: 'p1', name: 'CastlePlayer', isBot: false, avatar: CLIMBER_ROSTER[1] },
+    { id: 'p2', name: 'MountainPlayer', isBot: false, avatar: CLIMBER_ROSTER[2] },
+  ],
+});
+sw.players[0].tile = 78;
+sw.players[1].tile = TOTAL_TILES - 1;
+sw.players[1].inThroneRoom = true;
+sw.players[2].tile = 45;
+sw.deck.push({ uid: 'sw_test', kind: 'switch', value: 0, title: 'Switch Places!', pocketable: false });
+sw = mountainReducer(sw, { type: 'DRAW_CARD' });
+assert.equal(sw.phase, 'choose_target');
+// Attempting to target the Castle player directly must be rejected by the reducer
+const swRejected = mountainReducer(sw, { type: 'RESOLVE_TARGET', targetId: 'p1' });
+assert.equal(swRejected.players[1].inThroneRoom, true);
+assert.equal(swRejected.players[1].tile, TOTAL_TILES - 1);
+// Bot AI must choose the mountain climber (p2), NOT the Castle climber (p1)!
+const botSwAct = chooseBotAction(sw);
+assert.equal(botSwAct.targetId, 'p2', 'Bot Switch Places must skip climbers safe inside the Castle');
+sw = mountainReducer(sw, botSwAct);
+assert.equal(sw.players[1].inThroneRoom, true, 'Castle player must remain safe inside the Castle');
+assert.equal(sw.players[1].tile, TOTAL_TILES - 1);
+assert.equal(sw.players[0].tile, 45);
+assert.equal(sw.players[2].tile, 78);
+
+// 4d. Switch Places when ALL rivals are already inside the Castle must safely discard & advance turn
+let swAll = createMountainGame({
+  seed: 203,
+  players: [
+    { id: 'p0', name: 'Bot', isBot: true, avatar: CLIMBER_ROSTER[0] },
+    { id: 'p1', name: 'CastlePlayer', isBot: false, avatar: CLIMBER_ROSTER[1] },
+  ],
+});
+swAll.players[0].tile = 78;
+swAll.players[1].tile = TOTAL_TILES - 1;
+swAll.players[1].inThroneRoom = true;
+swAll.deck.push({ uid: 'sw_all_test', kind: 'switch', value: 0, title: 'Switch Places!', pocketable: false });
+swAll = mountainReducer(swAll, { type: 'DRAW_CARD' });
+assert.equal(swAll.phase, 'draw');
+assert.equal(swAll.lastEvent.kind, 'switch_no_target');
+assert.equal(swAll.players[1].inThroneRoom, true);
+assert.equal(swAll.players[1].tile, TOTAL_TILES - 1);
 
 // 5. Test Mystery Portal Door randomness & strict ±3 portal jump limit (only triggers when move ENDS on portal!)
 const midDoorIndex = 5; // Portal #6 (tile 66)

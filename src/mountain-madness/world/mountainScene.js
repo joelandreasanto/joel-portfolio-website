@@ -1564,18 +1564,61 @@ export function createMountainWorld(
       }
 
       const isActor = isFreshEvent && ev?.actorId === pl.id;
-      const movedThenReturned = isActor && typeof ev?.landTile === 'number' && ev.landTile !== oldTile;
+      const rainSlip =
+        isFreshEvent && ev?.kind === 'rain_slip'
+          ? ev.slipDetails?.find((s) => s.playerId === pl.id)
+          : null;
+      const movedThenReturned =
+        (isActor && typeof ev?.landTile === 'number' && ev.landTile !== oldTile) ||
+        (Boolean(rainSlip) && typeof rainSlip.landTile === 'number' && rainSlip.landTile !== oldTile);
       if (oldTile === pl.tile && !movedThenReturned) continue;
 
       if (isFreshEvent && ev?.kind === 'rain_slip') {
         mountainAudio.playRainSlip();
-        activeAnims.set(pl.id, {
-          kind: 'slide',
-          startPos: mesh.position.clone(),
-          endPos: targetPos,
-          elapsed: 0,
-          duration: 0.72,
-        });
+        const slip = ev.slipDetails?.find((s) => s.playerId === pl.id);
+        const hKind = slip?.hazardKind;
+        const landTileIdx = typeof slip?.landTile === 'number' ? slip.landTile : pl.tile;
+        let afterAction = null;
+
+        if (hKind === 'trapdoor') {
+          afterAction = { kind: 'trapdoor', trapTile: landTileIdx, endPos: targetPos, duration: 1.7 };
+        } else if (hKind === 'catapult') {
+          afterAction = { kind: 'catapult', catTile: landTileIdx, endPos: targetPos, duration: 1.85 };
+        } else if (hKind === 'door_up' || hKind === 'door_down') {
+          afterAction = { kind: hKind, endPos: targetPos, duration: 2.0 };
+        } else if (hKind === 'tailwind' || hKind === 'boulder') {
+          afterAction = {
+            kind: 'extra_steps',
+            stepTiles: buildStepIndices(landTileIdx, pl.tile),
+            endPos: targetPos,
+          };
+        }
+
+        if (afterAction) {
+          activeAnims.set(pl.id, {
+            kind: 'walk_chain',
+            phase: 'walking',
+            stepTiles: [landTileIdx],
+            stepIdx: 0,
+            stepStart: mesh.position.clone(),
+            stepEnd: tileSlotPos(landTileIdx, 0, 1),
+            stepElapsed: 0,
+            stepDuration: 0.55,
+            stepSoundPlayed: true,
+            afterAction,
+            afterElapsed: 0,
+            afterSoundPlayed: false,
+            finalPos: targetPos,
+          });
+        } else {
+          activeAnims.set(pl.id, {
+            kind: 'slide',
+            startPos: mesh.position.clone(),
+            endPos: targetPos,
+            elapsed: 0,
+            duration: 0.72,
+          });
+        }
         continue;
       }
 
@@ -1634,6 +1677,7 @@ export function createMountainWorld(
   let latestGame = initialGame;
   let focusPlayerId = initialFocusId || initialGame.players[0]?.id || null;
   let isRaining = false;
+  let isPaused = false;
   let wasAnimating = false;
   syncPawns(initialGame, true);
 
@@ -1805,6 +1849,10 @@ export function createMountainWorld(
   let lastPhase = '';
 
   const animate = (now) => {
+    if (isPaused) {
+      rafId = 0;
+      return;
+    }
     rafId = requestAnimationFrame(animate);
     const dt = Math.min((now - prevTime) / 1000, 0.05);
     const elapsed = (now - startClock) / 1000;
@@ -2158,11 +2206,39 @@ export function createMountainWorld(
       const reset = nextGame.seq < latestGame.seq;
       if (nextFocusId) focusPlayerId = nextFocusId;
       latestGame = nextGame;
-      syncPawns(nextGame, reset);
-      const nowBusy = activeAnims.size > 0;
+      syncPawns(nextGame, reset || isPaused);
+      const nowBusy = !isPaused && activeAnims.size > 0;
       if (nowBusy !== wasAnimating) {
         wasAnimating = nowBusy;
         onAnimatingChange?.(nowBusy);
+      }
+    },
+    setPaused(paused) {
+      const next = Boolean(paused);
+      if (next === isPaused) return;
+      isPaused = next;
+      if (isPaused) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        activeAnims.clear();
+        syncPawns(latestGame, true);
+        if (wasAnimating) {
+          wasAnimating = false;
+          onAnimatingChange?.(false);
+        }
+      } else {
+        // Instantly sync to latest positions & resize cleanly when returning from 2D!
+        const w = Math.max(container.clientWidth, 320);
+        const h = Math.max(container.clientHeight, 320);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(getTargetDpr());
+        renderer.setSize(w, h);
+        syncPawns(latestGame, true);
+        prevTime = performance.now();
+        if (!rafId) rafId = requestAnimationFrame(animate);
       }
     },
     setFocusPlayerId(id) {
@@ -2176,7 +2252,12 @@ export function createMountainWorld(
       isRaining = Boolean(flag);
     },
     dispose() {
-      cancelAnimationFrame(rafId);
+      isPaused = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (wasAnimating) {
+        wasAnimating = false;
+        onAnimatingChange?.(false);
+      }
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);

@@ -52,10 +52,11 @@ const PHASE_ICON = {
   Night: '🌙',
 };
 
-function Board3DCanvas({ state, perspective, selectedSquare, legalMoves, onSquareClick }) {
+function Board3DCanvas({ state, perspective, selectedSquare, legalMoves, onSquareClick, onCheckmateSlain }) {
   const containerRef = useRef(null);
   const worldRef = useRef(null);
   const clickCbRef = useRef(onSquareClick);
+  const checkmateSlainCbRef = useRef(onCheckmateSlain);
   const initialStateRef = useRef(state);
   const initialPerspRef = useRef(perspective);
 
@@ -67,7 +68,8 @@ function Board3DCanvas({ state, perspective, selectedSquare, legalMoves, onSquar
 
   useEffect(() => {
     clickCbRef.current = onSquareClick;
-  }, [onSquareClick]);
+    checkmateSlainCbRef.current = onCheckmateSlain;
+  }, [onSquareClick, onCheckmateSlain]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -76,6 +78,7 @@ function Board3DCanvas({ state, perspective, selectedSquare, legalMoves, onSquar
       perspective: initialPerspRef.current,
       onSquareClick: (r, c) => clickCbRef.current?.(r, c),
       onTimePhaseChange: (phase) => setLivePhase(phase),
+      onCheckmateSlain: (seq) => checkmateSlainCbRef.current?.(seq),
     });
     worldRef.current = world;
     return () => {

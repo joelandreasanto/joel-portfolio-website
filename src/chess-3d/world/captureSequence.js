@@ -38,7 +38,7 @@ export function createCaptureManager(scene) {
   let shakeTimer = 0;
   let shakePower = 0;
 
-  function spawnStoneShatter(origin, strikeDir, baseColorHex, trimHex, attackerType) {
+  function spawnStoneShatter(origin, strikeDir, baseColorHex, trimHex, attackerType, isCheckmateKill = false) {
     const stoneMat = new THREE.MeshStandardMaterial({
       color: baseColorHex,
       roughness: 0.45,
@@ -54,19 +54,27 @@ export function createCaptureManager(scene) {
       opacity: 1,
     });
 
-    // Trigger bright impact flash & subtle camera shake!
-    impactFlash.position.set(origin.x, origin.y + 1.4, origin.z);
-    impactFlash.color.set(attackerType === 'q' ? '#f43f5e' : attackerType === 'b' ? '#fde047' : '#ffcf70');
-    impactFlash.intensity = 28;
-    flashTimer = 0.28;
-    shakeTimer = attackerType === 'r' || attackerType === 'k' ? 0.34 : 0.24;
-    shakePower = attackerType === 'r' || attackerType === 'k' ? 0.42 : 0.26;
+    // Trigger bright impact flash & subtle camera shake (amplified on Checkmate King Execution!)
+    impactFlash.position.set(origin.x, origin.y + 1.5, origin.z);
+    impactFlash.color.set(
+      isCheckmateKill
+        ? '#fbbf24'
+        : attackerType === 'q'
+          ? '#f43f5e'
+          : attackerType === 'b'
+            ? '#fde047'
+            : '#ffcf70'
+    );
+    impactFlash.intensity = isCheckmateKill ? 44 : 28;
+    flashTimer = isCheckmateKill ? 0.45 : 0.28;
+    shakeTimer = isCheckmateKill ? 0.52 : attackerType === 'r' || attackerType === 'k' ? 0.34 : 0.24;
+    shakePower = isCheckmateKill ? 0.58 : attackerType === 'r' || attackerType === 'k' ? 0.42 : 0.26;
 
-    // 36 faceted carved stone & gold splinters flying outward in the strike cone!
-    const count = 36;
+    // Faceted carved stone & gold splinters flying outward in the strike cone!
+    const count = isCheckmateKill ? 56 : 36;
     for (let i = 0; i < count; i += 1) {
-      const isFine = i >= 24;
-      const size = isFine ? 0.08 + Math.random() * 0.12 : 0.16 + Math.random() * 0.26;
+      const isFine = i >= (isCheckmateKill ? 36 : 24);
+      const size = isFine ? 0.08 + Math.random() * 0.14 : 0.16 + Math.random() * 0.28;
       const geo =
         i % 3 === 0
           ? new THREE.DodecahedronGeometry(size, 0)
@@ -74,18 +82,22 @@ export function createCaptureManager(scene) {
             ? new THREE.OctahedronGeometry(size * 1.15, 0)
             : new THREE.BoxGeometry(size * 1.3, size * 0.72, size * 0.92);
 
-      const mesh = new THREE.Mesh(geo, i % 5 === 0 ? trimMat.clone() : stoneMat.clone());
+      const useGold = isCheckmateKill ? i % 3 === 0 : i % 5 === 0;
+      const mesh = new THREE.Mesh(geo, useGold ? trimMat.clone() : stoneMat.clone());
       mesh.castShadow = !isFine;
       mesh.position.set(
-        origin.x + (Math.random() - 0.5) * 0.8,
-        origin.y + 0.3 + Math.random() * 1.9,
-        origin.z + (Math.random() - 0.5) * 0.8
+        origin.x + (Math.random() - 0.5) * 0.9,
+        origin.y + 0.3 + Math.random() * 2.1,
+        origin.z + (Math.random() - 0.5) * 0.9
       );
 
-      const spreadX = (Math.random() - 0.5) * 6.4;
-      const spreadZ = (Math.random() - 0.5) * 6.4;
-      const push = (attackerType === 'p' ? 2.6 : 3.8) + Math.random() * 5.2;
-      const upward = attackerType === 'p' ? 5.2 + Math.random() * 6.0 : 3.2 + Math.random() * 5.6;
+      const spreadScale = isCheckmateKill ? 1.35 : 1.0;
+      const spreadX = (Math.random() - 0.5) * 6.4 * spreadScale;
+      const spreadZ = (Math.random() - 0.5) * 6.4 * spreadScale;
+      const push = ((attackerType === 'p' ? 2.6 : 3.8) + Math.random() * 5.2) * (isCheckmateKill ? 1.2 : 1.0);
+      const upward =
+        (attackerType === 'p' ? 5.2 + Math.random() * 6.0 : 3.2 + Math.random() * 5.6) *
+        (isCheckmateKill ? 1.28 : 1.0);
 
       debrisGroup.add(mesh);
       activeDebris.push({
@@ -97,46 +109,55 @@ export function createCaptureManager(scene) {
         ry: (Math.random() - 0.5) * 15,
         rz: (Math.random() - 0.5) * 15,
         age: 0,
-        maxAge: 2.9 + Math.random() * 1.2,
+        maxAge: (isCheckmateKill ? 3.8 : 2.9) + Math.random() * 1.3,
       });
     }
 
-    // 10 Rising carved-marble dust puffs expanding from impact!
-    const dustGeo = new THREE.DodecahedronGeometry(0.32, 1);
-    for (let p = 0; p < 10; p += 1) {
+    // Rising carved-marble dust puffs expanding from impact!
+    const dustGeo = new THREE.DodecahedronGeometry(0.34, 1);
+    const dustCount = isCheckmateKill ? 16 : 10;
+    for (let p = 0; p < dustCount; p += 1) {
       const dustMat = new THREE.MeshBasicMaterial({
-        color: baseColorHex,
+        color: isCheckmateKill && p % 3 === 0 ? '#fde68a' : baseColorHex,
         transparent: true,
-        opacity: 0.42,
+        opacity: isCheckmateKill ? 0.52 : 0.42,
         depthWrite: false,
       });
       const puff = new THREE.Mesh(dustGeo, dustMat);
-      const a = (p / 10) * Math.PI * 2 + Math.random() * 0.4;
+      const a = (p / dustCount) * Math.PI * 2 + Math.random() * 0.4;
       puff.position.set(
-        origin.x + Math.cos(a) * 0.35,
-        origin.y + 0.4 + Math.random() * 0.9,
-        origin.z + Math.sin(a) * 0.35
+        origin.x + Math.cos(a) * 0.4,
+        origin.y + 0.4 + Math.random() * 1.0,
+        origin.z + Math.sin(a) * 0.4
       );
       debrisGroup.add(puff);
       activeDebris.push({
         mesh: puff,
         isDust: true,
-        vx: Math.cos(a) * (1.2 + Math.random() * 1.6) + strikeDir.x * 0.9,
-        vy: 1.1 + Math.random() * 1.4,
-        vz: Math.sin(a) * (1.2 + Math.random() * 1.6) + strikeDir.z * 0.9,
+        vx: Math.cos(a) * (1.2 + Math.random() * 1.8) + strikeDir.x * 0.9,
+        vy: 1.2 + Math.random() * 1.6,
+        vz: Math.sin(a) * (1.2 + Math.random() * 1.8) + strikeDir.z * 0.9,
         age: 0,
-        maxAge: 0.95 + Math.random() * 0.35,
+        maxAge: (isCheckmateKill ? 1.35 : 0.95) + Math.random() * 0.35,
       });
     }
 
-    // Expanding double golden shockwave ring on the marble square
-    for (let rIdx = 0; rIdx < 2; rIdx += 1) {
-      const ringGeo = new THREE.RingGeometry(0.24, 0.52, 28);
+    // Expanding golden/royal shockwave rings on the marble square
+    const ringCount = isCheckmateKill ? 3 : 2;
+    for (let rIdx = 0; rIdx < ringCount; rIdx += 1) {
+      const ringGeo = new THREE.RingGeometry(0.24, isCheckmateKill ? 0.62 : 0.52, 28);
       ringGeo.rotateX(-Math.PI / 2);
       const ringMat = new THREE.MeshBasicMaterial({
-        color: rIdx === 0 ? '#fde68a' : attackerType === 'q' ? '#fb7185' : '#fbbf24',
+        color:
+          rIdx === 0
+            ? '#fef08a'
+            : isCheckmateKill && rIdx === 2
+              ? '#ef4444'
+              : attackerType === 'q'
+                ? '#fb7185'
+                : '#fbbf24',
         transparent: true,
-        opacity: rIdx === 0 ? 0.92 : 0.72,
+        opacity: rIdx === 0 ? 0.95 : 0.76,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
@@ -146,17 +167,26 @@ export function createCaptureManager(scene) {
       activeDebris.push({
         mesh: ring,
         isShockwave: true,
-        speed: rIdx === 0 ? 5.2 : 3.4,
+        speed: isCheckmateKill ? 7.2 - rIdx * 1.4 : rIdx === 0 ? 5.2 : 3.4,
         age: 0,
-        maxAge: rIdx === 0 ? 0.52 : 0.68,
+        maxAge: (isCheckmateKill ? 0.85 : 0.52) + rIdx * 0.16,
       });
     }
   }
 
   /**
-   * Launch an on-board capture sequence right between the real attacker & defender models.
+   * Launch an on-board capture or Checkmate King Execution right between the real 3D models.
    */
-  function startCapture({ attackerMesh, defenderMesh, fromPos, toPos, defenderPos, onComplete }) {
+  function startCapture({
+    attackerMesh,
+    defenderMesh,
+    fromPos,
+    toPos,
+    defenderPos,
+    isCheckmateKill = false,
+    onImpact,
+    onComplete,
+  }) {
     if (activeClash) {
       finishClash();
     }
@@ -180,6 +210,7 @@ export function createCaptureManager(scene) {
       attackerMesh,
       defenderMesh,
       attackerType: attackerMesh.userData.type,
+      isCheckmateKill: Boolean(isCheckmateKill),
       fromPos: fromPos.clone(),
       meleePos,
       toPos: toPos.clone(),
@@ -193,12 +224,13 @@ export function createCaptureManager(scene) {
       elapsed: 0,
       swingPlayed: false,
       shattered: false,
+      onImpact,
       onComplete,
-      // Dramatic 4-phase choreography (~1.85s total)
-      tApproach: 0.58,
-      tWindup: 0.98,
-      tStrike: 1.24,
-      tClaim: 1.85,
+      // Dramatic 4-phase choreography (~1.85s normal, ~2.25s grand Checkmate execution!)
+      tApproach: isCheckmateKill ? 0.72 : 0.58,
+      tWindup: isCheckmateKill ? 1.24 : 0.98,
+      tStrike: isCheckmateKill ? 1.56 : 1.24,
+      tClaim: isCheckmateKill ? 2.25 : 1.85,
     };
   }
 
@@ -350,7 +382,8 @@ export function createCaptureManager(scene) {
           if (c.defenderMesh && c.defenderMesh.parent) {
             c.defenderMesh.parent.remove(c.defenderMesh);
           }
-          spawnStoneShatter(c.defenderPos, c.strikeDir, defColor, trimHex, c.attackerType);
+          spawnStoneShatter(c.defenderPos, c.strikeDir, defColor, trimHex, c.attackerType, c.isCheckmateKill);
+          c.onImpact?.();
         }
       } else if (c.elapsed <= c.tClaim) {
         // Phase 4: Victor steps smoothly onto the conquered square & recovers weapon stance!
@@ -439,8 +472,15 @@ export function createCaptureManager(scene) {
     return outVec;
   }
 
+  function cancel() {
+    if (!activeClash) return;
+    resetPivots(activeClash.attackerMesh);
+    activeClash = null;
+  }
+
   return {
     startCapture,
+    cancel,
     update,
     getCameraShake,
     getFocusPoint() {

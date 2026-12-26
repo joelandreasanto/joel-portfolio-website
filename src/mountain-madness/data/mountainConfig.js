@@ -213,35 +213,36 @@ export const ROYAL_RELICS = [
 ];
 
 /**
- * 18 rich interactive medieval curiosities across the grand multi-room Castle Hall,
- * Armory Alcove, Hearth Lounge & Upper Royal Library Balcony (`y = 0` & `y = 4.2m`).
+ * 18 rich interactive medieval curiosities across the grand Chess-Hall scale Castle Hall
+ * (`50m × 60m × 24m`), West Armory Gallery, East Hearth Salon & Upper Royal Library
+ * Balcony (`y = 0` & `y = 5.4m`).
  * Each match randomly turns ONE of these into the hidden latch that slides open
- * the secret stone passage to the Crown Vault!
+ * the secret stone passage behind the Throne to reveal the Summit Crown!
  */
 export const THRONE_PROPS = [
-  // Great Hall Floor (y = 0)
-  { id: 'torch_west_south', kind: 'torch', label: 'South-West Iron Torch', room: 'Great Hall', x: -12.6, y: 0, z: 12.0, emptyNote: 'Bolted solidly to the limestone pillar.' },
-  { id: 'torch_east_south', kind: 'torch', label: 'South-East Iron Torch', room: 'Great Hall', x: 12.6, y: 0, z: 12.0, emptyNote: 'Crackles warmly, but the sconce does not budge.' },
-  { id: 'torch_west_mid', kind: 'torch', label: 'North-West Iron Torch', room: 'Great Hall', x: -12.6, y: 0, z: -2.0, emptyNote: 'Just soot and hammered iron.' },
-  { id: 'torch_east_mid', kind: 'torch', label: 'North-East Iron Torch', room: 'Great Hall', x: 12.6, y: 0, z: -2.0, emptyNote: 'A sturdy sconce — no hidden hinge here.' },
-  { id: 'armor_nw', kind: 'armor', label: 'Northern Knight Armor', room: 'Great Hall', x: -7.5, y: 0, z: -11.5, emptyNote: 'Hollow steel greaves — nothing inside the visor.' },
-  { id: 'armor_ne', kind: 'armor', label: 'Royal Guard Armor', room: 'Great Hall', x: 7.5, y: 0, z: -11.5, emptyNote: 'Its gauntlet is rusted stiff.' },
-  { id: 'throne_seat', kind: 'throne', label: 'High Stone Throne', room: 'Great Hall', x: 0, y: 0, z: -14.2, emptyNote: 'Carved alpine granite — no lever under the armrests.' },
-  { id: 'statue_lion_l', kind: 'statue', label: 'Left Stone Griffin', room: 'Great Hall', x: -5.2, y: 0, z: 3.5, emptyNote: 'Cold carved stone with weathered wings.' },
-  { id: 'statue_lion_r', kind: 'statue', label: 'Right Stone Griffin', room: 'Great Hall', x: 5.2, y: 0, z: 3.5, emptyNote: 'Heavy marble pedestal — solidly anchored.' },
-  { id: 'banner_crimson', kind: 'banner', label: 'Crimson Tapestry', room: 'Great Hall', x: -12.8, y: 0, z: 5.0, emptyNote: 'Only bare ashlar stone behind the velvet cloth.' },
+  // Grand Nave / Great Hall Floor (y = 0)
+  { id: 'torch_west_south', kind: 'torch', label: 'South-West Iron Torch', room: 'Great Hall', x: -16.4, y: 0, z: 12.5, emptyNote: 'Bolted solidly to the limestone pillar.' },
+  { id: 'torch_east_south', kind: 'torch', label: 'South-East Iron Torch', room: 'Great Hall', x: 16.4, y: 0, z: 12.5, emptyNote: 'Crackles warmly, but the sconce does not budge.' },
+  { id: 'torch_west_mid', kind: 'torch', label: 'North-West Iron Torch', room: 'Great Hall', x: -16.4, y: 0, z: -6.5, emptyNote: 'Just soot and hammered iron.' },
+  { id: 'torch_east_mid', kind: 'torch', label: 'North-East Iron Torch', room: 'Great Hall', x: 16.4, y: 0, z: -6.5, emptyNote: 'A sturdy sconce — no hidden hinge here.' },
+  { id: 'armor_nw', kind: 'armor', label: 'Northern Knight Armor', room: 'Great Hall', x: -10.5, y: 0, z: -19.5, emptyNote: 'Hollow steel greaves — nothing inside the visor.' },
+  { id: 'armor_ne', kind: 'armor', label: 'Royal Guard Armor', room: 'Great Hall', x: 10.5, y: 0, z: -19.5, emptyNote: 'Its gauntlet is rusted stiff.' },
+  { id: 'throne_seat', kind: 'throne', label: 'High Stone Throne', room: 'Great Hall', x: 0, y: 0, z: -22.5, emptyNote: 'Carved alpine granite — no lever under the armrests.' },
+  { id: 'statue_lion_l', kind: 'statue', label: 'Left Stone Griffin', room: 'Great Hall', x: -7.6, y: 0, z: -2.0, emptyNote: 'Cold carved stone with weathered wings.' },
+  { id: 'statue_lion_r', kind: 'statue', label: 'Right Stone Griffin', room: 'Great Hall', x: 7.6, y: 0, z: -2.0, emptyNote: 'Heavy marble pedestal — solidly anchored.' },
+  { id: 'banner_crimson', kind: 'banner', label: 'Crimson Tapestry', room: 'Great Hall', x: -16.8, y: 0, z: 3.0, emptyNote: 'Only bare ashlar stone behind the velvet cloth.' },
 
-  // West Armory Alcove (y = 0)
-  { id: 'armory_shield', kind: 'shield', label: 'Heraldic Wall Shield', room: 'West Armory', x: -15.6, y: 0, z: -6.5, emptyNote: 'Mounted cleanly on oak pegs.' },
-  { id: 'armory_chest', kind: 'chest', label: 'Iron-Bound War Chest', room: 'West Armory', x: -15.0, y: 0, z: 0.5, emptyNote: 'Filled with old climbing ropes and lanterns.' },
+  // West Armory Gallery (y = 0)
+  { id: 'armory_shield', kind: 'shield', label: 'Heraldic Wall Shield', room: 'West Armory', x: -22.8, y: 0, z: -11.5, emptyNote: 'Mounted cleanly on oak pegs.' },
+  { id: 'armory_chest', kind: 'chest', label: 'Iron-Bound War Chest', room: 'West Armory', x: -21.8, y: 0, z: 1.5, emptyNote: 'Filled with old climbing ropes and lanterns.' },
 
-  // East Hearth & Portrait Lounge (y = 0)
-  { id: 'hearth_mantel', kind: 'fireplace', label: 'Grand Hearth Mantel', room: 'East Hearth', x: 15.6, y: 0, z: -5.5, emptyNote: 'Warm embers glow, but the bricks are solid.' },
-  { id: 'portrait_king', kind: 'portrait', label: 'Founder Portrait Frame', room: 'East Hearth', x: 15.6, y: 0, z: 2.0, emptyNote: 'Stares sternly — fixed flat against the wall.' },
+  // East Hearth & Portrait Salon (y = 0)
+  { id: 'hearth_mantel', kind: 'fireplace', label: 'Grand Hearth Mantel', room: 'East Hearth', x: 22.8, y: 0, z: -10.5, emptyNote: 'Warm embers glow, but the bricks are solid.' },
+  { id: 'portrait_king', kind: 'portrait', label: 'Founder Portrait Frame', room: 'East Hearth', x: 22.8, y: 0, z: 2.5, emptyNote: 'Stares sternly — fixed flat against the wall.' },
 
-  // Upper Royal Library Balcony (reached via Grand Medieval Stone Staircase, y = 4.2m!)
-  { id: 'book_west', kind: 'bookshelf', label: 'West Chronicle Shelf', room: 'Upper Library', x: -10.8, y: 4.2, z: 18.8, emptyNote: 'Dusty mountaineering journals — none pull out.' },
-  { id: 'book_center', kind: 'bookshelf', label: 'Ancient Atlas Bookcase', room: 'Upper Library', x: -3.2, y: 4.2, z: 19.6, emptyNote: 'Leather-bound maps of distant peaks.' },
-  { id: 'globe_stand', kind: 'globe', label: 'Celestial Brass Globe', room: 'Upper Library', x: 3.6, y: 4.2, z: 18.8, emptyNote: 'Spins smoothly on its brass axis, no click.' },
-  { id: 'book_east', kind: 'bookshelf', label: 'Royal Archives Shelf', room: 'Upper Library', x: 10.6, y: 4.2, z: 18.8, emptyNote: 'Tightly packed royal decrees.' },
+  // Upper Royal Library Balcony (reached via Wide Grand Medieval Stone Staircase, y = 5.4m!)
+  { id: 'book_west', kind: 'bookshelf', label: 'West Chronicle Shelf', room: 'Upper Library', x: -15.5, y: 5.4, z: 28.4, emptyNote: 'Dusty mountaineering journals — none pull out.' },
+  { id: 'book_center', kind: 'bookshelf', label: 'Ancient Atlas Bookcase', room: 'Upper Library', x: -5.2, y: 5.4, z: 29.2, emptyNote: 'Leather-bound maps of distant peaks.' },
+  { id: 'globe_stand', kind: 'globe', label: 'Celestial Brass Globe', room: 'Upper Library', x: 5.4, y: 5.4, z: 28.0, emptyNote: 'Spins smoothly on its brass axis, no click.' },
+  { id: 'book_east', kind: 'bookshelf', label: 'Royal Archives Shelf', room: 'Upper Library', x: 15.5, y: 5.4, z: 28.4, emptyNote: 'Tightly packed royal decrees.' },
 ];

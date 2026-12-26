@@ -51,6 +51,7 @@ export default function Chess3D() {
   const [muted, setMuted] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [slainCheckmateSeq, setSlainCheckmateSeq] = useState(null);
 
   const historyScrollRef = useRef(null);
 
@@ -71,6 +72,20 @@ export default function Chess3D() {
     activeState.status === 'stalemate' ||
     activeState.status === 'draw' ||
     activeState.status === 'resigned';
+
+  const awaitingKingSlay = Boolean(
+    viewMode === '3d' &&
+      activeState.status === 'checkmate' &&
+      slainCheckmateSeq !== activeState.seq
+  );
+
+  // Safety fallback in case the browser tab was backgrounded during the 3D King execution
+  useEffect(() => {
+    if (!awaitingKingSlay) return undefined;
+    const seq = activeState.seq;
+    const timer = setTimeout(() => setSlainCheckmateSeq(seq), 5200);
+    return () => clearTimeout(timer);
+  }, [awaitingKingSlay, activeState.seq]);
 
   const canHumanAct = !isGameOver && myControllableColor === activeState.turn;
 
@@ -298,8 +313,13 @@ export default function Chess3D() {
     statusTitle = `Check! ${activeState.turn === 'w' ? whiteName : blackName} must respond`;
     statusBadgeClass = 'border-rose-500/60 bg-rose-500/15 text-rose-200';
   } else if (activeState.status === 'checkmate') {
-    statusTitle = `Checkmate — ${activeState.winner === 'w' ? whiteName : blackName} wins!`;
-    statusBadgeClass = 'border-amber-400/70 bg-amber-500/20 text-amber-200';
+    if (awaitingKingSlay) {
+      statusTitle = 'Checkmate! Slaying the King...';
+      statusBadgeClass = 'border-rose-400/75 bg-rose-500/20 text-amber-200';
+    } else {
+      statusTitle = `Checkmate — ${activeState.winner === 'w' ? whiteName : blackName} wins!`;
+      statusBadgeClass = 'border-amber-400/70 bg-amber-500/20 text-amber-200';
+    }
   } else if (activeState.status === 'resigned') {
     statusTitle = `${activeState.winner === 'w' ? whiteName : blackName} wins by resignation`;
     statusBadgeClass = 'border-amber-400/70 bg-amber-500/20 text-amber-200';
@@ -431,6 +451,7 @@ export default function Chess3D() {
                 selectedSquare={selectedSquare}
                 legalMoves={legalMovesForSelection}
                 onSquareClick={handleSquareClick}
+                onCheckmateSlain={(seq) => setSlainCheckmateSeq(seq)}
                 onFallback2D={() => setViewMode('2d')}
               />
             </Suspense>

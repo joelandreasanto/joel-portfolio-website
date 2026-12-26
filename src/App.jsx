@@ -12,6 +12,7 @@ const Chess3D = lazy(() => import('./chess-3d/Chess3D.jsx'));
 const Wordy = lazy(() => import('./wordy/Wordy.jsx'));
 const MountainMadness = lazy(() => import('./mountain-madness/MountainMadness.jsx'));
 const Cobblecrest = lazy(() => import('./cobblecrest/Cobblecrest.jsx'));
+const VinylRush = lazy(() => import('./vinyl-rush/VinylRush.jsx'));
 const VolleyballTrainer = lazy(() => import('./volleyball-trainer/VolleyballTrainer.jsx'));
 const ZenPark3D = lazy(() => import('./park/ZenPark3D.jsx'));
 
@@ -4045,6 +4046,8 @@ export default function App() {
   };
   const getGameRoute = () => {
     const h = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+    const sp = new URLSearchParams(window.location.search);
+    if (h === 'vinyl-rush' || (sp.get('state') === 'vinyl-rush' && sp.has('code'))) return 'vinyl-rush';
     if (h === 'volleyball') return 'volleyball';
     if (h === 'cobblecrest') return 'cobblecrest';
     if (h === 'mountain-madness') return 'mountain-madness';
@@ -4052,7 +4055,7 @@ export default function App() {
     if (h === 'chess-3d') return 'chess-3d';
     if (h === 'formula-frenzy') return 'formula-frenzy';
     if (h === 'tourist-trap') return 'tourist-trap';
-    if (new URLSearchParams(window.location.search).has('room')) return 'tourist-trap';
+    if (sp.has('room')) return 'tourist-trap';
     return null;
   };
 
@@ -4128,6 +4131,16 @@ export default function App() {
       <ErrorBoundary>
         <Suspense fallback={<div className="min-h-screen bg-[#0C101B]" />}>
           <Cobblecrest />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  if (gameRoute === 'vinyl-rush') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={<div className="min-h-screen bg-[#080514]" />}>
+          <VinylRush />
         </Suspense>
       </ErrorBoundary>
     );

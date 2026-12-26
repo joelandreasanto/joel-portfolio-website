@@ -85,10 +85,17 @@ export default function MountainMadness() {
       ? game.players.find((p) => p.id === game.attackChain.targetId) || null
       : null;
 
+  // Determine whether the 3D mountain view is currently visible (used so 2D / Throne Room never get locked by 3D animations!)
+  const showThroneRoomNow = Boolean(
+    myPlayer?.inThroneRoom && game?.phase !== 'finished' && !peekingOutside
+  );
+  const mountain3DActive = Boolean(inMatch && !showThroneRoomNow && viewMode === '3d');
+  const effectiveAnimating = mountain3DActive && isAnimatingMove;
+
   // Strict animation lockout: NO move can start until the previous climber's hops/hazards finish!
   const canActTurn = Boolean(
     game &&
-      !isAnimatingMove &&
+      !effectiveAnimating &&
       game.phase !== 'finished' &&
       game.phase !== 'counter_chain' &&
       currentPlayer &&
@@ -98,7 +105,7 @@ export default function MountainMadness() {
 
   const canCounterTurn = Boolean(
     game &&
-      !isAnimatingMove &&
+      !effectiveAnimating &&
       game.phase === 'counter_chain' &&
       counterResponder &&
       !counterResponder.isBot &&
@@ -123,11 +130,11 @@ export default function MountainMadness() {
     latestGameRef.current = game;
   }, [game]);
 
-  // Bot turn & Counter-Chain autopilot — STRICTLY waits for `isAnimatingMove`,
+  // Bot turn & Counter-Chain autopilot — STRICTLY waits for `effectiveAnimating`,
   // and is keyed ONLY on turn/phase/card/chain so Castle ticks & Rain slips NEVER stall bots!
   const botTurnActive = Boolean(
     game &&
-      !isAnimatingMove &&
+      !effectiveAnimating &&
       game.phase !== 'finished' &&
       ((game.phase === 'counter_chain' && counterResponder?.isBot) ||
         (game.phase !== 'counter_chain' && currentPlayer?.isBot)) &&
@@ -182,10 +189,10 @@ export default function MountainMadness() {
       return () => clearInterval(interval);
     }
 
-    // Occasional dry stretch (65–125 seconds) before a random 10–60s alpine rain shower
-    const dryWaitMs = (65 + Math.floor(Math.random() * 61)) * 1000;
+    // Truly occasional dry stretch (175–295 seconds, ~3–5 min) before a brief 14–38s alpine rain shower
+    const dryWaitMs = (175 + Math.floor(Math.random() * 121)) * 1000;
     const timer = setTimeout(() => {
-      const durationSec = 10 + Math.floor(Math.random() * 51); // random 10..60 seconds!
+      const durationSec = 14 + Math.floor(Math.random() * 25); // brief 14..38 seconds (1–3 slip ticks)
       setRainTickCounter(0);
       setRainSecondsLeft(durationSec);
     }, dryWaitMs);
@@ -273,10 +280,9 @@ export default function MountainMadness() {
   }
 
   // Should we show the Real-Time 3D Castle Throne Room right now?
-  const showThroneRoom = Boolean(
-    myPlayer?.inThroneRoom && game.phase !== 'finished' && !peekingOutside
-  );
+  const showThroneRoom = showThroneRoomNow;
   const winnerPlayer = game.winnerId ? game.players.find((p) => p.id === game.winnerId) : null;
+  const activePillPlayer = game.phase === 'finished' ? winnerPlayer : currentPlayer;
   const rivalsOfCurrent = game.players.filter((p) => p.id !== currentPlayer?.id);
   const canDrawNow = canActTurn && game.phase === 'draw';
   const canPlayPocketNow = Boolean(
@@ -377,6 +383,28 @@ export default function MountainMadness() {
       {/* Main Split: 100% Full-Screen Viewport on Mobile, Split Sidebar on Desktop */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row lg:overflow-hidden">
         <main className="relative h-full w-full flex-1 overflow-hidden">
+          {/* Keep Board3D mounted while on the mountain so switching 3D <-> 2D is instant with zero WebGL rebuild lag! */}
+          {!showThroneRoom && (
+            <div className={viewMode === '3d' ? 'h-full w-full' : 'hidden'}>
+              <Suspense
+                fallback={
+                  <div className="flex h-full w-full items-center justify-center bg-[#101828] text-sm text-sky-200">
+                    Sculpting the Mountain...
+                  </div>
+                }
+              >
+                <Board3D
+                  game={game}
+                  focusPlayerId={myPlayer?.id}
+                  isRaining={isRaining}
+                  active={viewMode === '3d'}
+                  onAnimatingChange={setIsAnimatingMove}
+                  onFallback2D={() => setViewMode('2d')}
+                />
+              </Suspense>
+            </div>
+          )}
+
           {showThroneRoom ? (
             <Suspense
               fallback={
@@ -401,25 +429,9 @@ export default function MountainMadness() {
                 onPeekMountain={() => setPeekingOutside(true)}
               />
             </Suspense>
-          ) : viewMode === '3d' ? (
-            <Suspense
-              fallback={
-                <div className="flex h-full w-full items-center justify-center bg-[#101828] text-sm text-sky-200">
-                  Sculpting the Mountain...
-                </div>
-              }
-            >
-              <Board3D
-                game={game}
-                focusPlayerId={myPlayer?.id}
-                isRaining={isRaining}
-                onAnimatingChange={setIsAnimatingMove}
-                onFallback2D={() => setViewMode('2d')}
-              />
-            </Suspense>
-          ) : (
+          ) : viewMode === '2d' ? (
             <Board2D game={game} />
-          )}
+          ) : null}
 
           {/* ===================== MOBILE FULL-SCREEN FLOATING HUD ===================== */}
           {/* Top-Left Compact Controls & Turn Pill */}
@@ -440,13 +452,17 @@ export default function MountainMadness() {
             >
               <span
                 className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: currentPlayer?.color || '#38BDF8' }}
+                style={{ backgroundColor: activePillPlayer?.color || '#38BDF8' }}
               />
               <span className="max-w-[92px] truncate">
-                {game.phase === 'finished' ? winnerPlayer?.name : currentPlayer?.name}
+                {activePillPlayer?.name}
               </span>
               <span className="font-mono text-[10px] text-sky-300">
-                {myPlayer ? `${myPlayer.tile}/${TOTAL_TILES - 1}` : ''}
+                {activePillPlayer
+                  ? activePillPlayer.inThroneRoom
+                    ? '🏰 Castle'
+                    : `${activePillPlayer.tile}/${TOTAL_TILES - 1}`
+                  : ''}
               </span>
               <span className="text-slate-400">🏆</span>
             </button>
@@ -563,7 +579,8 @@ export default function MountainMadness() {
             game.phase !== 'finished' &&
             (game.lastEvent?.hazardKind === 'shield_trapdoor' ||
               game.lastEvent?.kind === 'shield_block' ||
-              isAnimatingMove) && (
+              game.lastEvent?.hasHazard ||
+              effectiveAnimating) && (
               <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+3.5rem)] z-20 max-w-[calc(100%-6rem)] -translate-x-1/2 truncate rounded-xl border border-amber-300/40 bg-slate-950/85 px-3.5 py-1.5 text-[11px] font-bold text-amber-100 shadow-xl backdrop-blur lg:top-3 lg:max-w-none lg:text-xs">
                 {game.lastEvent?.text || 'Climber moving...'}
               </div>

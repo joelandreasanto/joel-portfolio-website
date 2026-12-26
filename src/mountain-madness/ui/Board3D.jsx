@@ -51,7 +51,7 @@ const PHASE_ICON = {
   Night: '🌙',
 };
 
-function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChange }) {
+function Board3DCanvas({ game, focusPlayerId, isRaining = false, active = true, onAnimatingChange }) {
   const containerRef = useRef(null);
   const worldRef = useRef(null);
   const initialGameRef = useRef(game);
@@ -79,10 +79,15 @@ function Board3DCanvas({ game, focusPlayerId, isRaining = false, onAnimatingChan
     });
     worldRef.current = world;
     return () => {
+      animCbRef.current?.(false);
       world.dispose();
       worldRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    worldRef.current?.setPaused(!active);
+  }, [active]);
 
   useEffect(() => {
     worldRef.current?.updateGame(game, focusPlayerId);

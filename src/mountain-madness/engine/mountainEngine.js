@@ -156,6 +156,14 @@ export function nextMinusTargetIndex(players, fromIdx) {
   return -1;
 }
 
+/**
+ * Returns all rivals who are still climbing outside the Summit Castle
+ * (climbers inside the Castle are safe from Switch Places & mountain attacks!).
+ */
+export function getSwitchableRivals(players, fromIdx) {
+  return players.filter((p, idx) => idx !== fromIdx && !p.inThroneRoom);
+}
+
 function startMinusChain(state, curIdx, card, playersBefore, discardBefore, fromPocket, extraDeckFields = {}) {
   const curPlayer = playersBefore[curIdx];
   const targetIdx = nextMinusTargetIndex(playersBefore, curIdx);
@@ -254,36 +262,33 @@ function pullTopCard(state) {
 }
 
 /**
- * Applies movement + resolves any special tile landing effect (Trapdoor, Catapult,
- * Mystery Portal ±3, Updraft, Boulder, or Summit Castle Gate!).
+ * Resolves any special tile landing effect (Trapdoor, Catapult, Mystery Portal ±3,
+ * Updraft, Boulder, or Summit Castle Gate) for a climber who just landed on `landedAt`.
+ * Used identically for card moves, counter-hits, AND Alpine Rain slips!
  */
-function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
-  const players = state.players.map((p) => ({ ...p, pocket: [...p.pocket] }));
-  const pl = players[playerIndex];
-  const fromTile = pl.tile;
-  const landedAt = clampTile(fromTile + delta);
+function resolveTileSpecial(state, pl, playerIndex, landedAt, rngSalt = 0) {
   let finalTile = landedAt;
   let hazardKind = 'walk';
-  let eventText = `${pl.name} ${reasonPrefix} (${delta >= 0 ? `+${delta}` : delta} tiles) → Tile ${landedAt}`;
+  let note = '';
+  let extraEvent = {};
 
   const tileDef = MOUNTAIN_TILES[landedAt];
-  let extraEvent = {};
   if (tileDef?.special) {
     const sp = tileDef.special;
     if (sp.type === 'trapdoor') {
       if (pl.shielded) {
         pl.shielded = false;
         hazardKind = 'shield_trapdoor';
-        eventText += ` · 🛡️ Pitons Shield saved ${pl.name} from the ${sp.label}!`;
+        note = `🛡️ Pitons Shield saved ${pl.name} from the ${sp.label}!`;
       } else {
         hazardKind = 'trapdoor';
         finalTile = sp.target;
-        eventText += ` · ${sp.label} snapped open! Dropped to Tile ${finalTile}!`;
+        note = `${sp.label} snapped open! Dropped to Tile ${finalTile}!`;
       }
     } else if (sp.type === 'catapult') {
       hazardKind = 'catapult';
       finalTile = sp.target;
-      eventText += ` · ${sp.label} sprung! Launched UP to Tile ${finalTile}!`;
+      note = `${sp.label} sprung! Launched UP to Tile ${finalTile}!`;
     } else if (sp.type === 'mystery_door') {
       const k = sp.doorIndex;
       const candidates = [];
@@ -295,7 +300,11 @@ function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
         if (j !== k) candidates.push(j);
       }
       const doorRng = createRng(
-        state.seed ^ ((state.seq + 1) * 48611) ^ ((playerIndex + 1) * 7919) ^ (landedAt * 3571)
+        state.seed ^
+          ((state.seq + 1) * 48611) ^
+          ((playerIndex + 1) * 7919) ^
+          (landedAt * 3571) ^
+          (rngSalt * 104729)
       );
       const destDoorIdx = candidates[Math.floor(doorRng() * candidates.length)];
       const destTile = MYSTERY_DOOR_TILES[destDoorIdx];
@@ -303,22 +312,45 @@ function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
       hazardKind = jumpDoors > 0 ? 'door_up' : 'door_down';
       extraEvent = { fromDoorIndex: k, toDoorIndex: destDoorIdx, doorJump: jumpDoors };
       finalTile = destTile;
-      eventText += ` · Sucked into ${sp.label} → spat out ${Math.abs(jumpDoors)} portal${Math.abs(jumpDoors) > 1 ? 's' : ''} ${jumpDoors > 0 ? 'HIGHER' : 'LOWER'} at Tile ${finalTile}!`;
+      note = `Sucked into ${sp.label} → spat out ${Math.abs(jumpDoors)} portal${Math.abs(jumpDoors) > 1 ? 's' : ''} ${jumpDoors > 0 ? 'HIGHER' : 'LOWER'} at Tile ${finalTile}!`;
     } else if (sp.type === 'tailwind') {
       hazardKind = 'tailwind';
       finalTile = clampTile(landedAt + sp.delta);
-      eventText += ` · ${sp.label} lifted to Tile ${finalTile}!`;
+      note = `${sp.label} lifted to Tile ${finalTile}!`;
     } else if (sp.type === 'boulder') {
       hazardKind = 'boulder';
       finalTile = clampTile(landedAt + sp.delta);
-      eventText += ` · ${sp.label} bumped back to Tile ${finalTile}!`;
+      note = `${sp.label} bumped back to Tile ${finalTile}!`;
     }
   }
 
   pl.tile = finalTile;
+  let reachedCastle = false;
   if (finalTile >= TOTAL_TILES - 1) {
     pl.tile = TOTAL_TILES - 1;
     pl.inThroneRoom = true;
+    reachedCastle = true;
+  }
+
+  return { finalTile: pl.tile, hazardKind, note, extraEvent, reachedCastle };
+}
+
+/**
+ * Applies movement + resolves any special tile landing effect (Trapdoor, Catapult,
+ * Mystery Portal ±3, Updraft, Boulder, or Summit Castle Gate!).
+ */
+function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
+  const players = state.players.map((p) => ({ ...p, pocket: [...p.pocket] }));
+  const pl = players[playerIndex];
+  const fromTile = pl.tile;
+  const landedAt = clampTile(fromTile + delta);
+  let eventText = `${pl.name} ${reasonPrefix} (${delta >= 0 ? `+${delta}` : delta} tiles) → Tile ${landedAt}`;
+
+  const resolved = resolveTileSpecial(state, pl, playerIndex, landedAt);
+  if (resolved.note) {
+    eventText += ` · ${resolved.note}`;
+  }
+  if (resolved.reachedCastle) {
     eventText = `${pl.name} reached the Summit Castle and entered the Great Hall!`;
   }
 
@@ -326,13 +358,13 @@ function movePlayerAndResolveTile(state, playerIndex, delta, reasonPrefix) {
     players,
     event: {
       id: state.seq + 1,
-      kind: hazardKind,
-      hazardKind,
+      kind: resolved.hazardKind,
+      hazardKind: resolved.hazardKind,
       actorId: pl.id,
       fromTile,
       landTile: landedAt,
       toTile: pl.tile,
-      ...extraEvent,
+      ...resolved.extraEvent,
       text: eventText,
     },
     log: pushLog(state, eventText),
@@ -376,6 +408,30 @@ export function mountainReducer(state, action) {
       }
 
       if (card.kind === 'switch') {
+        const switchTargets = getSwitchableRivals(state.players, curIdx);
+        if (switchTargets.length === 0) {
+          const msg = `${curPlayer.name} drew Switch Places, but all other climbers are already safe inside the Castle!`;
+          const nextState = {
+            ...state,
+            seq: state.seq + 1,
+            deck: pulled.deck,
+            discard: [...pulled.discard, card],
+            reshuffleCount: pulled.reshuffleCount,
+            nextCardSerial: pulled.nextCardSerial,
+            phase: 'draw',
+            activeCard: null,
+            activeCardFromPocket: false,
+            log: pushLog(state, msg),
+            lastEvent: {
+              id: state.seq + 1,
+              kind: 'switch_no_target',
+              actorId: curPlayer.id,
+              text: msg,
+            },
+          };
+          nextState.turnIndex = advanceTurn(nextState);
+          return nextState;
+        }
         return {
           ...state,
           seq: state.seq + 1,
@@ -386,7 +442,7 @@ export function mountainReducer(state, action) {
           phase: 'choose_target',
           activeCard: card,
           activeCardFromPocket: false,
-          log: pushLog(state, `${curPlayer.name} drew Switch Places! Must choose someone to swap with.`),
+          log: pushLog(state, `${curPlayer.name} drew Switch Places! Must choose a climber on the mountain to swap with.`),
           lastEvent: {
             id: state.seq + 1,
             kind: 'switch_prompt',
@@ -483,13 +539,33 @@ export function mountainReducer(state, action) {
     case 'SLIP_ALL_RAIN': {
       if (state.phase === 'finished') return state;
       let slippedAny = false;
-      const players = state.players.map((p) => {
+      const slipDetails = [];
+      const hazardNotes = [];
+      const players = state.players.map((p, pIdx) => {
         if (p.inThroneRoom || p.tile <= 0) return p;
         slippedAny = true;
-        return { ...p, tile: Math.max(0, p.tile - 1) };
+        const copy = { ...p, pocket: [...p.pocket] };
+        const fromTile = copy.tile;
+        const landedAt = Math.max(0, fromTile - 1);
+        const resolved = resolveTileSpecial(state, copy, pIdx, landedAt, pIdx + 17);
+        slipDetails.push({
+          playerId: copy.id,
+          fromTile,
+          landTile: landedAt,
+          toTile: copy.tile,
+          hazardKind: resolved.hazardKind,
+          ...resolved.extraEvent,
+        });
+        if (resolved.note) {
+          hazardNotes.push(`${copy.name}: ${resolved.note}`);
+        }
+        return copy;
       });
       if (!slippedAny) return state;
-      const msg = '🌧️ Slippery mountain rain! Every climber on the trail slid back 1 tile!';
+      const msg =
+        hazardNotes.length > 0
+          ? `🌧️ Alpine rain! Climbers slipped -1 tile · ${hazardNotes.join(' · ')}`
+          : '🌧️ Slippery mountain rain! Every climber on the trail slid back 1 tile!';
       return {
         ...state,
         seq: state.seq + 1,
@@ -498,6 +574,8 @@ export function mountainReducer(state, action) {
         lastEvent: {
           id: state.seq + 1,
           kind: 'rain_slip',
+          hasHazard: hazardNotes.length > 0,
+          slipDetails,
           text: msg,
         },
       };
@@ -640,6 +718,9 @@ export function mountainReducer(state, action) {
       const card = state.activeCard;
 
       if (card.kind === 'switch') {
+        // Climbers already inside the Summit Castle cannot be pulled back onto the mountain!
+        if (state.players[targetIdx].inThroneRoom) return state;
+
         const players = state.players.map((p) => ({ ...p, pocket: [...p.pocket] }));
         const aTile = players[curIdx].tile;
         const bTile = players[targetIdx].tile;
@@ -647,7 +728,6 @@ export function mountainReducer(state, action) {
         players[targetIdx].tile = aTile;
         if (players[curIdx].tile >= TOTAL_TILES - 1) players[curIdx].inThroneRoom = true;
         if (players[targetIdx].tile >= TOTAL_TILES - 1) players[targetIdx].inThroneRoom = true;
-        else players[targetIdx].inThroneRoom = false;
 
         const armedNote = players[curIdx].doubleArmed ? ' (×2 boost stays armed for next move!)' : '';
         const msg = `${players[curIdx].name} swapped places with ${players[targetIdx].name} (Tile ${aTile} ↔ Tile ${bTile})!${armedNote}`;
@@ -723,12 +803,12 @@ export function mountainReducer(state, action) {
         if (c.kind === 'double') nextMult *= 2;
       }
 
-      // Always pass round-robin to the next climber in turn order (never target-picking!)
+      // Always pass round-robin to the next climber outside the Castle (never pull Castle climbers out!)
       const nextTargetIdx = nextMinusTargetIndex(state.players, respIdx);
       const nextTarget =
         nextTargetIdx !== -1
           ? state.players[nextTargetIdx]
-          : state.players.find((p) => p.id !== resp.id);
+          : state.players.find((p) => p.id !== resp.id && !p.inThroneRoom);
       if (!nextTarget) return state;
 
       const totalDrop = nextBase * nextMult;
@@ -976,8 +1056,6 @@ export function chooseBotAction(state) {
   const cur = state.players[state.turnIndex];
   if (!cur?.isBot) return null;
 
-  const rivals = state.players.filter((p) => p.id !== cur.id);
-  const leader = [...rivals].sort((a, b) => b.tile - a.tile)[0];
   const nextTargetIdx = nextMinusTargetIndex(state.players, state.turnIndex);
   const nextClimber = nextTargetIdx !== -1 ? state.players[nextTargetIdx] : null;
 
@@ -1016,8 +1094,10 @@ export function chooseBotAction(state) {
   }
 
   if (state.phase === 'choose_target' && state.activeCard) {
-    if (leader) {
-      return { type: 'RESOLVE_TARGET', targetId: leader.id };
+    const switchable = getSwitchableRivals(state.players, state.turnIndex);
+    const bestTarget = [...switchable].sort((a, b) => b.tile - a.tile)[0];
+    if (bestTarget) {
+      return { type: 'RESOLVE_TARGET', targetId: bestTarget.id };
     }
   }
 

@@ -1,9 +1,10 @@
 /* ============================================================================
    MOUNTAIN MADNESS — GRAND MULTI-ROOM CASTLE HALL FINALE UI
-   - Zero hot/cold aura, zero setback trapdoors!
-   - Explore the Great Hall, Armory, Hearth & Upper Library Balcony up close
-     until you trigger the hidden mechanism (torch/book/armor/portrait) that
-     slides open the secret stone door to the Summit Crown!
+   - Chess-Hall scale Great Hall, Armory, Hearth & Upper Royal Library Balcony
+   - Full 360° Free-Look (drag anywhere to look around, pinch/scroll zoom,
+     1st/3rd Person toggle) + Bottom-Left Virtual Thumbstick for effortless
+     phone exploration alongside WASD & tap-to-walk!
+   - Zero hot/cold radar, zero setback trapdoors!
    ============================================================================ */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -32,6 +33,12 @@ export default function ThroneRoom3D({
   const [nearestProp, setNearestProp] = useState(null);
   const [nearCrown, setNearCrown] = useState(false);
   const [currentRoom, setCurrentRoom] = useState('Great Hall');
+  const [firstPerson, setFirstPerson] = useState(false);
+
+  // Virtual Thumbstick state (for smooth phone/touch walking while right thumb drags to look 360°!)
+  const joyBaseRef = useRef(null);
+  const joyPointerIdRef = useRef(null);
+  const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     inspectRef.current = onInspectProp;
@@ -64,45 +71,102 @@ export default function ThroneRoom3D({
     worldRef.current?.updateState(inspectedPropIds, secretDoorOpen);
   }, [inspectedPropIds, secretDoorOpen]);
 
+  useEffect(() => {
+    worldRef.current?.setFirstPerson(firstPerson);
+  }, [firstPerson]);
+
+  const updateJoystick = (clientX, clientY) => {
+    const base = joyBaseRef.current;
+    if (!base) return;
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.38;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(maxR, dist);
+    const angle = Math.atan2(dy, dx);
+    const kx = dist > 0.5 ? Math.cos(angle) * clamped : 0;
+    const ky = dist > 0.5 ? Math.sin(angle) * clamped : 0;
+    setKnobOffset({ x: kx, y: ky });
+    // Normalized: x = right (+1), y = forward (+1 when pushing UP -> negative screen dy!)
+    worldRef.current?.setMoveVector(kx / maxR, -ky / maxR);
+  };
+
+  const handleJoyDown = (e) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    joyPointerIdRef.current = e.pointerId;
+    updateJoystick(e.clientX, e.clientY);
+  };
+
+  const handleJoyMove = (e) => {
+    if (joyPointerIdRef.current !== e.pointerId) return;
+    e.stopPropagation();
+    updateJoystick(e.clientX, e.clientY);
+  };
+
+  const handleJoyUp = (e) => {
+    if (joyPointerIdRef.current !== e.pointerId) return;
+    e.stopPropagation();
+    joyPointerIdRef.current = null;
+    setKnobOffset({ x: 0, y: 0 });
+    worldRef.current?.setMoveVector(0, 0);
+  };
+
   const closestRival = [...rivals].sort((a, b) => b.tile - a.tile)[0];
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#161321] select-none">
-      <div ref={mountRef} className="h-full w-full touch-none cursor-pointer" />
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#221c18] select-none">
+      <div ref={mountRef} className="h-full w-full touch-none cursor-grab active:cursor-grabbing" />
 
-      {/* Top Medieval Castle Banner */}
+      {/* Top Medieval Castle Banner — compact on phones so the Grand Hall shines edge-to-edge! */}
       <div className="pointer-events-none absolute left-3 right-3 top-[calc(env(safe-area-inset-top)+3.6rem)] z-10 flex flex-wrap items-start justify-between gap-2 lg:left-4 lg:right-4 lg:top-4">
-        <div className="pointer-events-auto max-w-md rounded-2xl border border-amber-300/40 bg-slate-950/82 px-4 py-2.5 text-xs text-slate-100 shadow-xl backdrop-blur-md">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xl">{secretDoorOpen ? '👑' : '🏰'}</span>
+        <div className="pointer-events-auto max-w-md rounded-2xl border border-amber-300/40 bg-slate-950/78 px-3 py-2 text-xs text-slate-100 shadow-xl backdrop-blur-md lg:px-4 lg:py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-lg lg:text-xl">{secretDoorOpen ? '👑' : '🏰'}</span>
             <div>
               <p className="font-bold text-amber-200">
                 {secretDoorOpen
-                  ? 'Secret Door Opened Behind the Throne! Run Inside & Claim the Crown!'
-                  : `Summit Castle · ${currentRoom} (${inspectedPropIds.length}/${THRONE_PROPS.length} checked)`}
+                  ? 'Secret Vault Open Behind Throne!'
+                  : `${currentRoom} · ${inspectedPropIds.length}/${THRONE_PROPS.length}`}
               </p>
-              <p className="text-[11px] text-slate-300">
+              <p className="hidden text-[11px] text-slate-300 sm:block">
                 {secretDoorOpen
-                  ? 'Head north past the High Throne into the Secret Vault to reach the Summit Crown!'
-                  : 'Walk close to torches, books, armor, portraits & statues (including up the Grand Stairs!) to find the hidden door latch.'}
+                  ? 'Head north past the High Throne into the Secret Vault to claim the Summit Crown!'
+                  : 'Drag to look 360° · Walk close to torches, books, armor, portraits & statues (incl. up the Grand Stairs!) to find the hidden latch.'}
               </p>
             </div>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5 lg:gap-2">
+          <button
+            type="button"
+            onClick={() => setFirstPerson((v) => !v)}
+            className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold shadow-lg backdrop-blur cursor-pointer lg:px-3 lg:py-2 lg:text-xs ${
+              firstPerson
+                ? 'border-amber-300 bg-amber-400 text-slate-950'
+                : 'border-slate-600/80 bg-slate-950/80 text-amber-200 hover:border-amber-300'
+            }`}
+          >
+            {firstPerson ? '👁️ 1st POV' : '🎥 3rd POV'}
+          </button>
+
           {closestRival && (
-            <div className="rounded-xl border border-rose-400/45 bg-rose-950/80 px-3 py-2 text-xs font-semibold text-rose-200 shadow-lg backdrop-blur">
+            <div className="hidden rounded-xl border border-rose-400/45 bg-rose-950/80 px-3 py-2 text-xs font-semibold text-rose-200 shadow-lg backdrop-blur sm:block">
               {closestRival.inThroneRoom
-                ? `⚠️ ${closestRival.name} is ALSO searching the Castle!`
-                : `🏃 ${closestRival.name} is on Tile ${closestRival.tile}/${TOTAL_TILES - 1}`}
+                ? `⚠️ ${closestRival.name} is ALSO in the Castle!`
+                : `🏃 ${closestRival.name}: Tile ${closestRival.tile}/${TOTAL_TILES - 1}`}
             </div>
           )}
+
           {onPeekMountain && (
             <button
               type="button"
               onClick={onPeekMountain}
-              className="rounded-xl border border-slate-600/80 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-slate-200 backdrop-blur hover:border-sky-400 cursor-pointer"
+              className="hidden rounded-xl border border-slate-600/80 bg-slate-950/80 px-3 py-2 text-xs font-semibold text-slate-200 backdrop-blur hover:border-sky-400 cursor-pointer lg:inline-flex"
             >
               Peek Outside
             </button>
@@ -110,19 +174,70 @@ export default function ThroneRoom3D({
         </div>
       </div>
 
-      {/* Bottom Close-Proximity Interaction Bar (NO hot/cold radar!) */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 flex w-full max-w-lg -translate-x-1/2 flex-col items-center gap-2 px-4">
-        {lastMessage && (
-          <div className="rounded-xl border border-amber-300/35 bg-slate-950/88 px-3.5 py-1.5 text-center text-xs font-medium text-amber-100 backdrop-blur">
-            {lastMessage}
+      {/* Latest Event / Discovery Toast */}
+      {lastMessage && (
+        <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+7.1rem)] z-10 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-amber-300/35 bg-slate-950/84 px-3.5 py-1.5 text-center text-[11px] font-medium text-amber-100 shadow-lg backdrop-blur lg:top-24 lg:text-xs">
+          {lastMessage}
+        </div>
+      )}
+
+      {/* Bottom-Left Virtual Thumbstick (Mobile / Touch — drag screen with right thumb to look 360°!) */}
+      <div className="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1.15rem)] left-4 z-20 flex flex-col items-center gap-1.5 lg:hidden">
+        <div
+          ref={joyBaseRef}
+          onPointerDown={handleJoyDown}
+          onPointerMove={handleJoyMove}
+          onPointerUp={handleJoyUp}
+          onPointerCancel={handleJoyUp}
+          className="relative flex h-28 w-28 touch-none items-center justify-center rounded-full border-2 border-amber-300/40 bg-slate-950/55 shadow-2xl backdrop-blur-md"
+        >
+          {/* Directional guide ticks */}
+          <span className="pointer-events-none absolute top-2 text-[10px] font-bold text-amber-200/55">▲</span>
+          <span className="pointer-events-none absolute bottom-2 text-[10px] font-bold text-amber-200/55">▼</span>
+          <span className="pointer-events-none absolute left-2.5 text-[10px] font-bold text-amber-200/55">◀</span>
+          <span className="pointer-events-none absolute right-2.5 text-[10px] font-bold text-amber-200/55">▶</span>
+          <div
+            style={{ transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)` }}
+            className="pointer-events-none h-12 w-12 rounded-full border-2 border-amber-200/80 bg-gradient-to-br from-amber-300/85 to-amber-500/75 shadow-lg"
+          />
+        </div>
+        <span className="pointer-events-none rounded-full bg-slate-950/70 px-2 py-0.5 text-[9px] font-semibold text-slate-300 backdrop-blur">
+          Move · Drag screen to look
+        </span>
+      </div>
+
+      {/* Bottom-Right Thumb-Friendly Action Button (Mobile) */}
+      <div className="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1.6rem)] right-4 z-20 flex flex-col items-end gap-2 lg:hidden">
+        {nearCrown ? (
+          <button
+            type="button"
+            onClick={() => onClaimCrown?.()}
+            className="rounded-2xl bg-gradient-to-r from-amber-300 to-yellow-400 px-5 py-3.5 text-xs font-black text-slate-950 shadow-[0_0_28px_rgba(251,191,36,0.65)] active:scale-95"
+          >
+            👑 Claim {relic.name}!
+          </button>
+        ) : nearestProp ? (
+          <button
+            type="button"
+            onClick={() => onInspectProp?.(nearestProp.id)}
+            className="max-w-[180px] rounded-2xl bg-amber-400 px-4 py-3 text-xs font-extrabold text-slate-950 shadow-xl active:scale-95"
+          >
+            🔍 {nearestProp.label}
+          </button>
+        ) : (
+          <div className="rounded-xl border border-white/15 bg-slate-950/72 px-3 py-2 text-[10px] font-semibold text-slate-300 backdrop-blur">
+            Walk close to inspect
           </div>
         )}
+      </div>
 
-        <div className="pointer-events-auto flex w-full flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/15 bg-slate-950/85 px-3.5 py-2.5 shadow-2xl backdrop-blur-md sm:flex-nowrap sm:gap-3 sm:px-4 sm:py-3">
+      {/* Desktop Bottom Control & Interaction Bar */}
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-10 hidden w-full max-w-xl -translate-x-1/2 flex-col items-center gap-2 px-4 lg:flex">
+        <div className="pointer-events-auto flex w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-950/85 px-4 py-3 shadow-2xl backdrop-blur-md">
           <div className="text-xs text-slate-300">
-            <span className="font-semibold text-white">Tap / Click</span> or{' '}
-            <span className="font-semibold text-white">WASD</span> to explore
-            <span className="ml-2 hidden text-slate-400 sm:inline">· Hall · Armory · Hearth · Upper Library</span>
+            <span className="font-semibold text-white">Drag</span> to look 360° ·{' '}
+            <span className="font-semibold text-white">WASD</span> or{' '}
+            <span className="font-semibold text-white">Click</span> to walk
           </div>
 
           {nearCrown ? (

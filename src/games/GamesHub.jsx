@@ -3,6 +3,7 @@ import { FFMonogram } from '../formula-frenzy/ui/brand/FFMonogram';
 import { WordyMonogram } from '../wordy/ui/WordyLogo';
 import { MountainMonogram } from '../mountain-madness/ui/MountainLogo';
 import { TownMonogram } from '../cobblecrest/ui/TownLogo';
+import { VinylRushMonogram } from '../vinyl-rush/ui/VinylLogo';
 
 const COPY = {
   en: {
@@ -65,11 +66,21 @@ const COPY = {
       {
         id: 'cobblecrest',
         title: 'Cobblecrest',
-        badge: 'New · 3D Town · 5 Modes',
+        badge: '3D Town · 5 Modes',
         accent: '#F59E0B',
         gradient: 'from-[#2A2018] to-[#16191F]',
         href: '#cobblecrest',
         sub: '3D multi-district town with enterable houses, church, castle and selectable play radius for Tag, Hide & Seek, Bow & Arrow and CTF.',
+        live: true,
+      },
+      {
+        id: 'vinyl-rush',
+        title: 'Vinyl Rush',
+        badge: 'New · Music · Online Rooms',
+        accent: '#EC4899',
+        gradient: 'from-[#2B142C] to-[#16191F]',
+        href: '#vinyl-rush',
+        sub: 'Neon 80s timeline music party game with private rooms, 10s steal buzzer, fuzzy artist + title tokens and Host Spotify live audio broadcast.',
         live: true,
       },
     ],
@@ -134,11 +145,21 @@ const COPY = {
       {
         id: 'cobblecrest',
         title: 'Cobblecrest',
-        badge: 'Neu · 3D-Stadt · 5 Modi',
+        badge: '3D-Stadt · 5 Modi',
         accent: '#F59E0B',
         gradient: 'from-[#2A2018] to-[#16191F]',
         href: '#cobblecrest',
         sub: '3D-Stadt mit begehbaren Häusern, Kirche, Burg und wählbarem Spielradius für Fangen, Verstecken, Pfeil & Bogen und Capture the Flag.',
+        live: true,
+      },
+      {
+        id: 'vinyl-rush',
+        title: 'Vinyl Rush',
+        badge: 'Neu · Musik · Online-Räume',
+        accent: '#EC4899',
+        gradient: 'from-[#2B142C] to-[#16191F]',
+        href: '#vinyl-rush',
+        sub: 'Neon-80er Musik-Zeitleisten-Spiel für private Räume mit 10s-Steal-Buzzer, Bonus-Tokens und Live-Spotify-Audio-Stream.',
         live: true,
       },
     ],
@@ -409,6 +430,7 @@ export default function GamesHub({ lang = 'en' }) {
                   {card.id === 'wordy' && <WordyMonogram size={44} />}
                   {card.id === 'mountain-madness' && <MountainMonogram size={44} />}
                   {card.id === 'cobblecrest' && <TownMonogram size={44} />}
+                  {card.id === 'vinyl-rush' && <VinylRushMonogram size={46} />}
                 </div>
 
                 <div className="text-center space-y-2">

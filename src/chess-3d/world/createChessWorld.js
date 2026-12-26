@@ -76,7 +76,7 @@ function createCoordLabel(text) {
 export function createChessWorld(
   container,
   initialState,
-  { onSquareClick, perspective = 'w', onTimePhaseChange } = {}
+  { onSquareClick, perspective = 'w', onTimePhaseChange, onCheckmateSlain } = {}
 ) {
   const width = Math.max(container.clientWidth, 320);
   const height = Math.max(container.clientHeight, 320);
@@ -195,8 +195,83 @@ export function createChessWorld(
 
   const pieceMeshes = new Map();
   const glidingMoves = [];
+  let pendingCheckmateTimer = null;
+
+  function clearPendingCheckmate() {
+    if (pendingCheckmateTimer) {
+      clearTimeout(pendingCheckmateTimer);
+      pendingCheckmateTimer = null;
+    }
+  }
+
+  /**
+   * Checks whether a specific piece on `(r, c)` directly attacks `(targetR, targetC)`.
+   * Used on checkmate to find the exact figure delivering mate (handles both direct
+   * mates AND discovered / castling checkmates!).
+   */
+  function pieceAttacksSquare(board, r, c, targetR, targetC) {
+    const p = board[r]?.[c];
+    if (!p) return false;
+    const dr = targetR - r;
+    const dc = targetC - c;
+
+    if (p.type === 'p') {
+      const dir = p.color === 'w' ? -1 : 1;
+      return dr === dir && Math.abs(dc) === 1;
+    }
+    if (p.type === 'n') {
+      return (Math.abs(dr) === 2 && Math.abs(dc) === 1) || (Math.abs(dr) === 1 && Math.abs(dc) === 2);
+    }
+    if (p.type === 'k') {
+      return Math.abs(dr) <= 1 && Math.abs(dc) <= 1 && (dr !== 0 || dc !== 0);
+    }
+    const isDiag = Math.abs(dr) === Math.abs(dc) && dr !== 0;
+    const isOrtho = (dr === 0 || dc === 0) && (dr !== 0 || dc !== 0);
+    if ((p.type === 'b' && !isDiag) || (p.type === 'r' && !isOrtho) || (p.type === 'q' && !isDiag && !isOrtho)) {
+      return false;
+    }
+    const stepR = Math.sign(dr);
+    const stepC = Math.sign(dc);
+    let cr = r + stepR;
+    let cc = c + stepC;
+    while (cr !== targetR || cc !== targetC) {
+      if (board[cr][cc]) return false;
+      cr += stepR;
+      cc += stepC;
+    }
+    return true;
+  }
+
+  function findCheckmateExecutioner(board, last, kingSq) {
+    if (!kingSq) return null;
+    // 1. Prefer the exact piece that just moved to `last.to` if it attacks the King directly
+    const movedPiece = board[last.to.r]?.[last.to.c];
+    if (movedPiece && pieceAttacksSquare(board, last.to.r, last.to.c, kingSq.r, kingSq.c)) {
+      return { piece: movedPiece, sq: last.to };
+    }
+    // 2. If castling delivered checkmate, prefer the castled Rook!
+    if (last.castling) {
+      const rookC = last.castling === 'K' ? 5 : 3;
+      const rook = board[last.from.r]?.[rookC];
+      if (rook && pieceAttacksSquare(board, last.from.r, rookC, kingSq.r, kingSq.c)) {
+        return { piece: rook, sq: { r: last.from.r, c: rookC } };
+      }
+    }
+    // 3. Discovered checkmate: find the winning side's figure delivering the fatal check!
+    for (let r = 0; r < 8; r += 1) {
+      for (let c = 0; c < 8; c += 1) {
+        const p = board[r][c];
+        if (p && p.color === last.piece.color && pieceAttacksSquare(board, r, c, kingSq.r, kingSq.c)) {
+          return { piece: p, sq: { r, c } };
+        }
+      }
+    }
+    return movedPiece ? { piece: movedPiece, sq: last.to } : null;
+  }
 
   function syncPiecesImmediate(board) {
+    clearPendingCheckmate();
+    captureManager.cancel();
     for (const m of pieceMeshes.values()) {
       piecesGroup.remove(m);
     }
@@ -318,6 +393,52 @@ export function createChessWorld(
       pieceMeshes.set(last.piece.id, promoted);
     };
 
+    const finishMoveAndMaybeSlayKing = () => {
+      swapPromotionIfNeeded();
+      if (nextState.status !== 'checkmate') return;
+
+      const checkmateSeq = nextState.seq;
+      const kingSq = findKing(nextState.board, nextState.turn);
+      const kingPiece = kingSq ? nextState.board[kingSq.r]?.[kingSq.c] : null;
+      const exec = findCheckmateExecutioner(nextState.board, last, kingSq);
+
+      clearPendingCheckmate();
+      pendingCheckmateTimer = setTimeout(() => {
+        pendingCheckmateTimer = null;
+        if (latestSeq !== checkmateSeq) return;
+        const kingMesh = kingPiece ? pieceMeshes.get(kingPiece.id) : null;
+        const execMesh = exec ? pieceMeshes.get(exec.piece.id) : null;
+        if (!kingMesh || !execMesh || !kingSq) {
+          chessAudio.playVictory();
+          onCheckmateSlain?.(checkmateSeq);
+          return;
+        }
+        const execFromPos = squareToWorld(exec.sq.r, exec.sq.c);
+        const kingPos = squareToWorld(kingSq.r, kingSq.c);
+        pieceMeshes.delete(kingPiece.id);
+        execMesh.userData.square = { r: kingSq.r, c: kingSq.c };
+
+        captureManager.startCapture({
+          attackerMesh: execMesh,
+          defenderMesh: kingMesh,
+          fromPos: execFromPos,
+          toPos: kingPos,
+          defenderPos: kingPos,
+          isCheckmateKill: true,
+          onImpact: () => {
+            setTimeout(() => {
+              if (latestSeq === checkmateSeq) chessAudio.playVictory();
+            }, 220);
+          },
+          onComplete: () => {
+            if (latestSeq === checkmateSeq) {
+              onCheckmateSlain?.(checkmateSeq);
+            }
+          },
+        });
+      }, 260);
+    };
+
     if (last.captured && attackerMesh) {
       const defenderMesh = pieceMeshes.get(last.captured.id);
       const defSq = last.capturedAt || last.to;
@@ -331,20 +452,12 @@ export function createChessWorld(
         fromPos,
         toPos,
         defenderPos,
-        onComplete: swapPromotionIfNeeded,
+        onComplete: finishMoveAndMaybeSlayKing,
       });
     } else if (attackerMesh) {
       chessAudio.playMove();
       attackerMesh.userData.square = { r: last.to.r, c: last.to.c };
-      glidingMoves.push({
-        mesh: attackerMesh,
-        from: fromPos,
-        to: toPos,
-        elapsed: 0,
-        duration: 0.44,
-        isKnight: last.piece.type === 'n',
-        onComplete: swapPromotionIfNeeded,
-      });
+      let hasCastledRook = false;
 
       if (last.castling) {
         const row = last.from.r;
@@ -353,6 +466,7 @@ export function createChessWorld(
         const rookPiece = nextState.board[row][rookToC];
         const rookMesh = rookPiece ? pieceMeshes.get(rookPiece.id) : null;
         if (rookMesh) {
+          hasCastledRook = true;
           rookMesh.userData.square = { r: row, c: rookToC };
           glidingMoves.push({
             mesh: rookMesh,
@@ -361,16 +475,29 @@ export function createChessWorld(
             elapsed: 0,
             duration: 0.5,
             isKnight: false,
+            onComplete: finishMoveAndMaybeSlayKing,
           });
         }
       }
+
+      glidingMoves.push({
+        mesh: attackerMesh,
+        from: fromPos,
+        to: toPos,
+        elapsed: 0,
+        duration: 0.44,
+        isKnight: last.piece.type === 'n',
+        onComplete: hasCastledRook ? swapPromotionIfNeeded : finishMoveAndMaybeSlayKing,
+      });
     } else {
       syncPiecesImmediate(nextState.board);
+      if (nextState.status === 'checkmate') {
+        chessAudio.playVictory();
+        onCheckmateSlain?.(nextState.seq);
+      }
     }
 
-    if (nextState.status === 'checkmate') {
-      setTimeout(() => chessAudio.playVictory(), last.captured ? 1300 : 350);
-    } else if (nextState.status === 'check') {
+    if (nextState.status === 'check') {
       setTimeout(() => chessAudio.playCheck(), last.captured ? 1250 : 320);
     }
   }
@@ -556,6 +683,8 @@ export function createChessWorld(
       palace.setTimeMode(mode);
     },
     dispose() {
+      clearPendingCheckmate();
+      captureManager.cancel();
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);

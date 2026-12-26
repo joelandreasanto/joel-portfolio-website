@@ -67,7 +67,7 @@ export default function ZenPark3D({ copy, onEnterPage, onExit3D }) {
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { label: copy.camFlat, p: 0.14, d: 11.5 },
+            { label: copy.camFlat, p: 0.04, d: 12 },
             { label: copy.camExplorer, p: 0.34, d: 21 },
             { label: copy.camBird, p: 1.08, d: 58 },
           ].map((preset) => (

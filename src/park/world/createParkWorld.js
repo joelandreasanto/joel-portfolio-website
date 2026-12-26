@@ -200,7 +200,7 @@ export function createParkWorld(container, options) {
     const dy = e.clientY - prevY;
     if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
     camState.yaw -= dx * 0.0056;
-    const nextPitch = Math.max(0.08, Math.min(1.32, camState.pitch + dy * 0.0048));
+    const nextPitch = Math.max(-0.26, Math.min(1.32, camState.pitch + dy * 0.0048));
     camState.pitch = nextPitch;
     onPitchChange(Math.round((nextPitch * 180) / Math.PI));
     prevX = e.clientX;
@@ -387,12 +387,20 @@ export function createParkWorld(container, options) {
     vegetation.update(tSec);
     buildings.update(tSec);
 
-    // Smooth Orbit Camera (keeps gaze slightly higher at low angles so 2-3 story architecture shines!)
+    // Smooth Orbit Camera (supports upward tilt down to -15° without ever clipping ground)
     const horiz = Math.cos(camState.pitch) * camState.dist;
-    const lookH = 2.0 + Math.max(0, (0.35 - camState.pitch) * 4.5);
+    const upwardTilt = Math.max(0, -camState.pitch);
+    const lookH =
+      2.0 +
+      Math.max(0, (0.35 - Math.max(0, camState.pitch)) * 4.5) +
+      Math.sin(upwardTilt) * camState.dist * 1.15;
+    const camY =
+      camState.pitch >= 0
+        ? Math.max(1.35, 1.85 + Math.sin(camState.pitch) * camState.dist)
+        : Math.max(1.22, 1.85 - Math.sin(upwardTilt) * 2.2);
     targetCamPos.set(
       avatar.group.position.x + Math.sin(camState.yaw) * horiz,
-      Math.max(1.35, 1.85 + Math.sin(camState.pitch) * camState.dist),
+      camY,
       avatar.group.position.z + Math.cos(camState.yaw) * horiz
     );
     camera.position.lerp(targetCamPos, 0.14);

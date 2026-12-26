@@ -269,9 +269,18 @@ never copy its content into tracked files.
 7. **Travels:** Three.js Earth globe with cratered moon, pinch zoom, world-atlas topojson
    canvas textures, dark ocean, no floating dots. All of Indonesia and Malaysia; only England
    highlighted inside the UK.
-8. **3D Park:** walkable, click-to-walk Three.js park with search labels and no trees on paths.
-   Landmarks: 3-tier stone fountain, airport terminal + plane (Travels), hologram cube
-   (Projects), floating envelope (Contact), central statue (About Me).
+8. **3D Park (`src/park/`, lazy-loaded in `App.jsx`):** far-stretching golden-hour Japanese/Chinese-inspired
+   Zen park powered by `three@^0.187.0` (`ACESFilmicToneMapping`, `PCFShadowMap`), preserving the
+   central 3-tier stone & lotus fountain plaza, 5 radial flagstone avenues, grand circular outer ring
+   promenade, koi & lotus ponds, raked Karesansui rock gardens, carved Tōrō stone lanterns, Sakura/Maple/
+   Niwaki/Bamboo trees (strictly zero trees on paths), and drifting cherry petals. Realistic matching
+   2-3 story landmarks: ETH Zurich *Hauptgebäude* with forecourt, symmetrical wings & oxidized-copper
+   cupola (Employers); 2-story clear Glass Gallery Pavilion displaying Joel's real optimized portfolio
+   photos inside (Photo & Video); Kengo Kuma-style Zen Timber & Glass Design Atelier + rotating brass
+   armillary (Projects); curved-roof modern glass Airport Terminal with departures board, ATC tower,
+   jetbridge airliner & cruising sky jet (Travels); 3-story historic *Alte Post* with sandstone arcade,
+   terracotta mansard roof, live ticking clock gable & Swiss yellow postbox (Contact); and the South Zen
+   Reflecting Pool, sculpted bronze figure, orbiting armillary & Torii arch (About Me).
 
 ### 6.4 Private section (`src/FamilyTree.jsx`)
 - Small "Private" link with a lock at the bottom of the left sidebar -> `#private`

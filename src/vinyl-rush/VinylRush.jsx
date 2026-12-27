@@ -1,13 +1,13 @@
 /* ============================================================================
    VINYL RUSH — MAIN ENTRY COMPONENT (`#vinyl-rush`)
-   - Hitster-inspired 80s Neon Disco timeline music game for private online rooms
-   - Host Spotify Web Playback SDK (100% spoiler-free even for the Host!)
-     + Live Peer-to-Peer WebRTC Stereo Audio Broadcast straight into every
-       remote friend's phone or laptop browser (zero Discord, zero friend login!)
-   - Built-in instant fallback audio when Spotify isn't connected
-   - Year-as-placement auto-slotting, fuzzy Artist + Title bonus token,
-     Exact Release Year bonus token, 10-second atomic First-to-Buzz Steal,
-     and custom win target (6..20 cards)!
+   - Hitster-inspired 80s Neon Disco timeline music party game
+   - Phone-optimized Host Speaker Party Mode (music plays only on Host's phone
+     or loudspeaker while friends' phones stay silent & focused on timeline
+     placement!) + Remote Online WebRTC broadcast mode!
+   - Host Spotify Web Playback SDK on desktop + Spotify Connect API on phones
+     + prefetched iOS/Android-safe built-in audio previews!
+   - Tap-to-place timeline slots OR type release year (+1 Token if exact!),
+     fuzzy Artist + Title bonus token, and 10-second atomic First-to-Buzz Steal!
    ============================================================================ */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,12 +21,19 @@ import {
   getGapIndexForYear,
   vinylReducer,
 } from './engine/vinylEngine.js';
-import { fetchFallbackPreviewUrl, vinylSfx } from './audio/fallbackAudio.js';
+import {
+  fetchFallbackPreviewUrl,
+  getCachedFallbackPreviewUrl,
+  prefetchFallbackPreviewUrl,
+  vinylSfx,
+} from './audio/fallbackAudio.js';
 import {
   clearVinylSpotifyAuth,
   completeVinylSpotifyCallbackIfPresent,
+  createSpotifyConnectPlayer,
   createSpotifyHostPlayer,
   importSpotifyPlaylistAsDeck,
+  isMobileBrowser,
   loadSavedSpotifyClientId,
   loadVinylSpotifyAuth,
   maskMediaSessionMetadata,
@@ -51,20 +58,27 @@ import RevealModal from './ui/RevealModal.jsx';
 
 export default function VinylRush() {
   const initialRoomCode = useMemo(() => readVRRoomCodeFromUrl(), []);
+  const isMobile = useMemo(() => isMobileBrowser(), []);
   const online = useVinylOnline();
 
   // Local / Solo test session state
   const [localGame, setLocalGame] = useState(null);
 
-  // Spotify Host Auth + Web Playback SDK state (100% local to Host's browser!)
+  // Host's chosen room audio mode ('speaker' = in-room loudspeaker, 'remote' = online)
+  const [roomAudioMode, setRoomAudioMode] = useState(() => (isMobile ? 'speaker' : 'remote'));
+
+  // Spotify Host Auth + Web Playback SDK / Mobile Spotify Connect state
   const [spotifyClientId, setSpotifyClientId] = useState(() => loadSavedSpotifyClientId());
   const [spotifyConnected, setSpotifyConnected] = useState(() => Boolean(loadVinylSpotifyAuth()?.accessToken));
   const [spotifyDeviceReady, setSpotifyDeviceReady] = useState(false);
+  const [spotifyMode, setSpotifyMode] = useState('none'); // 'none' | 'sdk' | 'connect'
+  const [spotifyDevices, setSpotifyDevices] = useState([]);
+  const [selectedSpotifyDeviceId, setSelectedSpotifyDeviceId] = useState('');
   const [spotifyError, setSpotifyError] = useState('');
   const [customDeckInfo, setCustomDeckInfo] = useState(null);
   const [importingPlaylist, setImportingPlaylist] = useState(false);
 
-  // WebRTC Live Broadcast state (Host -> Remote Friends' browsers!)
+  // WebRTC Live Broadcast state (Desktop Host -> Remote Friends' browsers)
   const [broadcasting, setBroadcasting] = useState(false);
   const [listenerStats, setListenerStats] = useState({ totalPeers: 0, connected: 0 });
   const [guestAudioStatus, setGuestAudioStatus] = useState('offline');
@@ -72,10 +86,11 @@ export default function VinylRush() {
 
   // Audio Playback UI state
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
   const [positionSec, setPositionSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [audioError, setAudioError] = useState('');
-  const [sfxMuted, setSfxMuted] = useState(false);
+  const [sfxOverride, setSfxOverride] = useState(null);
 
   // Guess & Counter-Guess form state (auto-resets cleanly whenever round/track changes!)
   const [formState, setFormState] = useState({
@@ -86,13 +101,15 @@ export default function VinylRush() {
     manualGapOverride: null,
     counterYear: '',
     counterGapOverride: null,
+    showBonusInputs: false,
   });
 
   // Synchronized 10s Counter-Guess countdown display
   const [counterSecondsLeft, setCounterSecondsLeft] = useState(COUNTER_WINDOW_SECONDS);
 
-  // Inspected rival timeline + chat + invite copy
+  // Inspected rival timeline + mobile drawer tab + chat + invite copy
   const [inspectedPlayerId, setInspectedPlayerId] = useState(null);
+  const [mobilePanelTab, setMobilePanelTab] = useState('closed'); // 'closed' | 'feed' | 'chat'
   const [chatInput, setChatInput] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -108,6 +125,8 @@ export default function VinylRush() {
   const isOnlineMatch = Boolean(online.roomCode && online.isPlaying && online.gameState);
   const game = isOnlineMatch ? online.gameState : localGame;
   const inMatch = Boolean(game);
+  const isSpeakerMode = isOnlineMatch && online.gameAudioMode === 'speaker';
+  const isGuestInSpeakerMode = isSpeakerMode && !online.isHost;
 
   // Page title & unlock Web Audio sfx
   useEffect(() => {
@@ -120,6 +139,43 @@ export default function VinylRush() {
       window.removeEventListener('pointerdown', unlock);
     };
   }, []);
+
+  // Derive effective SFX mute (default muted for guests in Speaker Party Mode so 6 phones don't chime at once)
+  const effectiveSfxMuted = sfxOverride !== null ? sfxOverride : isGuestInSpeakerMode;
+  useEffect(() => {
+    vinylSfx.setMuted(effectiveSfxMuted);
+  }, [effectiveSfxMuted]);
+
+  // Keep Host's phone screen awake while hosting music over a loudspeaker!
+  useEffect(() => {
+    if (!inMatch || (isOnlineMatch && !online.isHost)) return undefined;
+    if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return undefined;
+
+    let sentinel = null;
+    let active = true;
+
+    const acquire = async () => {
+      try {
+        if (active && document.visibilityState === 'visible') {
+          sentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch {
+        // ignore if unsupported or denied
+      }
+    };
+
+    acquire();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') acquire();
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVis);
+      sentinel?.release?.().catch(() => {});
+    };
+  }, [inMatch, isOnlineMatch, online.isHost]);
 
   // Complete Spotify PKCE callback if returning from Spotify Authorize
   useEffect(() => {
@@ -139,52 +195,97 @@ export default function VinylRush() {
     };
   }, []);
 
-  // Spin up Spotify Web Playback SDK whenever the local user (Host or local player) has Spotify authorized
-  const shouldUseSpotifySdk = Boolean(spotifyConnected && (!isOnlineMatch || online.isHost));
-  const effectiveSpotifyReady = shouldUseSpotifySdk && spotifyDeviceReady;
+  // Spin up Spotify playback (Mobile -> Spotify Connect API, Desktop -> Web Playback SDK w/ Connect fallback!)
+  const shouldUseSpotifyHost = Boolean(spotifyConnected && (!isOnlineMatch || online.isHost));
+  const effectiveSpotifyReady = shouldUseSpotifyHost && spotifyDeviceReady;
+  const effectiveSpotifyMode = shouldUseSpotifyHost ? spotifyMode : 'none';
 
   useEffect(() => {
-    if (!shouldUseSpotifySdk) {
+    if (!shouldUseSpotifyHost) {
       spotifyPlayerRef.current?.dispose();
       spotifyPlayerRef.current = null;
       return undefined;
     }
 
     let cancelled = false;
-    createSpotifyHostPlayer({
-      onReady: () => {
-        if (!cancelled) {
-          setSpotifyDeviceReady(true);
-          setSpotifyError('');
-        }
-      },
-      onState: ({ paused, positionMs, durationMs }) => {
-        if (cancelled) return;
-        setIsPlayingAudio(!paused);
-        setPositionSec(positionMs / 1000);
-        setDurationSec(durationMs / 1000);
-      },
-      onError: (msg) => {
-        if (!cancelled) setSpotifyError(msg);
-      },
-    })
-      .then((pl) => {
-        if (cancelled) {
-          pl.dispose();
-        } else {
-          spotifyPlayerRef.current = pl;
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) setSpotifyError(err?.message || 'Could not initialize Spotify turntable.');
+
+    const startConnectFallback = async () => {
+      const pl = await createSpotifyConnectPlayer({
+        onReady: () => {
+          if (!cancelled) {
+            setSpotifyDeviceReady(true);
+            setSpotifyMode('connect');
+            setSpotifyError('');
+          }
+        },
+        onDevices: (devices, selId) => {
+          if (!cancelled) {
+            setSpotifyDevices(devices);
+            setSelectedSpotifyDeviceId(selId || '');
+          }
+        },
+        onState: ({ paused, positionMs, durationMs }) => {
+          if (cancelled) return;
+          setIsPlayingAudio(!paused);
+          setPositionSec(positionMs / 1000);
+          setDurationSec(durationMs / 1000);
+        },
+        onError: (msg) => {
+          if (!cancelled) setSpotifyError(msg);
+        },
       });
+      if (cancelled) {
+        pl.dispose();
+      } else {
+        spotifyPlayerRef.current = pl;
+      }
+    };
+
+    if (isMobile) {
+      startConnectFallback().catch((err) => {
+        if (!cancelled) setSpotifyError(err?.message || 'Could not initialize Spotify Connect.');
+      });
+    } else {
+      createSpotifyHostPlayer({
+        onReady: () => {
+          if (!cancelled) {
+            setSpotifyDeviceReady(true);
+            setSpotifyMode('sdk');
+            setSpotifyError('');
+          }
+        },
+        onState: ({ paused, positionMs, durationMs }) => {
+          if (cancelled) return;
+          setIsPlayingAudio(!paused);
+          setPositionSec(positionMs / 1000);
+          setDurationSec(durationMs / 1000);
+        },
+        onError: (msg) => {
+          if (!cancelled) setSpotifyError(msg);
+        },
+      })
+        .then((pl) => {
+          if (cancelled) {
+            pl.dispose();
+          } else {
+            spotifyPlayerRef.current = pl;
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            startConnectFallback().catch((err) => {
+              if (!cancelled) setSpotifyError(err?.message || 'Could not initialize Spotify turntable.');
+            });
+          }
+        });
+    }
 
     return () => {
       cancelled = true;
       spotifyPlayerRef.current?.dispose();
       spotifyPlayerRef.current = null;
     };
-  }, [shouldUseSpotifySdk]);
+  }, [shouldUseSpotifyHost, isMobile]);
 
   // Smooth position ticker while Spotify is playing
   useEffect(() => {
@@ -195,8 +296,18 @@ export default function VinylRush() {
     return () => clearInterval(t);
   }, [isPlayingAudio, effectiveSpotifyReady, durationSec]);
 
-  // Guest WebRTC Live Audio Subscription (automatically receives Host's live stereo Spotify stream!)
-  const shouldSubscribeGuestRtc = Boolean(online.roomCode && !online.isHost);
+  // Prefetch fallback preview URLs for current + next track on Host (so iOS Safari taps play synchronously!)
+  useEffect(() => {
+    if (!inMatch || !game?.currentTrack) return;
+    if (isGuestInSpeakerMode) return;
+    if (effectiveSpotifyReady) return;
+    prefetchFallbackPreviewUrl(game.currentTrack);
+    const nextTrack = game.deck?.[game.deckCursor % game.deck.length];
+    if (nextTrack) prefetchFallbackPreviewUrl(nextTrack);
+  }, [inMatch, game, isGuestInSpeakerMode, effectiveSpotifyReady]);
+
+  // Guest WebRTC Live Audio Subscription (ONLY in Remote Mode, never in Speaker Mode!)
+  const shouldSubscribeGuestRtc = Boolean(online.roomCode && !online.isHost && !isSpeakerMode);
   const effectiveGuestAudioStatus = shouldSubscribeGuestRtc ? guestAudioStatus : 'offline';
   const effectiveGuestAudioBlocked = shouldSubscribeGuestRtc && guestAudioBlocked;
 
@@ -306,6 +417,7 @@ export default function VinylRush() {
   const manualGapOverride = isCurrentForm ? formState.manualGapOverride : null;
   const counterYear = isCurrentForm ? formState.counterYear : '';
   const counterGapOverride = isCurrentForm ? formState.counterGapOverride : null;
+  const showBonusInputs = isCurrentForm ? formState.showBonusInputs : false;
 
   const patchForm = useCallback(
     (patch) => {
@@ -321,6 +433,7 @@ export default function VinylRush() {
                 manualGapOverride: null,
                 counterYear: '',
                 counterGapOverride: null,
+                showBonusInputs: false,
               };
         return { ...base, ...patch };
       });
@@ -330,13 +443,13 @@ export default function VinylRush() {
 
   // Mask or reveal OS mediaSession metadata so Host NEVER gets spoiled!
   useEffect(() => {
-    if (!game) return;
+    if (!game || isGuestInSpeakerMode) return;
     if (game.phase === 'reveal' || game.phase === 'finished') {
       maskMediaSessionMetadata(game.lastResolution?.track || game.currentTrack);
     } else {
       maskMediaSessionMetadata(null);
     }
-  }, [game]);
+  }, [game, isGuestInSpeakerMode]);
 
   // Play Disco SFX on Reveal / Steal / Victory
   const lastResKey = game?.lastResolution ? `${game.seq}_${game.phase}` : '';
@@ -352,36 +465,58 @@ export default function VinylRush() {
   }, [lastResKey, game]);
 
   // =========================================================================
-  // PLAYBACK ENGINE (Host Spotify Web Playback SDK OR Zero-Login Fallback!)
+  // PLAYBACK ENGINE (Host Spotify SDK / Connect OR Prefetched Fallback Audio!)
   // =========================================================================
   const spinCurrentTrack = useCallback(
     async (startSec = 0) => {
-      if (!game?.currentTrack) return;
+      if (!game?.currentTrack || isGuestInSpeakerMode) return;
       setAudioError('');
       vinylSfx.playNeedleDrop();
 
-      // 1. Host Spotify Web Playback SDK (Full-length ad-free song!)
+      // 1. Host Spotify (Desktop Web Playback SDK OR Mobile Spotify Connect!)
       if (effectiveSpotifyReady && spotifyPlayerRef.current) {
         try {
+          setAudioLoading(true);
           await spotifyPlayerRef.current.playTrack(game.currentTrack, startSec * 1000);
           setIsPlayingAudio(true);
+          setAudioLoading(false);
           return;
         } catch (err) {
-          setAudioError(err?.message || 'Spotify playback failed — trying fallback clip...');
+          setAudioLoading(false);
+          setAudioError(err?.message || 'Spotify playback failed — trying built-in preview...');
         }
       }
 
-      // 2. If Guest is listening to Host's live WebRTC stream, forward play command to Host!
+      // 2. If Guest in Remote Mode is listening to Host's live WebRTC stream, forward to Host!
       if (isOnlineMatch && !online.isHost && online.rtcLive) {
         online.sendPlaybackCmd({ op: 'play', startSec });
         return;
       }
 
-      // 3. Built-in zero-login fallback audio clip (iTunes public preview)
-      const url = await fetchFallbackPreviewUrl(game.currentTrack);
+      // 3. Built-in zero-login fallback audio preview (synchronous cache path for iOS Safari!)
       const audio = fallbackAudioElRef.current;
-      if (!url || !audio) {
-        setAudioError('No instant preview found for this track — connect Host Spotify for 100% full-track coverage!');
+      if (!audio) return;
+
+      const cachedUrl = getCachedFallbackPreviewUrl(game.currentTrack);
+      if (cachedUrl) {
+        if (audio.src !== cachedUrl) audio.src = cachedUrl;
+        audio.currentTime = Math.min(24, Math.max(0, startSec));
+        try {
+          await audio.play();
+          setIsPlayingAudio(true);
+          maskMediaSessionMetadata(null);
+          return;
+        } catch {
+          setAudioError('Tap "Spin Track" again to start audio on this phone.');
+          return;
+        }
+      }
+
+      setAudioLoading(true);
+      const url = await fetchFallbackPreviewUrl(game.currentTrack);
+      setAudioLoading(false);
+      if (!url) {
+        setAudioError('No instant preview found for this track — tap Re-Spin or connect Host Spotify.');
         return;
       }
       audio.src = url;
@@ -389,16 +524,18 @@ export default function VinylRush() {
       try {
         await audio.play();
         setIsPlayingAudio(true);
+        maskMediaSessionMetadata(null);
       } catch {
-        setAudioError('Tap "Spin Track" to start audio on this device.');
+        setAudioError('Audio loaded! Tap "Spin Track" once more to play on this phone.');
       }
     },
-    [game, effectiveSpotifyReady, isOnlineMatch, online]
+    [game, isGuestInSpeakerMode, effectiveSpotifyReady, isOnlineMatch, online]
   );
 
-  // Auto-spin fresh track on Host Spotify turntable whenever a new round starts!
+  // Auto-spin fresh track on Host whenever a new round starts!
   useEffect(() => {
     if (!inMatch || !game || game.phase !== 'listening' || !game.currentTrack) return;
+    if (isGuestInSpeakerMode) return;
     const key = `${game.round}_${game.currentTrack.id}`;
     if (key === lastSpunKeyRef.current) return;
     lastSpunKeyRef.current = key;
@@ -410,19 +547,23 @@ export default function VinylRush() {
           setAudioError('');
           setIsPlayingAudio(true);
         })
-        .catch((err) => setAudioError(err?.message || 'Could not start Spotify track.'));
+        .catch((err) => setAudioError(err?.message || 'Tap "Spin Track" to play on your Spotify speaker.'));
     } else if (fallbackAudioElRef.current) {
       fallbackAudioElRef.current.pause();
+      setIsPlayingAudio(false);
+      setPositionSec(0);
+      setDurationSec(0);
     }
-  }, [inMatch, game, effectiveSpotifyReady]);
+  }, [inMatch, game, isGuestInSpeakerMode, effectiveSpotifyReady]);
 
-  // Execute remote playback commands sent by the active player in an Online Room (Host obeys!)
+  // Execute remote playback commands sent by the active player (Host obeys for BOTH Spotify & Fallback!)
   useEffect(() => {
     if (!isOnlineMatch || !online.isHost || !online.playbackCmd?.id) return;
     if (online.playbackCmd.id === lastCmdIdRef.current) return;
     lastCmdIdRef.current = online.playbackCmd.id;
     const cmd = online.playbackCmd;
     const sp = spotifyPlayerRef.current;
+
     if (sp && effectiveSpotifyReady) {
       if (cmd.op === 'play' && game?.currentTrack) {
         sp.playTrack(game.currentTrack, (cmd.startSec || 0) * 1000).catch(() => {});
@@ -430,16 +571,37 @@ export default function VinylRush() {
       else if (cmd.op === 'restart') sp.seekTo(0).catch(() => {});
       else if (cmd.op === 'seekBy') sp.seekBy((cmd.deltaSec || 20) * 1000).catch(() => {});
       else if (cmd.op === 'seekTo') sp.seekTo((cmd.sec || 45) * 1000).catch(() => {});
+      return;
+    }
+
+    const audio = fallbackAudioElRef.current;
+    if (!audio) return;
+    if (cmd.op === 'restart') {
+      if (audio.src) {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      }
+    } else if (cmd.op === 'seekBy' && audio.duration) {
+      audio.currentTime = Math.min(audio.duration - 2, audio.currentTime + 10);
+    } else if (cmd.op === 'seekTo' && audio.duration) {
+      audio.currentTime = Math.min(audio.duration - 3, 12);
+    } else if (cmd.op === 'toggle') {
+      if (audio.src && !audio.paused) audio.pause();
+      else if (audio.src) audio.play().catch(() => {});
     }
   }, [isOnlineMatch, online.isHost, online.playbackCmd, effectiveSpotifyReady, game]);
 
-  // Playback control handlers (work locally OR forward to Host when remote friend is active!)
+  // Playback control handlers (work locally OR forward to Host when remote/speaker guest nudges!)
+  const shouldForwardToHost = Boolean(
+    isOnlineMatch && !online.isHost && (online.rtcLive || isSpeakerMode)
+  );
+
   const handlePlayToggle = async () => {
-    if (isOnlineMatch && !online.isHost && online.rtcLive) {
+    if (shouldForwardToHost) {
       online.sendPlaybackCmd({ op: 'toggle' });
       return;
     }
-    if (shouldUseSpotifySdk && spotifyDeviceReady && spotifyPlayerRef.current) {
+    if (effectiveSpotifyReady && spotifyPlayerRef.current) {
       if (positionSec === 0 && !isPlayingAudio) {
         await spinCurrentTrack(0);
       } else {
@@ -449,10 +611,12 @@ export default function VinylRush() {
     }
     const audio = fallbackAudioElRef.current;
     if (!audio) return;
-    if (audio.src && !audio.paused) {
+    const cachedUrl = getCachedFallbackPreviewUrl(game?.currentTrack);
+    const sameTrackLoaded = Boolean(audio.src && cachedUrl && audio.src === cachedUrl);
+    if (sameTrackLoaded && !audio.paused) {
       audio.pause();
       setIsPlayingAudio(false);
-    } else if (audio.src) {
+    } else if (sameTrackLoaded) {
       audio.play().then(() => setIsPlayingAudio(true)).catch(() => spinCurrentTrack(0));
     } else {
       await spinCurrentTrack(0);
@@ -460,11 +624,11 @@ export default function VinylRush() {
   };
 
   const handleRestart = () => {
-    if (isOnlineMatch && !online.isHost && online.rtcLive) {
+    if (shouldForwardToHost) {
       online.sendPlaybackCmd({ op: 'restart' });
       return;
     }
-    if (shouldUseSpotifySdk && spotifyDeviceReady && spotifyPlayerRef.current) {
+    if (effectiveSpotifyReady && spotifyPlayerRef.current) {
       spotifyPlayerRef.current.seekTo(0).catch(() => {});
       return;
     }
@@ -472,11 +636,11 @@ export default function VinylRush() {
   };
 
   const handleSeekForward = () => {
-    if (isOnlineMatch && !online.isHost && online.rtcLive) {
+    if (shouldForwardToHost) {
       online.sendPlaybackCmd({ op: 'seekBy', deltaSec: 20 });
       return;
     }
-    if (shouldUseSpotifySdk && spotifyDeviceReady && spotifyPlayerRef.current) {
+    if (effectiveSpotifyReady && spotifyPlayerRef.current) {
       spotifyPlayerRef.current.seekBy(20000).catch(() => {});
       return;
     }
@@ -487,11 +651,11 @@ export default function VinylRush() {
   };
 
   const handleJumpChorus = () => {
-    if (isOnlineMatch && !online.isHost && online.rtcLive) {
+    if (shouldForwardToHost) {
       online.sendPlaybackCmd({ op: 'seekTo', sec: 45 });
       return;
     }
-    if (shouldUseSpotifySdk && spotifyDeviceReady && spotifyPlayerRef.current) {
+    if (effectiveSpotifyReady && spotifyPlayerRef.current) {
       spotifyPlayerRef.current.seekTo(45000).catch(() => {});
       return;
     }
@@ -517,7 +681,6 @@ export default function VinylRush() {
       setCounterSecondsLeft(rem);
       if (rem <= 0 && !closedSent) {
         closedSent = true;
-        // Host (or local session) closes the 10s window once it expires!
         if (!isOnlineMatch || online.isHost) {
           dispatchGame({ type: 'CLOSE_COUNTER_WINDOW' });
         }
@@ -543,6 +706,9 @@ export default function VinylRush() {
     clearVinylSpotifyAuth();
     setSpotifyConnected(false);
     setSpotifyDeviceReady(false);
+    setSpotifyMode('none');
+    setSpotifyDevices([]);
+    setSelectedSpotifyDeviceId('');
   };
 
   const handleImportPlaylist = async (url) => {
@@ -621,6 +787,7 @@ export default function VinylRush() {
         online.startOnlineMatch({
           winTarget: game.winTarget,
           customDeck: customDeckInfo?.tracks || null,
+          audioMode: online.gameAudioMode || roomAudioMode,
         });
       }
     } else if (localGame) {
@@ -652,8 +819,17 @@ export default function VinylRush() {
 
   const handleCopyRoom = async () => {
     if (!online.roomCode) return;
+    const url = buildVRInviteUrl(online.roomCode);
+    if (typeof navigator !== 'undefined' && navigator.share && isMobile) {
+      try {
+        await navigator.share({ title: `Vinyl Rush · ${online.roomCode}`, url });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
     try {
-      await navigator.clipboard.writeText(buildVRInviteUrl(online.roomCode));
+      await navigator.clipboard.writeText(url);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 1800);
     } catch {
@@ -666,6 +842,8 @@ export default function VinylRush() {
       <VinylLobby
         initialRoomCode={initialRoomCode}
         online={online}
+        roomAudioMode={roomAudioMode}
+        onChangeRoomAudioMode={setRoomAudioMode}
         spotifyConnected={spotifyConnected}
         spotifyClientId={spotifyClientId}
         onChangeSpotifyClientId={setSpotifyClientId}
@@ -681,7 +859,7 @@ export default function VinylRush() {
     );
   }
 
-  // Computed Timeline Gap Preview as the player types their guessed year!
+  // Computed Timeline Gap Preview (works BOTH via typing a year OR tapping a gap directly!)
   const parsedYear = Number.parseInt(guessYear, 10);
   const validGuessYear = Number.isFinite(parsedYear) && parsedYear >= 1900 && parsedYear <= 2030;
   const computedPreviewGap =
@@ -693,7 +871,7 @@ export default function VinylRush() {
           : null
       : null;
 
-  // Computed Counter-Guess Gap Preview (must be DIFFERENT from activeGuess.gapIndex!)
+  // Computed Counter-Guess Gap Preview (must be DIFFERENT from activeGuess.gapIndex; tap OR year!)
   const parsedCounterYear = Number.parseInt(counterYear, 10);
   const validCounterYear =
     Number.isFinite(parsedCounterYear) && parsedCounterYear >= 1900 && parsedCounterYear <= 2030;
@@ -712,18 +890,27 @@ export default function VinylRush() {
 
   const canControlPlayback = Boolean(
     game.phase === 'listening' &&
-      (!isOnlineMatch || online.isHost || (activePlayer?.id === online.uid && online.rtcLive))
+      (!isOnlineMatch ||
+        online.isHost ||
+        (activePlayer?.id === online.uid && (online.rtcLive || isSpeakerMode)))
   );
 
-  const audioSourceLabel =
-    effectiveSpotifyReady
-      ? broadcasting
-        ? `Spotify Full Track · 📡 LIVE (${listenerStats.connected} connected)`
-        : 'Host Spotify Full Track'
-      : isOnlineMatch && !online.isHost && online.rtcLive
-        ? effectiveGuestAudioStatus === 'live'
-          ? '📡 Live Stereo Stream from Host'
-          : '📡 Joining Host Audio...'
+  const isShortPreview = !effectiveSpotifyReady && !(isOnlineMatch && !online.isHost && online.rtcLive);
+
+  const audioSourceLabel = effectiveSpotifyReady
+    ? effectiveSpotifyMode === 'connect'
+      ? '🔊 Host Spotify Speaker'
+      : broadcasting
+        ? `Spotify Full · 📡 LIVE (${listenerStats.connected})`
+        : isSpeakerMode
+          ? '🔊 Host Spotify Speaker'
+          : 'Host Spotify Full Track'
+    : isOnlineMatch && !online.isHost && online.rtcLive
+      ? effectiveGuestAudioStatus === 'live'
+        ? '📡 Live Stereo Stream'
+        : '📡 Joining Audio...'
+      : isSpeakerMode
+        ? '🔊 Host Speaker Preview'
         : 'Built-In Audio Preview';
 
   const winnerPlayer = game.winnerId ? game.players.find((p) => p.id === game.winnerId) : null;
@@ -738,13 +925,17 @@ export default function VinylRush() {
       ? Math.floor(game.currentTrack.year / 10) * 10
       : null;
 
+  const sortedPlayers = [...game.players].sort(
+    (a, b) => b.timeline.length - a.timeline.length || b.tokens - a.tokens
+  );
+
   const handleSubmitGuess = (e) => {
     e.preventDefault();
-    if (!isMyTurn || !validGuessYear || computedPreviewGap === null) return;
+    if (!isMyTurn || computedPreviewGap === null) return;
     dispatchGame({
       type: 'SUBMIT_GUESS',
       playerId: activePlayer.id,
-      year: parsedYear,
+      year: validGuessYear ? parsedYear : null,
       gapIndex: computedPreviewGap,
       artist: guessArtist,
       title: guessTitle,
@@ -757,25 +948,33 @@ export default function VinylRush() {
     vinylSfx.playBuzzIn();
     await dispatchGame({
       type: 'CLAIM_COUNTER',
-      playerId: isOnlineMatch ? online.uid : game.players.find((p) => p.id !== activePlayer.id && p.tokens >= 1)?.id,
+      playerId: isOnlineMatch
+        ? online.uid
+        : game.players.find((p) => p.id !== activePlayer.id && p.tokens >= 1)?.id,
     });
   };
 
   const handleSubmitCounter = (e) => {
     e.preventDefault();
-    if (!isMyCounterInput || !validCounterYear || computedCounterGap === null || counterGapConflict) {
+    if (!isMyCounterInput || computedCounterGap === null || counterGapConflict) {
       return;
     }
     dispatchGame({
       type: 'SUBMIT_COUNTER',
       playerId: game.counterClaimerId,
-      year: parsedCounterYear,
+      year: validCounterYear ? parsedCounterYear : null,
       gapIndex: computedCounterGap,
     });
   };
 
+  const activeGuessSummary = game.activeGuess
+    ? game.activeGuess.year !== null && game.activeGuess.year !== undefined
+      ? `${game.activeGuess.year} (${formatGapRange(activePlayer.timeline, game.activeGuess.gapIndex)})`
+      : formatGapRange(activePlayer.timeline, game.activeGuess.gapIndex)
+    : '';
+
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#080514] text-slate-100">
+    <div className="relative flex min-h-screen flex-col bg-[#080514] pb-6 text-slate-100">
       {/* Hidden Audio Elements (Guest WebRTC Live Stream + Built-In Fallback Player) */}
       <audio ref={guestAudioElRef} autoPlay playsInline className="hidden" />
       <audio
@@ -791,19 +990,20 @@ export default function VinylRush() {
         onPlay={() => setIsPlayingAudio(true)}
       />
 
-      {/* Neon 80s Top Bar */}
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-fuchsia-500/25 bg-[#0c071c]/92 px-4 py-2.5 backdrop-blur-md">
-        <div className="flex items-center gap-2.5">
+      {/* Compact Neon 80s Top Bar */}
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-fuchsia-500/25 bg-[#0c071c]/95 px-3 py-2 backdrop-blur-md sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={handleLeave}
-            className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-fuchsia-400/50 hover:text-white cursor-pointer"
+            className="shrink-0 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-fuchsia-400/50 hover:text-white cursor-pointer"
           >
-            ← {isOnlineMatch ? 'Leave' : 'Lobby'}
+            ←
+            <span className="ml-1 hidden sm:inline">{isOnlineMatch ? 'Leave' : 'Lobby'}</span>
           </button>
-          <div className="flex items-center gap-2">
-            <VinylRushMonogram size={28} />
-            <span className="bg-gradient-to-r from-fuchsia-300 to-cyan-300 bg-clip-text text-sm font-black uppercase tracking-wider text-transparent">
+          <div className="flex items-center gap-1.5">
+            <VinylRushMonogram size={24} />
+            <span className="hidden bg-gradient-to-r from-fuchsia-300 to-cyan-300 bg-clip-text text-sm font-black uppercase tracking-wider text-transparent sm:inline">
               Vinyl Rush
             </span>
           </div>
@@ -811,89 +1011,130 @@ export default function VinylRush() {
             <button
               type="button"
               onClick={handleCopyRoom}
-              className="rounded-lg border border-cyan-400/40 bg-cyan-400/15 px-2.5 py-1 font-mono text-xs font-bold text-cyan-200 hover:bg-cyan-400/25 cursor-pointer"
+              className="truncate rounded-lg border border-cyan-400/40 bg-cyan-400/15 px-2 py-1 font-mono text-[11px] font-bold text-cyan-200 hover:bg-cyan-400/25 cursor-pointer"
             >
-              Room {online.roomCode} {copiedCode ? '✓' : '↗'}
+              {online.roomCode} {copiedCode ? '✓' : '↗'}
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-lg border border-amber-400/35 bg-amber-400/10 px-2.5 py-1 font-mono text-[11px] font-bold text-amber-200">
-            Goal: {game.winTarget} Cards
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <span className="rounded-lg border border-amber-400/35 bg-amber-400/10 px-2 py-1 font-mono text-[11px] font-bold text-amber-200">
+            🏆 {game.winTarget}
           </span>
 
-          {/* Host Live Stereo Audio Broadcast Button (WebRTC -> All Remote Phones & PCs!) */}
-          {isOnlineMatch && online.isHost && supportsTabAudioCapture() && (
+          {/* Desktop Remote WebRTC Broadcast Button (hidden in In-Room Speaker Mode!) */}
+          {isOnlineMatch && online.isHost && !isSpeakerMode && supportsTabAudioCapture() && (
             <button
               type="button"
               onClick={handleToggleHostBroadcast}
-              className={`rounded-xl px-3 py-1.5 text-xs font-black transition cursor-pointer ${
+              className={`rounded-xl px-2.5 py-1.5 text-xs font-black transition cursor-pointer ${
                 broadcasting
                   ? 'border border-rose-400 bg-rose-500/25 text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.4)]'
                   : 'bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 shadow hover:brightness-110'
               }`}
             >
-              {broadcasting
-                ? `🔴 LIVE Audio (${listenerStats.connected}) · Stop`
-                : '📡 Broadcast Live Audio'}
+              {broadcasting ? `🔴 LIVE (${listenerStats.connected})` : '📡 Broadcast'}
             </button>
           )}
 
           <button
             type="button"
-            onClick={() => {
-              const next = !sfxMuted;
-              setSfxMuted(next);
-              vinylSfx.setMuted(next);
-            }}
+            onClick={() => setSfxOverride(!effectiveSfxMuted)}
+            title={effectiveSfxMuted ? 'Unmute game sound effects' : 'Mute game sound effects'}
             className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
           >
-            {sfxMuted ? '🔇 SFX Off' : '🔊 SFX'}
+            {effectiveSfxMuted ? '🔇' : '🔊'}
+            <span className="ml-1 hidden sm:inline">{effectiveSfxMuted ? 'SFX Off' : 'SFX'}</span>
           </button>
         </div>
       </header>
 
       {/* Main Layout */}
-      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[1fr_320px]">
-        {/* Left: Turntable + Active Timeline + Guess / Counter-Guess Controls */}
-        <div className="space-y-4">
+      <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-[1fr_320px]">
+        {/* Left: Status + Turntable + Timeline + Action Controls */}
+        <div className="min-w-0 space-y-3 sm:space-y-4">
           {/* Active Turn Status Banner */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#120b26]/90 px-4 py-2.5 text-xs">
-            <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#120b26]/90 px-3.5 py-2.5 text-xs">
+            <div className="flex min-w-0 items-center gap-2">
               <span
-                className="inline-block h-3 w-3 rounded-full"
+                className="inline-block h-3 w-3 shrink-0 rounded-full"
                 style={{ backgroundColor: activePlayer?.color || '#EC4899' }}
               />
-              <span className="font-extrabold text-white">
-                {game.phase === 'listening' && `${activePlayer?.name}'s Turn to Guess`}
-                {game.phase === 'counter_window' &&
-                  `⚡ 10-Second Counter-Guess Window! (${activePlayer?.name} guessed ${game.activeGuess?.year})`}
+              <span className="truncate font-extrabold text-white">
+                {game.phase === 'listening' &&
+                  (isMyTurn ? 'Your Turn! Listen & Place' : `${activePlayer?.name}'s Turn`)}
+                {game.phase === 'counter_window' && `⚡ 10s Steal Window!`}
                 {game.phase === 'counter_input' &&
-                  `⚡ ${counterClaimer?.name} Buzzed In! Entering Counter-Guess...`}
+                  (isMyCounterInput
+                    ? '⚡ Your Steal! Pick a Slot'
+                    : `⚡ ${counterClaimer?.name} Buzzed In!`)}
                 {game.phase === 'reveal' && 'Track Revealed!'}
-                {game.phase === 'finished' && `🏆 ${winnerPlayer?.name} Wins Vinyl Rush!`}
+                {game.phase === 'finished' && `🏆 ${winnerPlayer?.name} Wins!`}
               </span>
             </div>
             {myPlayer && (
-              <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[11px] font-black text-amber-200">
-                🪙 Your Tokens: {myPlayer.tokens}
+              <span className="shrink-0 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 font-mono text-[11px] font-black text-amber-200">
+                🪙 {myPlayer.tokens}
               </span>
             )}
           </div>
 
-          {/* Neon Spinning Vinyl Turntable (100% Spoiler-Free!) */}
+          {/* Mobile Quick Score Strip (tap any player chip to peek at their timeline!) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
+            {sortedPlayers.map((pl) => {
+              const isTurn = pl.id === activePlayer?.id && game.phase !== 'finished';
+              const isInspected = inspectedPlayerId === pl.id;
+              return (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => setInspectedPlayerId((prev) => (prev === pl.id ? null : pl.id))}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                    isTurn
+                      ? 'border-fuchsia-400/80 bg-fuchsia-500/20 text-white'
+                      : isInspected
+                        ? 'border-cyan-400/80 bg-cyan-400/15 text-cyan-100'
+                        : 'border-white/10 bg-[#120b26]/80 text-slate-300'
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2 w-2 rounded-full"
+                    style={{ backgroundColor: pl.color }}
+                  />
+                  <span className="max-w-[78px] truncate">{pl.name}</span>
+                  <span className="font-mono text-cyan-200">
+                    {pl.timeline.length}/{game.winTarget}
+                  </span>
+                  <span className="font-mono text-amber-300">🪙{pl.tokens}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Neon Spinning Vinyl Turntable (Sleek compact strip for Guests in Speaker Mode!) */}
           <TurntableDeck
             round={game.round}
             isPlayingAudio={isPlayingAudio}
+            audioLoading={audioLoading}
             canControlPlayback={canControlPlayback}
             audioSourceLabel={audioSourceLabel}
             audioError={audioError || spotifyError}
             positionSec={positionSec}
             durationSec={durationSec}
+            isShortPreview={isShortPreview}
             decadeHint={decadeHintValue}
+            compactGuestSpeaker={isGuestInSpeakerMode}
             guestAudioStatus={effectiveGuestAudioStatus}
             guestAudioBlocked={effectiveGuestAudioBlocked}
+            spotifyConnectMode={effectiveSpotifyReady && effectiveSpotifyMode === 'connect'}
+            spotifyDevices={spotifyDevices}
+            selectedSpotifyDeviceId={selectedSpotifyDeviceId}
+            onSelectSpotifyDevice={(id) => {
+              setSelectedSpotifyDeviceId(id);
+              spotifyPlayerRef.current?.setDeviceId?.(id);
+            }}
+            onRefreshSpotifyDevices={() => spotifyPlayerRef.current?.refreshDevices?.()}
             onUnlockGuestAudio={handleUnlockGuestAudio}
             onPlayToggle={handlePlayToggle}
             onRestart={handleRestart}
@@ -901,7 +1142,63 @@ export default function VinylRush() {
             onJumpChorus={handleJumpChorus}
           />
 
-          {/* Active Player's Timeline (auto-highlights the exact slot for your typed year!) */}
+          {/* ===================== PHASE 2 BUZZER (TOP PRIORITY ON PHONES!) ===================== */}
+          {game.phase === 'counter_window' && game.activeGuess && (
+            <div className="rounded-3xl border-2 border-amber-400/75 bg-gradient-to-b from-[#271234]/95 to-[#120922]/95 p-4 text-center shadow-[0_0_45px_rgba(251,191,36,0.3)] sm:p-5">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="uppercase tracking-wider text-amber-300">
+                  ⚡ Counter-Guess Window
+                </span>
+                <span className="font-mono text-lg font-black text-white">
+                  {displayCounterSeconds.toFixed(1)}s
+                </span>
+              </div>
+
+              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-black/50">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-rose-500 transition-all duration-100"
+                  style={{
+                    width: `${Math.min(100, (displayCounterSeconds / COUNTER_WINDOW_SECONDS) * 100)}%`,
+                  }}
+                />
+              </div>
+
+              <p className="mt-2.5 text-sm font-bold text-white">
+                {activePlayer?.name} placed it at{' '}
+                <span className="font-mono text-fuchsia-300">{activeGuessSummary}</span>
+              </p>
+
+              <div className="mt-3.5 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
+                {canBuzzCounter ? (
+                  <button
+                    type="button"
+                    onClick={handleBuzzCounter}
+                    className="w-full rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-400 px-6 py-4 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_0_32px_rgba(251,191,36,0.65)] transition hover:scale-[1.02] active:scale-95 cursor-pointer sm:w-auto sm:py-3.5"
+                  >
+                    ⚡ BUZZ IN &amp; STEAL! (-1 🪙)
+                  </button>
+                ) : (
+                  <p className="text-xs font-semibold text-slate-300">
+                    {isOnlineMatch && online.uid === activePlayer?.id
+                      ? 'Rivals have 10 seconds to challenge your slot...'
+                      : 'Need at least 1 🪙 Token to counter-guess!'}
+                  </p>
+                )}
+
+                {(!isOnlineMatch || online.isHost) && (
+                  <button
+                    type="button"
+                    onClick={() => dispatchGame({ type: 'CLOSE_COUNTER_WINDOW' })}
+                    className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300 hover:bg-white/10 cursor-pointer sm:w-auto"
+                  >
+                    No Challenge · Reveal Now
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Active Player's Timeline (Tap ANY slot directly OR type a year below!) */}
           {activePlayer && (
             <TimelineBoard
               ownerName={activePlayer.name}
@@ -931,6 +1228,13 @@ export default function VinylRush() {
                   ? game.activeGuess.gapIndex
                   : null
               }
+              interactiveHint={
+                isMyTurn
+                  ? 'Tap a + slot above to place directly, or type a year below for +1 🪙 exact bonus.'
+                  : isMyCounterInput
+                    ? 'Tap any different + slot above (or type a counter year below) to steal!'
+                    : ''
+              }
               onSelectGap={
                 isMyTurn
                   ? (gapIdx) => patchForm({ manualGapOverride: gapIdx })
@@ -947,12 +1251,12 @@ export default function VinylRush() {
 
           {/* ===================== PHASE 1: ACTIVE PLAYER GUESS FORM ===================== */}
           {game.phase === 'listening' && (
-            <div className="rounded-3xl border border-cyan-400/30 bg-[#110a24]/90 p-5 shadow-xl backdrop-blur-md">
+            <div className="rounded-3xl border border-cyan-400/30 bg-[#110a24]/90 p-4 shadow-xl backdrop-blur-md sm:p-5">
               {isMyTurn ? (
-                <form onSubmit={handleSubmitGuess} className="space-y-4">
+                <form onSubmit={handleSubmitGuess} className="space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-black uppercase tracking-wider text-cyan-200">
-                      Lock In Your Guess
+                    <h3 className="text-xs font-black uppercase tracking-wider text-cyan-200 sm:text-sm">
+                      Place Your Card
                     </h3>
                     <div className="flex flex-wrap gap-1.5">
                       <button
@@ -961,9 +1265,9 @@ export default function VinylRush() {
                         onClick={() =>
                           dispatchGame({ type: 'USE_DECADE_HINT', playerId: activePlayer.id })
                         }
-                        className="rounded-xl border border-amber-400/45 bg-amber-400/15 px-3 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/25 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                        className="rounded-xl border border-amber-400/45 bg-amber-400/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition hover:bg-amber-400/25 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                       >
-                        💡 Decade Hint (-1 🪙)
+                        💡 Decade (-1 🪙)
                       </button>
                       <button
                         type="button"
@@ -971,32 +1275,44 @@ export default function VinylRush() {
                         onClick={() =>
                           dispatchGame({ type: 'SKIP_TRACK', playerId: activePlayer.id })
                         }
-                        className="rounded-xl border border-fuchsia-400/45 bg-fuchsia-500/15 px-3 py-1.5 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+                        className="rounded-xl border border-fuchsia-400/45 bg-fuchsia-500/15 px-2.5 py-1.5 text-[11px] font-bold text-fuchsia-200 transition hover:bg-fuchsia-500/25 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                       >
-                        ⏭️ Re-Spin Track (-1 🪙)
+                        ⏭️ Re-Spin (-1 🪙)
                       </button>
                     </div>
                   </div>
 
-                  {/* Year Input -> Auto-Places on Timeline! */}
+                  {/* Year Input + Collapsible Artist/Title Bonus on Mobile (Always visible on Desktop) */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
                       <label className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                        Release Year * (+1 🪙 if exact!)
+                        Year (Optional if slot tapped · +1 🪙 exact!)
                       </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1920}
-                        max={2026}
-                        required
-                        value={guessYear}
-                        onChange={(e) =>
-                          patchForm({ guessYear: e.target.value, manualGapOverride: null })
-                        }
-                        placeholder="e.g. 1985"
-                        className="mt-1 w-full rounded-xl border-2 border-amber-400/50 bg-black/45 px-3.5 py-2.5 font-mono text-lg font-black text-white placeholder-slate-500 focus:border-amber-300 focus:outline-none"
-                      />
+                      <div className="relative mt-1">
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          min={1920}
+                          max={2026}
+                          value={guessYear}
+                          onChange={(e) =>
+                            patchForm({ guessYear: e.target.value, manualGapOverride: null })
+                          }
+                          placeholder="e.g. 1985"
+                          className="w-full rounded-xl border-2 border-amber-400/50 bg-black/45 px-3.5 py-2.5 font-mono text-lg font-black text-white placeholder-slate-500 focus:border-amber-300 focus:outline-none"
+                        />
+                        {guessYear && (
+                          <button
+                            type="button"
+                            onClick={() => patchForm({ guessYear: '' })}
+                            aria-label="Clear year"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg bg-white/10 px-2 py-0.5 text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
                       {computedPreviewGap !== null && (
                         <p className="mt-1 font-mono text-[11px] font-bold text-cyan-300">
                           → Slot: {formatGapRange(activePlayer.timeline, computedPreviewGap)}
@@ -1004,9 +1320,21 @@ export default function VinylRush() {
                       )}
                     </div>
 
-                    <div>
+                    {/* Mobile 1-tap toggle for Artist & Title bonus fields */}
+                    <button
+                      type="button"
+                      onClick={() => patchForm({ showBonusInputs: !showBonusInputs })}
+                      className="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-xs font-bold text-cyan-200 sm:hidden cursor-pointer"
+                    >
+                      <span>
+                        🎤 {showBonusInputs ? 'Hide' : 'Add'} Artist &amp; Title Bonus (+1 🪙)
+                      </span>
+                      <span className="font-mono text-sm">{showBonusInputs ? '−' : '+'}</span>
+                    </button>
+
+                    <div className={showBonusInputs ? 'block' : 'hidden sm:block'}>
                       <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                        Artist (Optional · Both = +1 🪙)
+                        Artist (Both = +1 🪙)
                       </label>
                       <input
                         type="text"
@@ -1014,13 +1342,13 @@ export default function VinylRush() {
                         value={guessArtist}
                         onChange={(e) => patchForm({ guessArtist: e.target.value })}
                         placeholder="e.g. Queen"
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-black/45 px-3.5 py-3 text-sm font-semibold text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-black/45 px-3.5 py-2.5 text-base font-semibold text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none sm:py-3 sm:text-sm"
                       />
                     </div>
 
-                    <div>
+                    <div className={showBonusInputs ? 'block' : 'hidden sm:block'}>
                       <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                        Song Title (Optional · Both = +1 🪙)
+                        Song Title (Both = +1 🪙)
                       </label>
                       <input
                         type="text"
@@ -1028,143 +1356,92 @@ export default function VinylRush() {
                         value={guessTitle}
                         onChange={(e) => patchForm({ guessTitle: e.target.value })}
                         placeholder="e.g. Bohemian Rhapsody"
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-black/45 px-3.5 py-3 text-sm font-semibold text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-black/45 px-3.5 py-2.5 text-base font-semibold text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none sm:py-3 sm:text-sm"
                       />
                     </div>
                   </div>
 
                   <button
                     type="submit"
-                    disabled={!validGuessYear || computedPreviewGap === null}
-                    className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-400 py-3.5 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_0_28px_rgba(236,72,153,0.4)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                    disabled={computedPreviewGap === null}
+                    className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-400 py-3.5 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_0_28px_rgba(236,72,153,0.4)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                   >
-                    Lock In Year {validGuessYear ? parsedYear : ''} →
+                    {computedPreviewGap === null
+                      ? 'Tap a Slot Above or Type a Year'
+                      : validGuessYear
+                        ? `Lock In Year ${parsedYear} →`
+                        : `Lock In Slot (${formatGapRange(activePlayer.timeline, computedPreviewGap)}) →`}
                   </button>
                 </form>
               ) : (
-                <div className="py-4 text-center">
+                <div className="py-3 text-center">
                   <p className="text-sm font-bold text-white">
                     {activePlayer?.name} is listening &amp; placing the track...
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Get ready — once they lock in, you&apos;ll have{' '}
-                    <strong className="text-amber-300">10 seconds</strong> to hit the Counter-Guess
-                    buzzer if you think they got the slot wrong!
+                    Stay ready — once they lock in, you have{' '}
+                    <strong className="text-amber-300">10 seconds</strong> to buzz in and steal if
+                    their slot looks wrong!
                   </p>
                 </div>
               )}
             </div>
           )}
 
-          {/* ===================== PHASE 2: 10-SECOND SYNCHRONIZED COUNTER-GUESS BUZZER ===================== */}
-          {game.phase === 'counter_window' && game.activeGuess && (
-            <div className="rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#271234]/95 to-[#120922]/95 p-5 text-center shadow-[0_0_45px_rgba(251,191,36,0.3)]">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="uppercase tracking-wider text-amber-300">
-                  ⚡ Counter-Guess Window
-                </span>
-                <span className="font-mono text-lg font-black text-white">
-                  {displayCounterSeconds.toFixed(1)}s
-                </span>
-              </div>
-
-              {/* Live Shrinking Neon Bar */}
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-black/50">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-rose-500 transition-all duration-100"
-                  style={{ width: `${Math.min(100, (displayCounterSeconds / COUNTER_WINDOW_SECONDS) * 100)}%` }}
-                />
-              </div>
-
-              <p className="mt-3 text-sm font-bold text-white">
-                {activePlayer?.name} placed it at{' '}
-                <span className="font-mono text-fuchsia-300">{game.activeGuess.year}</span> (
-                {formatGapRange(activePlayer.timeline, game.activeGuess.gapIndex)})
-              </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-                {canBuzzCounter ? (
-                  <button
-                    type="button"
-                    onClick={handleBuzzCounter}
-                    className="rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-400 px-6 py-3.5 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_0_32px_rgba(251,191,36,0.65)] transition hover:scale-[1.03] active:scale-95 cursor-pointer"
-                  >
-                    ⚡ BUZZ IN &amp; STEAL! (-1 🪙)
-                  </button>
-                ) : (
-                  <p className="text-xs font-semibold text-slate-300">
-                    {isOnlineMatch && online.uid === activePlayer?.id
-                      ? 'Rivals have 10 seconds to challenge your slot...'
-                      : 'Need at least 1 🪙 Token to counter-guess!'}
-                  </p>
-                )}
-
-                {(!isOnlineMatch || online.isHost) && (
-                  <button
-                    type="button"
-                    onClick={() => dispatchGame({ type: 'CLOSE_COUNTER_WINDOW' })}
-                    className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-300 hover:bg-white/10 cursor-pointer"
-                  >
-                    No Challenge · Reveal Now
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ===================== PHASE 3: CHALLENGER ENTERS COUNTER-GUESS YEAR ===================== */}
+          {/* ===================== PHASE 3: CHALLENGER ENTERS COUNTER-GUESS ===================== */}
           {game.phase === 'counter_input' && (
-            <div className="rounded-3xl border-2 border-amber-300/75 bg-[#1b0e2e]/95 p-5 shadow-2xl">
+            <div className="rounded-3xl border-2 border-amber-300/75 bg-[#1b0e2e]/95 p-4 shadow-2xl sm:p-5">
               {isMyCounterInput ? (
                 <form onSubmit={handleSubmitCounter} className="space-y-3">
                   <h3 className="text-sm font-black uppercase tracking-wider text-amber-300">
-                    ⚡ You Buzzed In First! Enter Your Counter-Guess Year
+                    ⚡ You Buzzed In First! Pick Your Counter Slot
                   </h3>
                   <p className="text-xs text-slate-300">
-                    Pick a year in a <strong>different gap</strong> than {activePlayer?.name}&apos;s{' '}
-                    <span className="font-mono text-fuchsia-300">
-                      ({formatGapRange(activePlayer.timeline, game.activeGuess.gapIndex)})
-                    </span>{' '}
-                    (or click another glowing gap on their timeline above).
+                    Tap any <strong>different + slot</strong> on {activePlayer?.name}&apos;s
+                    timeline above, or type a counter year below (exact year = +1 🪙!).
                   </p>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       type="number"
                       inputMode="numeric"
+                      pattern="[0-9]*"
                       min={1920}
                       max={2026}
-                      required
                       value={counterYear}
                       onChange={(e) =>
                         patchForm({ counterYear: e.target.value, counterGapOverride: null })
                       }
-                      placeholder="Counter year (e.g. 1998)"
+                      placeholder="Optional exact year (e.g. 1998)"
                       className="flex-1 rounded-xl border-2 border-amber-300/60 bg-black/50 px-3.5 py-2.5 font-mono text-lg font-black text-white focus:border-amber-300 focus:outline-none"
                     />
                     <button
                       type="submit"
-                      disabled={!validCounterYear || computedCounterGap === null || counterGapConflict}
-                      className="rounded-xl bg-gradient-to-r from-amber-300 to-fuchsia-400 px-6 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                      disabled={computedCounterGap === null || counterGapConflict}
+                      className="rounded-xl bg-gradient-to-r from-amber-300 to-fuchsia-400 px-6 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
-                      Lock Counter-Guess →
+                      {computedCounterGap !== null && !counterGapConflict
+                        ? validCounterYear
+                          ? `Lock Steal (${parsedCounterYear}) →`
+                          : `Lock Steal (${formatGapRange(activePlayer.timeline, computedCounterGap)}) →`
+                        : 'Tap a Slot or Type Year'}
                     </button>
                   </div>
                   {counterGapConflict && (
                     <p className="text-xs font-bold text-rose-300">
-                      That year lands in the same gap as {activePlayer?.name}! Pick a year in a
-                      different gap (or click another gap on the timeline).
+                      That lands in the same slot as {activePlayer?.name}! Pick a different slot on
+                      the timeline above.
                     </p>
                   )}
                 </form>
               ) : (
                 <p className="py-3 text-center text-sm font-bold text-amber-200">
-                  ⚡ {counterClaimer?.name} hit the buzzer first and is entering their counter-guess...
+                  ⚡ {counterClaimer?.name} hit the buzzer first and is placing their counter-guess...
                 </p>
               )}
             </div>
           )}
 
-          {/* Optional Inspected Rival Timeline */}
+          {/* Optional Inspected Rival Timeline (or own timeline when waiting) */}
           {inspectedPlayer && inspectedPlayer.id !== activePlayer?.id && (
             <TimelineBoard
               ownerName={inspectedPlayer.name}
@@ -1173,10 +1450,93 @@ export default function VinylRush() {
               winTarget={game.winTarget}
             />
           )}
+
+          {/* Compact Mobile Feed & Room Chat Toggle Bar */}
+          <div className="space-y-2 lg:hidden">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setMobilePanelTab((t) => (t === 'feed' ? 'closed' : 'feed'))}
+                className={`flex-1 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+                  mobilePanelTab === 'feed'
+                    ? 'border-cyan-400/60 bg-cyan-400/15 text-cyan-100'
+                    : 'border-white/10 bg-[#100a22]/85 text-slate-300'
+                }`}
+              >
+                📜 Turntable Feed
+              </button>
+              {isOnlineMatch && (
+                <button
+                  type="button"
+                  onClick={() => setMobilePanelTab((t) => (t === 'chat' ? 'closed' : 'chat'))}
+                  className={`flex-1 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+                    mobilePanelTab === 'chat'
+                      ? 'border-fuchsia-400/60 bg-fuchsia-500/15 text-fuchsia-100'
+                      : 'border-white/10 bg-[#100a22]/85 text-slate-300'
+                  }`}
+                >
+                  💬 Room Chat {online.chat.length > 0 ? `(${online.chat.length})` : ''}
+                </button>
+              )}
+            </div>
+
+            {mobilePanelTab === 'feed' && (
+              <div className="rounded-2xl border border-white/10 bg-[#100a22]/90 p-3.5 text-[11px]">
+                <div className="max-h-36 space-y-1 overflow-y-auto text-slate-300">
+                  {[...game.log].reverse().slice(0, 10).map((line, i) => (
+                    <p key={i} className="leading-snug">
+                      • {line}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {mobilePanelTab === 'chat' && isOnlineMatch && (
+              <div className="rounded-2xl border border-white/10 bg-[#100a22]/90 p-3.5 text-xs">
+                <div className="max-h-36 space-y-1 overflow-y-auto text-[11px]">
+                  {online.chat.length === 0 ? (
+                    <p className="text-slate-500">Drop a reaction or trash-talk a guess...</p>
+                  ) : (
+                    online.chat.map((m) => (
+                      <div key={m.id}>
+                        <span className="font-bold text-cyan-300">{m.name}: </span>
+                        <span className="text-slate-200">{m.text}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!chatInput.trim()) return;
+                    online.postChat(chatInput);
+                    setChatInput('');
+                  }}
+                  className="mt-2 flex gap-1.5"
+                >
+                  <input
+                    type="text"
+                    maxLength={220}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Chat..."
+                    className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-base text-white focus:border-cyan-400 focus:outline-none sm:text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-cyan-400 px-3.5 py-2 text-xs font-black text-slate-950 cursor-pointer"
+                  >
+                    Send
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Right Sidebar: Scoreboard + Spin Feed + Room Chat */}
-        <aside className="flex flex-col gap-3">
+        {/* Right Sidebar (Desktop): Scoreboard + Spin Feed + Room Chat */}
+        <aside className="hidden flex-col gap-3 lg:flex">
           {/* Player Standings */}
           <div className="rounded-3xl border border-white/10 bg-[#100a22]/90 p-4 backdrop-blur-md">
             <div className="flex items-center justify-between">
@@ -1186,48 +1546,46 @@ export default function VinylRush() {
               <span className="text-[10px] text-slate-400">Click to inspect timeline</span>
             </div>
             <div className="mt-2.5 space-y-2">
-              {[...game.players]
-                .sort((a, b) => b.timeline.length - a.timeline.length || b.tokens - a.tokens)
-                .map((pl) => {
-                  const pct = Math.min(100, Math.round((pl.timeline.length / game.winTarget) * 100));
-                  const isTurn = pl.id === activePlayer?.id && game.phase !== 'finished';
-                  return (
-                    <button
-                      key={pl.id}
-                      type="button"
-                      onClick={() =>
-                        setInspectedPlayerId((prev) => (prev === pl.id ? null : pl.id))
-                      }
-                      className={`w-full rounded-2xl border p-2.5 text-left text-xs transition cursor-pointer ${
-                        isTurn
-                          ? 'border-fuchsia-400/70 bg-fuchsia-500/15 shadow-[0_0_20px_rgba(236,72,153,0.18)]'
-                          : 'border-white/10 bg-black/30 hover:border-cyan-400/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-2 font-bold text-white">
-                          <span
-                            className="inline-block h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: pl.color }}
-                          />
-                          {pl.name}
-                        </span>
-                        <div className="flex items-center gap-2 font-mono text-[11px]">
-                          <span className="text-amber-300">🪙{pl.tokens}</span>
-                          <span className="font-black text-cyan-200">
-                            {pl.timeline.length}/{game.winTarget}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%`, backgroundColor: pl.color }}
+              {sortedPlayers.map((pl) => {
+                const pct = Math.min(100, Math.round((pl.timeline.length / game.winTarget) * 100));
+                const isTurn = pl.id === activePlayer?.id && game.phase !== 'finished';
+                return (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() =>
+                      setInspectedPlayerId((prev) => (prev === pl.id ? null : pl.id))
+                    }
+                    className={`w-full rounded-2xl border p-2.5 text-left text-xs transition cursor-pointer ${
+                      isTurn
+                        ? 'border-fuchsia-400/70 bg-fuchsia-500/15 shadow-[0_0_20px_rgba(236,72,153,0.18)]'
+                        : 'border-white/10 bg-black/30 hover:border-cyan-400/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-bold text-white">
+                        <span
+                          className="inline-block h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: pl.color }}
                         />
+                        {pl.name}
+                      </span>
+                      <div className="flex items-center gap-2 font-mono text-[11px]">
+                        <span className="text-amber-300">🪙{pl.tokens}</span>
+                        <span className="font-black text-cyan-200">
+                          {pl.timeline.length}/{game.winTarget}
+                        </span>
                       </div>
-                    </button>
-                  );
-                })}
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{ width: `${pct}%`, backgroundColor: pl.color }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

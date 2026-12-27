@@ -259,6 +259,246 @@ async function resolveSpotifyUri(track, token) {
   return item.uri;
 }
 
+export function isMobileBrowser() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+    return true;
+  }
+  // iPadOS 13+ reports Macintosh UA with touch points
+  if (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Lists active Spotify Connect devices (Host's phone Spotify app, Bluetooth/Sonos
+ * speaker, desktop Spotify app, etc.) so mobile browsers can control full-length
+ * Spotify playback without needing the desktop-only Web Playback SDK!
+ */
+export async function fetchSpotifyConnectDevices() {
+  const token = await getValidVinylSpotifyToken();
+  if (!token) return [];
+  const resp = await fetch('https://api.spotify.com/v1/me/player/devices', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!resp.ok) return [];
+  const data = await resp.json();
+  return (data?.devices || [])
+    .filter((d) => d?.id && !d.is_restricted)
+    .map((d) => ({
+      id: d.id,
+      name: d.name || 'Spotify Device',
+      type: d.type || 'Speaker',
+      isActive: Boolean(d.is_active),
+      volumePercent: d.volume_percent ?? 85,
+    }));
+}
+
+/**
+ * Creates a Spotify Connect remote controller for mobile phones (where Spotify's
+ * Web Playback SDK is unsupported) or for playing directly through a speaker/app!
+ */
+export async function createSpotifyConnectPlayer({ onReady, onState, onDevices, onError } = {}) {
+  const initialToken = await getValidVinylSpotifyToken();
+  if (!initialToken) throw new Error('Connect Spotify first.');
+
+  let selectedDeviceId = '';
+  let lastPositionMs = 0;
+  let lastDurationMs = 180000;
+  let isPaused = true;
+  let disposed = false;
+
+  const refreshDevices = async () => {
+    const devices = await fetchSpotifyConnectDevices();
+    if (disposed) return [];
+    if (!selectedDeviceId || !devices.some((d) => d.id === selectedDeviceId)) {
+      const preferred = devices.find((d) => d.isActive) || devices[0] || null;
+      selectedDeviceId = preferred?.id || '';
+    }
+    onDevices?.(devices, selectedDeviceId);
+    return devices;
+  };
+
+  await refreshDevices();
+  if (!disposed) {
+    onReady?.(selectedDeviceId || 'connect');
+  }
+
+  const syncPlaybackState = async () => {
+    if (disposed) return;
+    const token = await getValidVinylSpotifyToken();
+    if (!token) return;
+    try {
+      const resp = await fetch('https://api.spotify.com/v1/me/player', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (resp.status === 204 || !resp.ok) return;
+      const data = await resp.json();
+      if (disposed || !data) return;
+      lastPositionMs = data.progress_ms || 0;
+      lastDurationMs = data.item?.duration_ms || lastDurationMs;
+      isPaused = !data.is_playing;
+      if (data.device?.id && !selectedDeviceId) {
+        selectedDeviceId = data.device.id;
+      }
+      onState?.({
+        paused: isPaused,
+        positionMs: lastPositionMs,
+        durationMs: lastDurationMs,
+      });
+    } catch {
+      // ignore transient network glitches
+    }
+  };
+
+  const pollId = setInterval(() => {
+    if (!isPaused) syncPlaybackState();
+  }, 4500);
+
+  const ensureDeviceId = async () => {
+    if (selectedDeviceId) return selectedDeviceId;
+    const devices = await refreshDevices();
+    return devices.find((d) => d.isActive)?.id || devices[0]?.id || '';
+  };
+
+  return {
+    mode: 'connect',
+    getDeviceId: () => selectedDeviceId,
+    setDeviceId(id) {
+      selectedDeviceId = id || '';
+    },
+    refreshDevices,
+    async playTrack(track, startOffsetMs = 0) {
+      const token = await getValidVinylSpotifyToken();
+      if (!token) throw new Error('Spotify session expired. Reconnect.');
+
+      const uri = await resolveSpotifyUri(track, token);
+      if (!uri) throw new Error('Could not locate this track on Spotify.');
+
+      let targetId = await ensureDeviceId();
+      const query = targetId ? `?device_id=${encodeURIComponent(targetId)}` : '';
+      let resp = await fetch(`https://api.spotify.com/v1/me/player/play${query}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          uris: [uri],
+          position_ms: Math.max(0, Math.round(startOffsetMs)),
+        }),
+      });
+
+      if (resp.status === 404) {
+        const refreshed = await refreshDevices();
+        targetId = refreshed.find((d) => d.isActive)?.id || refreshed[0]?.id || '';
+        if (targetId) {
+          resp = await fetch(
+            `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(targetId)}`,
+            {
+              method: 'PUT',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                uris: [uri],
+                position_ms: Math.max(0, Math.round(startOffsetMs)),
+              }),
+            }
+          );
+        }
+      }
+
+      if (!resp.ok && resp.status !== 204) {
+        if (resp.status === 404) {
+          throw new Error(
+            'No active Spotify app found. Open Spotify on your phone once (tap Play/Pause), then tap Spin Track.'
+          );
+        }
+        throw new Error(`Spotify Connect playback failed (${resp.status}). Make sure Premium is active.`);
+      }
+
+      isPaused = false;
+      lastPositionMs = Math.max(0, Math.round(startOffsetMs));
+      onState?.({
+        paused: false,
+        positionMs: lastPositionMs,
+        durationMs: lastDurationMs,
+      });
+      setTimeout(syncPlaybackState, 900);
+    },
+    async togglePlay() {
+      if (isPaused) await this.resume();
+      else await this.pause();
+    },
+    async pause() {
+      const token = await getValidVinylSpotifyToken();
+      if (!token) return;
+      const query = selectedDeviceId ? `?device_id=${encodeURIComponent(selectedDeviceId)}` : '';
+      const resp = await fetch(`https://api.spotify.com/v1/me/player/pause${query}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok && resp.status !== 204 && resp.status !== 403) {
+        onError?.('Could not pause Spotify device.');
+      }
+      isPaused = true;
+      onState?.({ paused: true, positionMs: lastPositionMs, durationMs: lastDurationMs });
+    },
+    async resume() {
+      const token = await getValidVinylSpotifyToken();
+      if (!token) return;
+      const targetId = await ensureDeviceId();
+      const query = targetId ? `?device_id=${encodeURIComponent(targetId)}` : '';
+      const resp = await fetch(`https://api.spotify.com/v1/me/player/play${query}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok && resp.status !== 204) {
+        throw new Error('Could not resume Spotify device.');
+      }
+      isPaused = false;
+      onState?.({ paused: false, positionMs: lastPositionMs, durationMs: lastDurationMs });
+    },
+    async seekBy(deltaMs) {
+      const next = Math.max(
+        0,
+        Math.min(lastDurationMs > 1000 ? lastDurationMs - 1000 : lastPositionMs + deltaMs, lastPositionMs + deltaMs)
+      );
+      await this.seekTo(next);
+    },
+    async seekTo(ms) {
+      const token = await getValidVinylSpotifyToken();
+      if (!token) return;
+      const pos = Math.max(0, Math.round(ms));
+      const devPart = selectedDeviceId ? `&device_id=${encodeURIComponent(selectedDeviceId)}` : '';
+      await fetch(`https://api.spotify.com/v1/me/player/seek?position_ms=${pos}${devPart}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      lastPositionMs = pos;
+      onState?.({ paused: isPaused, positionMs: lastPositionMs, durationMs: lastDurationMs });
+    },
+    async setVolume(v) {
+      const token = await getValidVinylSpotifyToken();
+      if (!token) return;
+      const pct = Math.max(0, Math.min(100, Math.round(v * 100)));
+      const devPart = selectedDeviceId ? `&device_id=${encodeURIComponent(selectedDeviceId)}` : '';
+      await fetch(`https://api.spotify.com/v1/me/player/volume?volume_percent=${pct}${devPart}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    },
+    dispose() {
+      disposed = true;
+      clearInterval(pollId);
+    },
+  };
+}
+
 /**
  * Creates a managed Spotify Web Playback SDK turntable right inside the Vinyl Rush tab!
  */

@@ -220,12 +220,16 @@ export async function subscribeVRRoom(code, onUpdate, onError) {
   };
 }
 
-export async function startVROnlineGame(code, { seats, seed, winTarget, customDeck = null }) {
+export async function startVROnlineGame(
+  code,
+  { seats, seed, winTarget, customDeck = null, audioMode = 'speaker' }
+) {
   const { db, fb } = await getVROnlineClient();
   await fb.remove(fb.ref(db, `vr_rooms/${code}/log`));
   const payload = {
     seed,
     winTarget: Number(winTarget) || DEFAULT_WIN_TARGET,
+    audioMode: audioMode === 'remote' ? 'remote' : 'speaker',
     startedAt: Date.now(),
     seats,
   };

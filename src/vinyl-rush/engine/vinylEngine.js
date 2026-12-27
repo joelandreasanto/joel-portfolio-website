@@ -180,7 +180,8 @@ function resolveRound(state, counterGuess = null) {
   const guess = state.activeGuess;
 
   const activeGapValid = isGapValidForYear(activePl.timeline, guess.gapIndex, track.year);
-  const exactYearHit = Number(guess.year) === track.year;
+  const activeGapLabel = formatGapRange(activePl.timeline, guess.gapIndex);
+  const exactYearHit = guess.year !== null && guess.year !== undefined && Number(guess.year) === track.year;
   const bonusCheck = evaluateArtistTitleBonus(guess.artist, guess.title, track);
 
   let tokensEarnedActive = 0;
@@ -191,14 +192,19 @@ function resolveRound(state, counterGuess = null) {
   let challengerId = counterGuess?.playerId || state.counterClaimerId || null;
   let challengerGapValid = false;
   let challengerExactYear = false;
+  let counterGapLabel = null;
 
   if (counterGuess && challengerId) {
     // Challenger checks their counter-guess gap against the active player's timeline!
     // (Must be a different gap than the active player's guess.)
+    counterGapLabel = formatGapRange(activePl.timeline, counterGuess.gapIndex);
     challengerGapValid =
       counterGuess.gapIndex !== guess.gapIndex &&
       isGapValidForYear(activePl.timeline, counterGuess.gapIndex, track.year);
-    challengerExactYear = Number(counterGuess.year) === track.year;
+    challengerExactYear =
+      counterGuess.year !== null &&
+      counterGuess.year !== undefined &&
+      Number(counterGuess.year) === track.year;
     if (!activeGapValid && challengerGapValid) {
       stealSuccess = true;
     }
@@ -268,6 +274,7 @@ function resolveRound(state, counterGuess = null) {
       activePlayerId: activePl.id,
       activePlayerName: activePl.name,
       activeGuess: guess,
+      activeGapLabel,
       activeGapValid,
       exactYearHit,
       artistOk: bonusCheck.artistOk,
@@ -277,6 +284,7 @@ function resolveRound(state, counterGuess = null) {
       challengerId,
       challengerName: challengerPl?.name || null,
       counterGuess,
+      counterGapLabel,
       challengerGapValid,
       challengerExactYear,
       stealSuccess,
@@ -338,11 +346,21 @@ export function vinylReducer(state, action) {
       if (state.phase !== 'listening') return state;
       if (action.playerId && action.playerId !== activePl.id) return state;
 
-      const yearNum = Math.max(1900, Math.min(2030, Math.round(Number(action.year) || 2000)));
+      const hasExplicitYear =
+        action.year !== null &&
+        action.year !== undefined &&
+        action.year !== '' &&
+        Number.isFinite(Number(action.year));
+      const yearNum = hasExplicitYear
+        ? Math.max(1900, Math.min(2030, Math.round(Number(action.year))))
+        : null;
       const gapIndex =
         typeof action.gapIndex === 'number'
           ? Math.max(0, Math.min(activePl.timeline.length, action.gapIndex))
-          : getGapIndexForYear(activePl.timeline, yearNum);
+          : yearNum !== null
+            ? getGapIndexForYear(activePl.timeline, yearNum)
+            : null;
+      if (gapIndex === null) return state;
 
       const activeGuess = {
         playerId: activePl.id,
@@ -359,6 +377,7 @@ export function vinylReducer(state, action) {
       }
 
       const nowTs = Number(action.now) || Date.now();
+      const rangeStr = formatGapRange(activePl.timeline, gapIndex);
       return {
         ...state,
         seq: state.seq + 1,
@@ -369,7 +388,9 @@ export function vinylReducer(state, action) {
         counterWindowEndsAt: nowTs + 10000,
         log: [
           ...state.log.slice(-24),
-          `🎯 ${activePl.name} guessed ${yearNum} (${formatGapRange(activePl.timeline, gapIndex)}). 10s to Counter-Guess!`,
+          yearNum !== null
+            ? `🎯 ${activePl.name} guessed ${yearNum} (${rangeStr}). 10s to Counter-Guess!`
+            : `🎯 ${activePl.name} placed card in slot (${rangeStr}). 10s to Counter-Guess!`,
         ],
       };
     }
@@ -403,14 +424,23 @@ export function vinylReducer(state, action) {
       if (state.phase !== 'counter_input' || !state.counterClaimerId) return state;
       if (action.playerId && action.playerId !== state.counterClaimerId) return state;
 
-      const yearNum = Math.max(1900, Math.min(2030, Math.round(Number(action.year) || 2000)));
-      let gapIndex =
+      const hasExplicitYear =
+        action.year !== null &&
+        action.year !== undefined &&
+        action.year !== '' &&
+        Number.isFinite(Number(action.year));
+      const yearNum = hasExplicitYear
+        ? Math.max(1900, Math.min(2030, Math.round(Number(action.year))))
+        : null;
+      const gapIndex =
         typeof action.gapIndex === 'number'
           ? Math.max(0, Math.min(activePl.timeline.length, action.gapIndex))
-          : getGapIndexForYear(activePl.timeline, yearNum);
+          : yearNum !== null
+            ? getGapIndexForYear(activePl.timeline, yearNum)
+            : null;
 
       // Counter-guess MUST pick a DIFFERENT gap than the active player!
-      if (gapIndex === state.activeGuess.gapIndex) {
+      if (gapIndex === null || gapIndex === state.activeGuess.gapIndex) {
         return state;
       }
 

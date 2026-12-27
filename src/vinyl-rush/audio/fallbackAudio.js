@@ -84,28 +84,55 @@ class VinylAudioEngine {
 export const vinylSfx = new VinylAudioEngine();
 
 const previewCache = new Map();
+const pendingFetches = new Map();
+
+/**
+ * Synchronous cache check so mobile Safari / Chrome tap handlers can call
+ * `audio.play()` immediately inside a user gesture without losing activation!
+ */
+export function getCachedFallbackPreviewUrl(track) {
+  if (!track?.id) return null;
+  return previewCache.get(track.id) ?? null;
+}
 
 /**
  * Fetches an instant unauthenticated audio preview via Apple's public iTunes Search API.
- * Used cleanly as fallback when Host Spotify + Live Broadcast is not connected!
+ * Used cleanly as fallback when Host Spotify is not connected (or on mobile speaker mode!).
  */
 export async function fetchFallbackPreviewUrl(track) {
-  if (!track) return null;
+  if (!track?.id) return null;
   if (previewCache.has(track.id)) return previewCache.get(track.id);
+  if (pendingFetches.has(track.id)) return pendingFetches.get(track.id);
 
-  try {
-    const term = encodeURIComponent(`${track.title} ${track.artist}`);
-    const resp = await fetch(
-      `https://itunes.apple.com/search?term=${term}&media=music&entity=song&limit=5`
-    );
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    const results = data?.results || [];
-    const hit = results.find((r) => Boolean(r.previewUrl));
-    const url = hit?.previewUrl || null;
-    previewCache.set(track.id, url);
-    return url;
-  } catch {
-    return null;
-  }
+  const req = (async () => {
+    try {
+      const term = encodeURIComponent(`${track.title} ${track.artist}`);
+      const resp = await fetch(
+        `https://itunes.apple.com/search?term=${term}&media=music&entity=song&limit=5`
+      );
+      if (!resp.ok) return null;
+      const data = await resp.json();
+      const results = data?.results || [];
+      const hit = results.find((r) => Boolean(r.previewUrl));
+      const url = hit?.previewUrl || null;
+      if (url) previewCache.set(track.id, url);
+      return url;
+    } catch {
+      return null;
+    } finally {
+      pendingFetches.delete(track.id);
+    }
+  })();
+
+  pendingFetches.set(track.id, req);
+  return req;
+}
+
+/**
+ * Fire-and-forget warm-up so the Host's phone already has the preview URL ready
+ * before they tap "Spin Track".
+ */
+export function prefetchFallbackPreviewUrl(track) {
+  if (!track?.id || previewCache.has(track.id)) return;
+  fetchFallbackPreviewUrl(track).catch(() => {});
 }

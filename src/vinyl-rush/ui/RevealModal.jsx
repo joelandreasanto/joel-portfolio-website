@@ -15,9 +15,19 @@ export default function RevealModal({
   if (!resolution && !winnerPlayer) return null;
   const tr = resolution?.track;
 
+  const activeGuessText =
+    resolution?.activeGuess?.year !== null && resolution?.activeGuess?.year !== undefined
+      ? `${resolution.activeGuess.year}`
+      : resolution?.activeGapLabel || 'timeline slot';
+
+  const counterGuessText =
+    resolution?.counterGuess?.year !== null && resolution?.counterGuess?.year !== undefined
+      ? `${resolution.counterGuess.year}`
+      : resolution?.counterGapLabel || 'different slot';
+
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#06040f]/82 p-4 backdrop-blur-md">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border-2 border-fuchsia-400/55 bg-gradient-to-b from-[#1a0f35] via-[#110a24] to-[#0a0717] p-6 text-center shadow-[0_0_70px_rgba(236,72,153,0.35)]">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#06040f]/82 p-3.5 backdrop-blur-md sm:p-4">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl border-2 border-fuchsia-400/55 bg-gradient-to-b from-[#1a0f35] via-[#110a24] to-[#0a0717] p-5 text-center shadow-[0_0_70px_rgba(236,72,153,0.35)] sm:p-6">
         {winnerPlayer ? (
           <div className="mb-4 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-400/20 via-fuchsia-500/20 to-cyan-400/20 px-4 py-3">
             <div className="text-3xl">🏆💿</div>
@@ -60,13 +70,13 @@ export default function RevealModal({
 
             {/* Detailed Bonus & Guess Breakdown */}
             <div className="mt-3 space-y-1.5 text-left text-xs">
-              <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                 <span className="text-slate-300">
-                  {resolution.activePlayerName} guessed{' '}
-                  <strong className="font-mono text-white">{resolution.activeGuess.year}</strong>
+                  {resolution.activePlayerName} placed{' '}
+                  <strong className="font-mono text-white">{activeGuessText}</strong>
                 </span>
                 <span
-                  className={`font-bold ${
+                  className={`shrink-0 font-bold ${
                     resolution.activeGapValid ? 'text-emerald-300' : 'text-rose-300'
                   }`}
                 >
@@ -81,7 +91,7 @@ export default function RevealModal({
                 </div>
               )}
 
-              {(resolution.activeGuess.artist || resolution.activeGuess.title) && (
+              {(resolution.activeGuess?.artist || resolution.activeGuess?.title) && (
                 <div
                   className={`flex items-center justify-between rounded-xl border px-3 py-2 ${
                     resolution.bothArtistTitleOk
@@ -100,7 +110,7 @@ export default function RevealModal({
 
               {resolution.challengerName && resolution.counterGuess && (
                 <div
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 ${
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
                     resolution.stealSuccess
                       ? 'border-amber-300/60 bg-amber-400/20 text-amber-100'
                       : 'border-white/10 bg-white/5 text-slate-300'
@@ -108,9 +118,9 @@ export default function RevealModal({
                 >
                   <span>
                     ⚡ {resolution.challengerName} countered{' '}
-                    <strong className="font-mono">{resolution.counterGuess.year}</strong>
+                    <strong className="font-mono">{counterGuessText}</strong>
                   </span>
-                  <span className="font-bold">
+                  <span className="shrink-0 font-bold">
                     {resolution.stealSuccess
                       ? `STOLE CARD${resolution.challengerExactYear ? ' +1 Token' : ''}!`
                       : 'No Steal'}
@@ -129,7 +139,7 @@ export default function RevealModal({
                 <button
                   type="button"
                   onClick={onRematch}
-                  className="rounded-xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-400 px-5 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 cursor-pointer"
+                  className="rounded-xl bg-gradient-to-r from-fuchsia-500 via-pink-500 to-amber-400 px-5 py-3 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 cursor-pointer"
                 >
                   Spin Again (Rematch)
                 </button>
@@ -137,7 +147,7 @@ export default function RevealModal({
               <button
                 type="button"
                 onClick={onLeave}
-                className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/10 cursor-pointer"
+                className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-xs font-bold text-slate-200 hover:bg-white/10 cursor-pointer"
               >
                 Back to Lobby
               </button>
@@ -146,12 +156,14 @@ export default function RevealModal({
             <button
               type="button"
               onClick={onNextRound}
-              className="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg hover:brightness-110 cursor-pointer"
+              className="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300 py-3.5 text-xs font-black uppercase tracking-wider text-slate-950 shadow-lg hover:brightness-110 active:scale-[0.99] cursor-pointer"
             >
               Spin Next Vinyl →
             </button>
           ) : (
-            <p className="text-xs text-slate-400">Waiting for Host / active player to spin next vinyl...</p>
+            <p className="text-xs text-slate-400">
+              Waiting for Host / active player to spin next vinyl...
+            </p>
           )}
         </div>
       </div>

@@ -130,7 +130,7 @@ export function useVinylOnline() {
   );
 
   const startOnlineMatch = useCallback(
-    async ({ winTarget, customDeck = null } = {}) => {
+    async ({ winTarget, customDeck = null, audioMode = 'speaker' } = {}) => {
       if (!roomCode || !isHost) return;
       setError('');
       const seats = members.map((m) => ({
@@ -146,6 +146,7 @@ export function useVinylOnline() {
           seed,
           winTarget: winTarget || roomWinTarget,
           customDeck,
+          audioMode,
         });
       } catch (err) {
         setError(err?.message || 'Could not start match.');
@@ -208,6 +209,7 @@ export function useVinylOnline() {
     isHost,
     isPlaying,
     roomWinTarget,
+    gameAudioMode: rawGame?.audioMode || 'remote',
     gameState,
     playbackCmd: roomData?.playbackCmd || null,
     rtcLive: Boolean(roomData?.rtc?.live?.active),

@@ -25,6 +25,11 @@ import {
   isGapValidForYear,
   vinylReducer,
 } from '../engine/vinylEngine.js';
+import {
+  computeFormatBits,
+  computeReedSolomonEc,
+  encodeQrMatrix,
+} from '../ui/qrEncoder.js';
 
 // 1. Master track library hygiene
 assert.ok(VINYL_MASTER_DECK.length >= 200, `Expected >=200 curated tracks, got ${VINYL_MASTER_DECK.length}`);
@@ -138,6 +143,60 @@ assert.equal(st.lastResolution.stealSuccess, true);
 assert.equal(st.players[0].timeline.length, 3, 'Joel must receive the stolen card!');
 assert.equal(st.players[0].tokens, 4, 'Exact year on steal awards +1 token');
 assert.equal(st.players[1].timeline.length, 1, 'Alex must NOT receive the card');
+
+// 5b. Mobile tap-to-place slot-only guesses & counter-guesses (year: null, gapIndex only!)
+let tapSt = createVinylGame({
+  seed: 99,
+  winTarget: 6,
+  players: [
+    { id: 'p0', name: 'Joel', color: '#EC4899' },
+    { id: 'p1', name: 'Sam', color: '#22D3EE' },
+  ],
+});
+tapSt.players[0].timeline = [{ id: 's0', year: 1990, artist: 'A', title: 'B', isStarter: true }];
+tapSt.currentTrack = queenTrack; // 1975
+tapSt = vinylReducer(tapSt, {
+  type: 'SUBMIT_GUESS',
+  playerId: 'p0',
+  year: null,
+  gapIndex: 1, // wrong slot (After 1990)
+  now: 3000,
+});
+assert.equal(tapSt.phase, 'counter_window');
+assert.equal(tapSt.activeGuess.year, null);
+tapSt = vinylReducer(tapSt, { type: 'CLAIM_COUNTER', playerId: 'p1' });
+tapSt = vinylReducer(tapSt, {
+  type: 'SUBMIT_COUNTER',
+  playerId: 'p1',
+  year: null,
+  gapIndex: 0, // right slot (Before 1990) via tap!
+});
+assert.equal(tapSt.phase, 'reveal');
+assert.equal(tapSt.lastResolution.stealSuccess, true);
+assert.equal(tapSt.lastResolution.exactYearHit, false);
+assert.equal(tapSt.lastResolution.challengerExactYear, false);
+assert.equal(tapSt.lastResolution.activeGapLabel, 'After 1990');
+assert.equal(tapSt.lastResolution.counterGapLabel, 'Before 1990');
+
+// 5c. ISO/IEC 18004 QR Code Encoder verification (BCH format strings, RS ECC, matrix structure)
+// Standard ISO 18004 Table C.1 EC Level L format strings for masks 0..7
+const EXPECTED_ISO_L_FORMATS = [0x77c4, 0x72f3, 0x7daa, 0x789d, 0x662f, 0x6318, 0x6c41, 0x6976];
+for (let m = 0; m < 8; m += 1) {
+  assert.equal(computeFormatBits(m), EXPECTED_ISO_L_FORMATS[m], `QR format bit mismatch for mask ${m}`);
+}
+// Standard ISO 18004 Annex I Version 1-M test vector ("01234567" -> 16 data codewords, 10 EC codewords)
+const rsTestData = [
+  0x10, 0x20, 0x0c, 0x56, 0x61, 0x80, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11,
+];
+const rsExpected = [0xa5, 0x24, 0xd4, 0xc1, 0xed, 0x36, 0xc7, 0x87, 0x2c, 0x55];
+assert.deepEqual(computeReedSolomonEc(rsTestData, 10), rsExpected, 'Reed-Solomon ECC must match ISO 18004 Annex I');
+
+const inviteMatrix = encodeQrMatrix('https://joelsanto.ch/?room=K7X2P#vinyl-rush');
+assert.ok(inviteMatrix && inviteMatrix.length === 29, '44-byte invite URL should encode to Version 3 (29x29)');
+assert.equal(inviteMatrix[0][0], 1, 'Top-left finder corner must be dark');
+assert.equal(inviteMatrix[0][6], 1);
+assert.equal(inviteMatrix[3][3], 1, 'Top-left finder center must be dark');
+assert.equal(inviteMatrix[4 * 3 + 9][8], 1, 'Dark module must be set');
 
 // 6. Simulate 30 full matches across every custom win target (6, 8, 10, 12, 15, 20)!
 for (let m = 0; m < 30; m += 1) {

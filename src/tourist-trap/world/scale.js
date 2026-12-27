@@ -82,7 +82,8 @@ export const REAL_HEIGHT = {
   'isla-del-sol': { m: 200, nature: true, spread: 1.6 },
   'lake-louise': { m: 36 }, // Fairmont Chateau Lake Louise & boathouse framing permanent Lake Louise & Victoria Glacier
   yellowstone: { m: 46 }, // Old Faithful & erupting geysers above Grand Prismatic Spring
-  'niagara-falls': { m: 68, nature: true, spread: 1.65 }, // Horseshoe Falls curved gorge & mist plume
+  'empire-state': { m: 381 }, // Empire State Building (381 m roof, 443 m spire tip)
+  'niagara-falls': { m: 68, nature: true, spread: 1.65 }, // retired legacy fallback
   yosemite: { m: 42 }, // retired legacy save fallback
   'grand-canyon': { m: 340, nature: true, spread: 1.55 }, // Stratified Colorado Plateau gorge & Desert View Watchtower
   'golden-gate': { m: 227 },

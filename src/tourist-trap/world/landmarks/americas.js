@@ -604,6 +604,57 @@ export const AMERICAS = {
     k.box(0.022, 0.012, 0.04, copper, 0.028, 0, -0.06, { parent: fig });
     k.cyl(0.05, 0.006, copperDark, 0, 0, -0.01, { parent: fig, seg: 16, open: false });
   },
+
+  /**
+   * Patch 10: Empire State Building (true proportions: 381 m roof, 443 m antenna tip).
+   * Five-storey Manhattan granite podium, iconic stepped Indiana limestone Art Deco setbacks,
+   * brushed-aluminum vertical mullions, backlit warm windows, illuminated 86th/102nd-floor
+   * mooring mast crown & tapered broadcast spire with red aviation beacon.
+   */
+  'empire-state'(k, ctx) {
+    // Normalise roof at y = 1.0 (381 m); antenna tip reaches y = 1.163 (443 m).
+    k.root.userData.refHeight = 1.0;
+    const lime = stone([214, 206, 192]);
+    const limeDark = stone([178, 170, 156]);
+    const granite = stone([122, 118, 114]);
+    const steelMat = paint(0xcad2da, 0.28, 0.65);
+    const winTall = litWindows(0xd5cec0, 10, 16);
+    const winMid = litWindows(0xd5cec0, 8, 8);
+    const crownGlow = nightGlow(0xd8d0c0, { base: 0.25, peak: 1.45, color: 0xffe4a8 });
+
+    // Clean Midtown plaza base + 5-storey Manhattan podium filling the full block (129 m × 60 m).
+    k.box(0.42, 0.015, 0.26, granite, 0, 0, 0);
+    k.box(0.36, 0.065, 0.2, limeDark, 0, 0.015, 0);
+    // Flanking lower wings (floors 6–21) + recessed Fifth Avenue entrance court.
+    k.box(0.32, 0.145, 0.175, winMid, 0, 0.08, 0);
+    k.box(0.28, 0.045, 0.16, lime, 0, 0.225, 0);
+    // Main soaring central Art Deco shaft (floors 25–72) with stepped shoulder wings.
+    k.box(0.185, 0.48, 0.132, winTall, 0, 0.24, 0);
+    for (const sx of [-1, 1]) {
+      k.box(0.045, 0.36, 0.105, winMid, sx * 0.105, 0.24, 0);
+      k.box(0.025, 0.18, 0.085, lime, sx * 0.125, 0.24, 0);
+    }
+    // Brushed-aluminum vertical Art Deco piers running up the central shaft.
+    for (const sx of [-0.072, -0.024, 0.024, 0.072]) {
+      for (const sz of [-0.067, 0.067]) k.box(0.008, 0.56, 0.006, steelMat, sx, 0.22, sz);
+    }
+    // Upper setbacks (floors 72–86: iconic Art Deco stepped crown).
+    k.box(0.145, 0.09, 0.106, winMid, 0, 0.72, 0);
+    k.box(0.112, 0.075, 0.086, crownGlow, 0, 0.81, 0);
+    // 86th-floor observatory terrace rim.
+    k.box(0.122, 0.014, 0.094, lime, 0, 0.885, 0);
+    // Cylindrical/octagonal Art Deco mooring mast (floors 86–102) with vertical silver fins.
+    k.cyl(0.038, 0.105, crownGlow, 0, 0.895, 0, { rt: 0.032, seg: 12 });
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      k.box(0.006, 0.1, 0.012, steelMat, Math.cos(a) * 0.036, 0.895, Math.sin(a) * 0.036, { ry: -a });
+    }
+    // 102nd-floor observation lantern dome + tapered broadcast antenna mast (to 443 m).
+    k.dome(0.032, steelMat, 0, 1.0, 0, { sy: 0.7, seg: 14 });
+    k.cyl(0.01, 0.07, steelMat, 0, 1.02, 0, { rt: 0.005, seg: 8 });
+    k.cyl(0.0045, 0.085, steelMat, 0, 1.09, 0, { rt: 0.002, seg: 8 });
+    ctx.anchors.beacons.push({ position: ctx.toWorld(0, 1.178, 0), color: 0xff3b30, blink: true });
+  },
 };
 
 /** Patch 4B: nothing to release any more (the glacier lakes are heightmap wonders); kept for createLandmarks. */

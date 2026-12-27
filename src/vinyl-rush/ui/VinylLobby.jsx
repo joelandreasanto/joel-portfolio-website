@@ -502,6 +502,21 @@ export default function VinylLobby({
                   {spotifyError}
                 </p>
               )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-slate-400">
+                <span>
+                  Client ID stays saved locally in this browser once pasted (only needed again on a
+                  new browser/device).
+                </span>
+                <a
+                  href="https://developer.spotify.com/dashboard"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-200 transition hover:border-emerald-300 hover:bg-emerald-500/20 hover:text-white"
+                >
+                  Spotify Developer Dashboard ↗
+                </a>
+              </div>
             </div>
           )}
         </div>

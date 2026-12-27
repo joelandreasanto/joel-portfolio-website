@@ -113,8 +113,8 @@ const MOON_FRAGMENT = /* glsl */ `
 
 const setLinear = (target, rgb) => target.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 const MOON_COLOR = new THREE.Color(0.62, 0.72, 1);
-/** Moon radius at its 1000-unit distance: keeps the exact 2.5° apparent size across the expanded horizon. */
-const MOON_RADIUS = 21.7;
+/** Moon radius at its 860-unit distance: keeps the exact 2.5° apparent size across the expanded horizon. */
+const MOON_RADIUS = 18.6;
 
 /**
  * @param {THREE.Scene} scene
@@ -122,7 +122,7 @@ const MOON_RADIUS = 21.7;
  * @param {{shadowMapSize?:number}} [options]
  */
 export function createSky(scene, layout, { shadowMapSize = 4096 } = {}) {
-  const skyRadius = 1350;
+  const skyRadius = 1150;
   const group = new THREE.Group();
   group.name = 'sky';
 
@@ -178,7 +178,7 @@ export function createSky(scene, layout, { shadowMapSize = 4096 } = {}) {
   // Moon: cratered, bump-shaded, phase-lit, with a soft halo. Patch 4B: about half its old size
   // (2.5° across instead of 5°, still larger than the real 0.5° so its craters read on screen),
   // the halo shrunk with it, and gentler bump shading to suit the smaller disc.
-  const moonDistance = 1000;
+  const moonDistance = 860;
   const moonRadius = MOON_RADIUS;
   const maps = moonMaps();
   const moon = new THREE.Mesh(

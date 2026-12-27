@@ -1,31 +1,29 @@
 /* ============================================================================
-   TOURIST TRAP — THE OUTER TERRAIN (Patch 10)
+   TOURIST TRAP — THE OUTER TERRAIN (Patch 9)
    One continuous height & colour function from the board edge out to the
-   expanded 620-unit 360° continent horizon:
+   expanded 560-unit 360° continent horizon:
 
-   • Zones 1–2 (o < 24): strictly flat & level around the entire board, all
-     corners, airports and special props.
-   • Natural rolling midgrounds & sculpted continents:
-       Africa          Sleek wind-sculpted Sahara erg sand dunes (13–20u tall,
-                       smooth knife-crested curves, never flat and never spiky)
-                       + seamless gradient open-front Namib / Deadvlei pocket
-                       at matching dune height -> wide rolling Serengeti Savanna
-                       with granite kopjes -> giant far-back Mount Kilimanjaro.
-       Asia            Tall dramatic Guilin karst spires concentrated on the
-                       left flank toward Africa, tapering cleanly toward the
-                       center so huge far-back Mount Fuji towers unobstructed.
-       Oceania         Red Centre Outback around Uluru & Kata Tjuta -> curved
-                       golden-white coastline & glowing turquoise Great Barrier
-                       Reef shelves -> deep Pacific Ocean with sculpted South
-                       Pacific volcanic islands & coral atolls.
-       South America   Unbroken emerald Amazon Rainforest & broad meandering
-                       river -> snow-capped Andes Cordillera & Fitz Roy.
-       North America   Stepped red-rock canyon buttes on the left transitioning
-                       into rolling Tannen/spruce foothills -> authentic narrow
-                       ribbon-lake Lake Louise & Victoria Glacier.
-       Europe          Natural rolling agricultural hills & patchwork valleys
-                       starting gently from o = 38 -> walled hilltop town ->
-                       Alps & high-resolution Matterhorn.
+   • Zones 1–2 (o < 24): strictly flat & level around the board, corners,
+     airports and special props so zero buildings are ever swallowed.
+   • Rich midgrounds (o = 30..200) between the Hero Stage & far mountains:
+       Africa          Smooth wind-sculpted golden Sahara erg dunes (C∞
+                       skewed-sine ridges, zero jagged triangles) + an
+                       open-front permanent Namib / Deadvlei amphitheater on
+                       the border flank -> wide rolling Serengeti Savanna
+                       (o = 190..360) -> far-back Mount Kilimanjaro.
+       Asia            Emerald terraced valleys & prominent steep Guilin karst
+                       spires (36–58u tall) -> far-back Mount Fuji.
+       Oceania         Warm red Outback with generous space round Uluru & Kata
+                       Tjuta -> golden coastal beachfront & turquoise shallow
+                       reef lagoon -> vast Pacific Ocean & volcanic islands.
+       South America   Unbroken emerald Amazon Basin with a broad meandering
+                       Amazon River (o = 58..340) -> snow-capped Andes & Fitz Roy.
+       North America   Red-soil mesas & northern spruce/fir woods crossed by a
+                       scenic Rockies highway -> permanent Lake Louise &
+                       Victoria Glacier.
+       Europe          Patchwork meadow fields & hedgerows starting right from
+                       o = 30, country lane & cottages, hilltop town -> Alps &
+                       high-resolution Matterhorn.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -64,58 +62,56 @@ export const BIOME_TINTS = {
   zone_asia: '#7e9c5a',
   zone_oceania: '#a4794f',
   zone_southAmerica: '#427636',
-  zone_northAmerica: '#677e4d',
-  zone_europe: '#82a25b',
+  zone_northAmerica: '#6e8450',
+  zone_europe: '#86a560',
 };
 
 const C = (hex) => new THREE.Color(hex);
 const PALETTE = {
-  sand: C('#e2bc7d'),
-  sandLight: C('#f2d6a0'),
-  sandDark: C('#b88749'),
-  namib: C('#d4753d'),
-  namibLight: C('#e69458'),
-  namibDark: C('#a04c24'),
-  clayPan: C('#f0e9d8'),
-  clayCrack: C('#d8ceb6'),
-  savanna: C('#c4ad5d'),
-  savannaGreen: C('#839646'),
-  savannaDry: C('#b29b54'),
-  kopje: C('#7d7569'),
+  sand: C('#e0ba7c'),
+  sandLight: C('#eed19c'),
+  sandDark: C('#bd9055'),
+  namib: C('#d46b34'),
+  namibLight: C('#e5894f'),
+  namibDark: C('#99421e'),
+  clayPan: C('#efe8d6'),
+  clayCrack: C('#d8cdb4'),
+  savanna: C('#c3ac5e'),
+  savannaGreen: C('#869948'),
+  kopje: C('#7f776c'),
   mesa: C('#a8643c'),
   mesaBand: C('#c98a55'),
-  terrace: C('#689647'),
-  terraceLight: C('#8fb25f'),
+  terrace: C('#699748'),
+  terraceLight: C('#90b360'),
   karst: C('#748070'),
-  karstGreen: C('#3b6b37'),
-  seabed: C('#195266'),
-  reefDeep: C('#2598a6'),
-  reefShallow: C('#57d4cb'),
-  beach: C('#efe2bd'),
-  island: C('#397e35'),
+  karstGreen: C('#3c6c38'),
+  seabed: C('#1c5567'),
+  reef: C('#3cc1bd'),
+  beach: C('#eadbb0'),
+  island: C('#3c7f37'),
   outback: C('#bc5830'),
-  outbackLight: C('#d07344'),
-  outbackRock: C('#873b1f'),
-  canopy: C('#225021'),
-  canopyLight: C('#377230'),
+  outbackLight: C('#cf7243'),
+  outbackRock: C('#883b1f'),
+  canopy: C('#235122'),
+  canopyLight: C('#387431'),
   riverbank: C('#756e48'),
   andes: C('#68635a'),
   andesDark: C('#494540'),
-  redSoil: C('#b65e36'),
+  redSoil: C('#b86038'),
   redRockBand: C('#d48454'),
-  pineForest: C('#27452b'),
+  pineForest: C('#28462c'),
   rock: C('#67655f'),
-  fieldA: C('#749e49'),
-  fieldB: C('#8faa58'),
-  fieldC: C('#b4ae69'),
-  hedgerow: C('#456d32'),
+  fieldA: C('#78a14c'),
+  fieldB: C('#92ad5b'),
+  fieldC: C('#b2ad68'),
+  hedgerow: C('#4a7235'),
   snow: C('#f0f4f8'),
 };
 
 /** Snow lines for background mountain cordilleras. */
-const SNOW_LINE = { africa: 999, asia: 60, oceania: 999, southAmerica: 62, northAmerica: 48, europe: 45 };
+const SNOW_LINE = { africa: 999, asia: 58, oceania: 999, southAmerica: 60, northAmerica: 48, europe: 44 };
 /** Height of the hill the European walled town stands on. */
-export const TOWN_HILL = 9.5;
+export const TOWN_HILL = 9;
 
 /**
  * @param {object} board engine board (sideZones, tiles)
@@ -139,7 +135,7 @@ export function createTerrain(board, layout) {
       mix.g += tints[t.index].g / own.length;
       mix.b += tints[t.index].b / own.length;
     });
-    return c.lerp(mix, 0.22);
+    return c.lerp(mix, 0.25);
   });
 
   /** Hilltop towns on the European horizon (one per Europe side). */
@@ -147,62 +143,34 @@ export function createTerrain(board, layout) {
   zones.forEach((zone, k) => {
     if (zone !== 'europe') return;
     const a = centres[k] + order * halfSide * 0.28;
-    const r = BOARD_APOTHEM + ZONES.horizon + 68;
+    const r = BOARD_APOTHEM + ZONES.horizon + 64;
     towns.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, angle: a });
   });
 
   /**
-   * Permanent Namib / Deadvlei pocket on Africa's border flank:
-   * Proportional to the surrounding Sahara erg dunes (15–19u), open front sightline
-   * toward the board, wide seamless color gradient into Sahara gold, and strict pan
-   * bounds so dead camelthorns stand ONLY on the flat white clay floor (zero trees on dunes!).
+   * Permanent Namib / Deadvlei amphitheater on Africa's border flank:
+   * Open front sightline facing the board so the bright white clay pan and
+   * ~46 blackened camelthorn trees are completely unobstructed, framed by tall
+   * smooth terracotta-orange Namib dunes curving around the BACK & SIDES.
    */
   const deadvleis = [];
   zones.forEach((zone, k) => {
     if (zone !== 'africa') return;
     const a = centres[k] - order * halfSide * 0.56;
-    const r = BOARD_APOTHEM + 136;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    // Pan center is shifted slightly forward (-0.08 * outerR) toward the open front.
-    const outerR = 58;
-    const panShift = -0.08 * outerR;
+    const r = BOARD_APOTHEM + 132;
     deadvleis.push({
       side: k,
       x: Math.sin(a) * r,
       z: Math.cos(a) * r,
-      panX: Math.sin(a) * (r + panShift),
-      panZ: Math.cos(a) * (r + panShift),
       angle: a,
-      ca,
-      sa,
-      panRx: 0.34 * outerR,
-      panRz: 0.28 * outerR,
-      outerR,
+      ca: Math.cos(a),
+      sa: Math.sin(a),
+      panR: 20,
+      outerR: 56,
     });
   });
 
-  /** Hand-crafted South Pacific volcanic islands & coral atolls on Oceania's ocean flank. */
-  const pacificIslands = [];
-  zones.forEach((zone, k) => {
-    if (zone !== 'oceania') return;
-    const specs = [
-      // [offsetF across Oceania side, o outside board, baseR, peakH, atoll]
-      [0.34, 210, 26, 17, false],
-      [0.64, 275, 34, 24, false],
-      [0.14, 330, 28, 16, true],
-      [0.54, 395, 38, 28, false],
-      [-0.12, 415, 32, 20, true],
-      [0.78, 195, 22, 13, true],
-    ];
-    for (const [offF, o, rad, h, atoll] of specs) {
-      const a = centres[k] + order * halfSide * offF;
-      const r = BOARD_APOTHEM + o;
-      pacificIslands.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, rad, h, atoll });
-    }
-  });
-
-  /** Permanent continent horizon icons (dedicated 124×124 meshes built in horizonPeaks.js). */
+  /** Permanent continent horizon icons (high-res meshes built in terrain/horizonPeaks.js). */
   const icons = [];
   zones.forEach((zone, k) => {
     const spec = CONTINENT_HORIZON_ICONS[zone];
@@ -214,7 +182,7 @@ export function createTerrain(board, layout) {
     icons.push({ ...spec, zone, side: k, x: sa * r, z: ca * r, angle: a, ca, sa });
   });
 
-  /** Footprint weight (0..1) of any permanent horizon peak so background ridges yield beneath it. */
+  /** Footprint weight (0..1) of any permanent horizon peak so background hills yield cleanly beneath it. */
   const iconWeight = (x, z) => {
     let best = 0;
     for (const ic of icons) {
@@ -230,38 +198,33 @@ export function createTerrain(board, layout) {
     return best;
   };
 
-  /** Evaluates the permanent open-front Namib / Deadvlei pocket with smooth wide Sahara gradient. */
+  /**
+   * Evaluates the permanent open-front Namib / Deadvlei amphitheater on Africa's flank.
+   * Local coords: u tangent, v radial outward (+v behind pan, -v toward board = OPEN!).
+   */
   function sampleDeadvlei(x, z) {
     let best = null;
     for (const dv of deadvleis) {
       const dx = x - dv.x;
       const dz = z - dv.z;
       const d = Math.hypot(dx, dz);
-      if (d > dv.outerR * 1.25) continue;
+      if (d > dv.outerR) continue;
       const u = (dx * dv.ca - dz * dv.sa) / dv.outerR;
       const v = (dx * dv.sa + dz * dv.ca) / dv.outerR;
-      const panD = Math.hypot(u / 0.34, (v + 0.08) / 0.28);
-      const geomBlend = 1 - smoothstep(d, dv.outerR * 0.62, dv.outerR);
-      // Wide gentle color gradient so Namib orange melts seamlessly through amber into golden Sahara!
-      const colorBlend = 1 - smoothstep(d, dv.outerR * 0.36, dv.outerR * 1.22);
-      const openFront = smoothstep(v, -0.32, 0.16);
-      const sideFlanks = smoothstep(Math.abs(u), 0.36, 0.56) * smoothstep(v, -0.52, -0.08);
-      const amphitheater = Math.max(openFront, sideFlanks * 0.8);
-      const ringD = Math.abs(panD - 1.65);
-      const swell = 0.76 + 0.24 * Math.sin(u * 4.8 + v * 3.2 + fbm2(u * 3, v * 3, 1, { seed: 133, octaves: 2 }) * 2.0);
-      // Proportional height (16–18u) matching the surrounding Sahara erg dunes!
-      const duneH = Math.exp(-((ringD / 0.66) ** 2)) * 16.5 * swell * amphitheater * smoothstep(panD, 1.0, 1.42);
-      const isPan = 1 - smoothstep(panD, 0.84, 1.02);
-      best = { h: duneH, isPan, geomBlend, colorBlend, panD };
+      const panD = Math.hypot(u / 0.36, (v + 0.08) / 0.3);
+      const blend = 1 - smoothstep(d, dv.outerR * 0.64, dv.outerR);
+      // Open front: dunes curve smoothly around the BACK (v > 0) and SIDES (|u| > 0.36), never blocking the front!
+      const openFront = smoothstep(v, -0.32, 0.14);
+      const sideFlanks = smoothstep(Math.abs(u), 0.34, 0.54) * smoothstep(v, -0.58, -0.1);
+      const amphitheater = Math.max(openFront, sideFlanks * 0.85);
+      const ringD = Math.abs(panD - 1.62);
+      // Smooth wind-swept Namib dunes (smooth sine-warped bell, zero jagged peaks).
+      const swell = 0.72 + 0.28 * Math.sin(u * 5.2 + v * 3.4 + fbm2(u * 3, v * 3, 1, { seed: 133, octaves: 2 }) * 2.2);
+      const duneH = Math.exp(-((ringD / 0.68) ** 2)) * 16.5 * swell * amphitheater * smoothstep(panD, 0.96, 1.38);
+      const isPan = 1 - smoothstep(panD, 0.86, 1.06);
+      best = { h: duneH, isPan, blend, panD };
     }
     return best;
-  }
-
-  /** Strict helper: true ONLY inside the flat white Deadvlei clay floor (zero dead trees on dunes!). */
-  function isDeadvleiPan(x, z) {
-    const dv = sampleDeadvlei(x, z);
-    if (!dv || dv.panD > 0.78) return false;
-    return groundAt(x, z) < 0.65;
   }
 
   /** High-detail mountain cordillera: broad massifs with crisp multi-octave ridged crests & arêtes. */
@@ -274,48 +237,20 @@ export function createTerrain(board, layout) {
   };
 
   /**
-   * Patch 10: TRUE Wind-Sculpted Sahara Erg Dunes!
-   * Smooth, sinuous S-curved sand ridges with sleek knife-crested curves (NOT flat mush and NOT
-   * spiky mountain triangles): combines a smooth rounded-abs ridgeline (`1 - sqrt(sin² + 0.05)`)
-   * skewed gently in phase for an authentic windward ramp + shaded slip face!
+   * Patch 9: TRUE smooth wind-sculpted Sahara sand dunes!
+   * Uses a C∞ continuous skewed-sine waveform (gentle rounded windward backs and sleek curved
+   * slip faces — zero discontinuous sawtooth cliffs, so dunes never look like spiky mountains).
    */
   const dunes = (x, z) => {
-    const warp = fbm2(x, z, 68, { seed: 41, octaves: 2 }) * 2.8;
-    const ph1 = (x * 0.62 + z * 0.78) / 13.5 + warp;
-    const s1 = Math.sin(ph1 + 0.52 * Math.sin(ph1));
-    const ridge1 = 1 - Math.sqrt(s1 * s1 + 0.055);
-    const ph2 = (x * -0.44 + z * 0.9) / 19.5 + warp * 0.6;
-    const s2 = Math.sin(ph2 + 0.42 * Math.sin(ph2));
-    const ridge2 = 1 - Math.sqrt(s2 * s2 + 0.08);
-    const amp = 0.55 + 0.45 * fbm2(x, z, 62, { seed: 43, octaves: 2 });
-    return Math.max(0, ridge1 * 0.74 + ridge2 * 0.26) ** 1.1 * amp;
+    const warp = fbm2(x, z, 78, { seed: 41, octaves: 2 }) * 2.6;
+    const ph1 = (x * 0.6 + z * 0.8) / 11.5 + warp;
+    // Skewed sine creates an asymmetric smooth dune crest (gentle ramp -> smooth slip face).
+    const w1 = 0.5 + 0.5 * Math.sin(ph1 + 0.58 * Math.sin(ph1));
+    const ph2 = (x * -0.42 + z * 0.91) / 16.5 + warp * 0.65;
+    const w2 = 0.5 + 0.5 * Math.sin(ph2 + 0.45 * Math.sin(ph2));
+    const amp = 0.52 + 0.48 * fbm2(x, z, 68, { seed: 43, octaves: 2 });
+    return (w1 * 0.68 + w2 * 0.32) ** 1.15 * amp;
   };
-
-  /** Hand-crafted South Pacific volcanic islands & coral atolls (Oceania). */
-  function samplePacificIslands(x, z) {
-    let h = 0;
-    let reef = 0;
-    for (const isl of pacificIslands) {
-      const d = Math.hypot(x - isl.x, z - isl.z) / isl.rad;
-      if (d > 1.85) continue;
-      // Glowing turquoise coral reef shelf ringing every island & atoll!
-      reef = Math.max(reef, 1 - smoothstep(d, 0.95, 1.75));
-      if (d < 1.15) {
-        const jag = 0.85 + 0.25 * fbm2(x, z, isl.rad * 0.45, { seed: 99, octaves: 3 });
-        if (isl.atoll) {
-          // Horseshoe coral atoll ring around a turquoise central lagoon.
-          const ring = Math.exp(-(((d - 0.62) / 0.24) ** 2)) * isl.h * 0.45 * jag;
-          const peak = d < 0.34 ? isl.h * 0.72 * (1 - d / 0.34) ** 1.15 * jag : 0;
-          h = Math.max(h, ring, peak);
-        } else {
-          // Steep lush Bora-Bora / Tahiti style volcanic island rising cleanly from white beach.
-          const peak = isl.h * Math.max(0, 1 - d / 1.05) ** 1.22 * jag;
-          h = Math.max(h, peak);
-        }
-      }
-    }
-    return { h, reef };
-  }
 
   function sideWeights(phi) {
     const w = new Float32Array(sides);
@@ -332,80 +267,73 @@ export function createTerrain(board, layout) {
   /* ---- continent landscapes: height (above near ground) per side ---- */
   const LAND = {
     africa(p) {
-      // Patch 10: Real sculptural Sahara Erg dunes (o < 205) -> wide golden Serengeti Savanna
-      // (o = 200..410) with granite kopje rock outcrops & subtle dry riverbed -> giant Kilimanjaro!
-      const savanna = smoothstep(p.o, ZONES.deepBack - 6, ZONES.horizon + 54);
-      const duneMask = (1 - savanna * 0.94) * smoothstep(p.o, ZONES.deepBack - 55, ZONES.deepBack + 8);
-      const dune = dunes(p.x, p.z) * (15 + 7 * fbm2(p.x, p.z, 115, { seed: 3 })) * duneMask;
-      const kopjeMask = smoothstep(fbm2(p.x, p.z, 36, { seed: 117, octaves: 3 }), 0.65, 0.73) * savanna * (1 - p.far * 0.65);
-      const plain = 1.6 + 2.6 * fbm2(p.x, p.z, 76, { seed: 109, octaves: 2 }) + kopjeMask * 6.5;
-      const mesaSide = smoothstep(0.3 - p.f, -0.1, 0.22);
-      const mesaMask = smoothstep(fbm2(p.x, p.z, 65, { seed: 4, octaves: 3 }), 0.62, 0.66) * mesaSide;
+      // Patch 9: Smooth Sahara Erg (o < 200) transitioning into a HUGE open Serengeti Savanna
+      // plain (o = 195..375) with scattered granite kopjes leading up to distant Mount Kilimanjaro!
+      const savanna = smoothstep(p.o, ZONES.deepBack - 8, ZONES.horizon + 58);
+      const duneMask = (1 - savanna * 0.92) * smoothstep(p.o, ZONES.deepBack - 45, ZONES.deepBack + 12);
+      const dune = dunes(p.x, p.z) * (9 + 6 * fbm2(p.x, p.z, 120, { seed: 3 })) * duneMask;
+      // Gentle Serengeti grass undulations + occasional granite kopje rock outcrops.
+      const kopjeMask = smoothstep(fbm2(p.x, p.z, 34, { seed: 117, octaves: 3 }), 0.66, 0.74) * savanna * (1 - p.far * 0.7);
+      const plain = 1.4 + 2.4 * fbm2(p.x, p.z, 72, { seed: 109, octaves: 2 }) + kopjeMask * 5.5;
+      const mesaSide = smoothstep(0.32 - p.f, -0.1, 0.22);
+      const mesaMask = smoothstep(fbm2(p.x, p.z, 62, { seed: 4, octaves: 3 }), 0.62, 0.66) * mesaSide;
       const mesa = mesaMask * (18 + fbm2(p.x, p.z, 24, { seed: 5 }) * 5) * p.far;
-      return { h: p.ramp * lerp(1.2 + dune, plain, savanna * 0.88) + mesa, mesa: mesaMask * p.far, dune, savanna, kopje: kopjeMask };
+      return { h: p.ramp * lerp(1.2 + dune, plain, savanna * 0.85) + mesa, mesa: mesaMask * p.far, dune, savanna, kopje: kopjeMask };
     },
     asia(p) {
-      // Patch 10: Tall dramatic Guilin karst towers concentrated on the LEFT side toward Africa
-      // (f = 0..0.40), tapering smoothly down through the middle (f = 0.40..0.60) and staying
-      // low terraced emerald valleys in front of giant far-back Mount Fuji!
-      const t = fbm2(p.x, p.z, 44, { seed: 6, octaves: 3 }) * 7;
+      // Patch 9: Lush terraced emerald valleys & tall steep Guilin limestone karst spires
+      // (36–58u tall across o = 115..335!) leaving generous valley space before far-back Mt. Fuji.
+      const t = fbm2(p.x, p.z, 42, { seed: 6, octaves: 3 }) * 7;
       const terraces = (Math.floor(t) + smoothstep(t - Math.floor(t), 0.78, 1)) / 7;
-      // Strong on Africa side (f < 0.36), moderate in middle (f = 0.36..0.56), completely open before Fuji (f > 0.60)!
-      const karstProfile = 1 - smoothstep(p.f, 0.28, 0.62);
-      const karstBand = smoothstep(p.o, ZONES.deepBack - 45, ZONES.horizon + 15) * (1 - smoothstep(p.o, ZONES.horizon + 145, ZONES.horizon + 245));
-      const karstRaw = smoothstep(fbm2(p.x, p.z, 25, { seed: 7, octaves: 4 }), 0.44, 0.7);
-      const karstTower = karstRaw ** 1.05 * (44 + 22 * fbm2(p.x, p.z, 82, { seed: 8, octaves: 2 })) * karstProfile * karstBand;
-      const high = p.far * 68 * range(p.x, p.z, 54, 61);
-      return { h: p.ramp * (1.5 + terraces * 5.2 * (1 - p.far * 0.45)) + karstTower + high, terraces, karst: karstRaw * karstProfile * karstBand };
+      const karstFlank = 1 - smoothstep(p.f, 0.5, 0.8);
+      const karstBand = smoothstep(p.o, ZONES.deepBack - 35, ZONES.horizon + 20) * (1 - smoothstep(p.o, ZONES.horizon + 145, ZONES.horizon + 235));
+      const karstRaw = smoothstep(fbm2(p.x, p.z, 25, { seed: 7, octaves: 4 }), 0.45, 0.7);
+      const karstTower = karstRaw ** 1.05 * (34 + 28 * fbm2(p.x, p.z, 78, { seed: 8, octaves: 2 })) * (0.32 + 0.68 * karstFlank) * karstBand;
+      const high = p.far * 74 * range(p.x, p.z, 52, 61);
+      return { h: p.ramp * (1.5 + terraces * 6.0 * (1 - p.far * 0.4)) + karstTower + high, terraces, karst: karstRaw * karstBand };
     },
     oceania(p) {
-      // Patch 10: Authentic Australian Red Centre (Uluru & Kata Tjuta) -> curved Whitehaven golden
-      // beach & Great Barrier Reef turquoise lagoons -> deep Pacific Ocean & sculpted volcanic islands!
-      const coastCurve = 0.38 + 0.06 * Math.sin(p.o / 52);
-      const sideBand = 1 - smoothstep(p.f, coastCurve - 0.08, coastCurve + 0.1);
-      const depthBand = 1 - smoothstep(p.o, ZONES.horizon + 138, ZONES.horizon + 195);
+      // Patch 9: Red Outback plain with generous space round Uluru & Kata Tjuta on the left,
+      // sweeping smoothly across golden sandy beach & turquoise coral reef lagoons into a vast
+      // Pacific Ocean dotted with lush green volcanic islands & coral atolls.
+      const sideBand = 1 - smoothstep(p.f, 0.34, 0.52);
+      const depthBand = 1 - smoothstep(p.o, ZONES.horizon + 145, ZONES.horizon + 200);
       const outback = sideBand * depthBand;
-      const ridge = outback * (1.8 + 5.5 * ridged(p.x, p.z, 50, { seed: 10, octaves: 3 })) * smoothstep(p.o, ZONES.horizon - 24, ZONES.horizon + 35);
+      const ridge = outback * (2.0 + 6.5 * ridged(p.x, p.z, 48, { seed: 10, octaves: 3 })) * smoothstep(p.o, ZONES.horizon - 20, ZONES.horizon + 38);
       const oceanMask = 1 - outback;
-      // Great Barrier Reef glowing turquoise cays & shoals along the transition coastline.
-      const gbrBand = Math.exp(-(((p.f - (coastCurve + 0.16)) / 0.16) ** 2)) * (1 - smoothstep(p.o, ZONES.horizon + 160, ZONES.horizon + 250));
-      const gbrNoise = smoothstep(fbm2(xOf(p), zOf(p), 28, { seed: 141, octaves: 3 }), 0.48, 0.68);
-      const gbrReef = gbrBand * gbrNoise * oceanMask;
-      const isl = samplePacificIslands(p.x, p.z);
-      const seaFloor = lerp(-4.8, -0.9, Math.min(1, gbrReef * 0.85 + isl.reef * 0.7));
-      return {
-        h: p.ramp * lerp(seaFloor, 1.45, outback) + ridge + isl.h * oceanMask,
-        outback,
-        reef: Math.min(1, gbrReef + isl.reef),
-      };
+      const islRaw = smoothstep(fbm2(p.x, p.z, 42, { seed: 9, octaves: 4 }), 0.59, 0.78);
+      const islPeak = islRaw ** 1.2 * (12 + 16 * fbm2(p.x, p.z, 22, { seed: 29, octaves: 3 })) * oceanMask * smoothstep(p.o, ZONES.horizon - 10, ZONES.horizon + 58);
+      const reefShelf = smoothstep(fbm2(p.x, p.z, 42, { seed: 9, octaves: 3 }), 0.5, 0.62) * oceanMask;
+      return { h: p.ramp * lerp(-5.0, 1.45, outback) + ridge + islPeak, outback, reef: reefShelf };
     },
     southAmerica(p) {
+      // Patch 9: Expansive unbroken emerald Amazon Basin with broad meandering Amazon River
+      // winding all the way to the pushed-back snow-capped Andes Cordillera & Fitz Roy.
       const canopy = 2.2 + 2.2 * fbm2(p.x, p.z, 10, { seed: 11, octaves: 3 });
-      const riverAngle = p.c + halfSide * 0.24 * Math.sin(p.o / 48 + 0.5) + 0.05 * Math.sin(p.o / 18);
+      const riverAngle = p.c + halfSide * 0.24 * Math.sin(p.o / 46 + 0.5) + 0.05 * Math.sin(p.o / 18);
       const d = Math.abs(wrapPi(p.phi - riverAngle)) * p.r;
-      const river = 8.6 * Math.exp(-((d / (7.0 + p.o * 0.02)) ** 2)) * (1 - p.far * 0.85);
-      const andes = (14 + 114 * range(p.x, p.z, 50, 12)) * smoothstep(p.o, ZONES.horizon + 140, ZONES.horizonOuter - 35);
+      const river = 8.6 * Math.exp(-((d / (6.8 + p.o * 0.02)) ** 2)) * (1 - p.far * 0.85);
+      const andes = (14 + 106 * range(p.x, p.z, 48, 12)) * smoothstep(p.o, ZONES.horizon + 125, ZONES.horizonOuter - 30);
       return { h: p.ramp * (canopy - river) + andes, river };
     },
     northAmerica(p) {
-      const t = fbm2(p.x, p.z, 46, { seed: 13, octaves: 3 }) * 4;
+      // Patch 9: Red-rock canyon plateaus on the left flank transitioning smoothly into spruce/fir
+      // mountain foothills and the towering Rockies around permanent Lake Louise & Victoria Glacier.
+      const t = fbm2(p.x, p.z, 44, { seed: 13, octaves: 3 }) * 4;
       const steps = (Math.floor(t) + smoothstep(t - Math.floor(t), 0.72, 1)) / 4;
-      const mesaFlank = 1 - smoothstep(p.f, 0.34, 0.62);
-      const plateaus = steps * 10 * mesaFlank * smoothstep(p.o, ZONES.deepBack - 35, ZONES.horizon + 30) * (1 - p.far);
-      const foothills = p.ramp * (1.8 + 5.5 * fbm2(p.x, p.z, 54, { seed: 147, octaves: 3 }));
-      const mountains = (14 + 98 * range(p.x, p.z, 54, 14)) * smoothstep(p.o, ZONES.horizon + 115, ZONES.horizonOuter - 40);
-      return { h: foothills + plateaus + mountains, plateau: mesaFlank * (1 - p.far) };
+      const mesaFlank = 1 - smoothstep(p.f, 0.36, 0.64);
+      const plateaus = steps * 9.5 * mesaFlank * smoothstep(p.o, ZONES.deepBack - 20, ZONES.horizon + 35) * (1 - p.far);
+      const mountains = (12 + 92 * range(p.x, p.z, 52, 14)) * smoothstep(p.o, ZONES.horizon + 105, ZONES.horizonOuter - 35);
+      return { h: p.ramp * 1.5 + plateaus + mountains, plateau: mesaFlank * (1 - p.far) };
     },
     europe(p) {
-      const hills = p.ramp * (2.0 + 7.5 * fbm2(p.x, p.z, 52, { seed: 15, octaves: 3 }));
+      const hills = p.ramp * (1.6 + 6.5 * fbm2(p.x, p.z, 52, { seed: 15, octaves: 3 }));
       let hill = 0;
       for (const t of towns) hill += TOWN_HILL * Math.exp(-(((p.x - t.x) ** 2 + (p.z - t.z) ** 2) / 26 ** 2));
-      const alps = smoothstep(p.o, ZONES.horizon + 130, ZONES.horizonOuter - 40) * (14 + 108 * range(p.x, p.z, 44, 16));
-      return { h: hills + hill + alps, fields: fbm2(p.x, p.z, 20, { seed: 17, octaves: 2 }) };
+      const alps = smoothstep(p.o, ZONES.horizon + 115, ZONES.horizonOuter - 35) * (12 + 102 * range(p.x, p.z, 42, 16));
+      return { h: hills + hill + alps, fields: fbm2(p.x, p.z, 19, { seed: 17, octaves: 2 }) };
     },
   };
-  const xOf = (p) => p.x;
-  const zOf = (p) => p.z;
 
   const point = { x: 0, z: 0, o: 0, r: 0, phi: 0, f: 0, c: 0, ramp: 0, far: 0 };
   function setPoint(x, z) {
@@ -414,8 +342,8 @@ export function createTerrain(board, layout) {
     point.o = outsideBoard(layout, x, z);
     point.r = Math.hypot(x, z);
     point.phi = angleOf(x, z);
-    point.ramp = smoothstep(point.o, ZONES.deepBack - 12, ZONES.horizon + 48);
-    point.far = smoothstep(point.o, ZONES.horizon + 135, ZONES.horizonOuter - 35);
+    point.ramp = smoothstep(point.o, ZONES.deepBack - 10, ZONES.horizon + 44);
+    point.far = smoothstep(point.o, ZONES.horizon + 120, ZONES.horizonOuter - 30);
     return point;
   }
 
@@ -433,19 +361,19 @@ export function createTerrain(board, layout) {
     return { p, out };
   }
 
-  /** South America meandering Amazon river carving behind the Hero Stage (o = 64..ZONES.deepBack). */
+  /** South America meandering Amazon river carving behind the Hero Stage (o = 66..ZONES.deepBack). */
   const amazonSides = zones.map((z, k) => (z === 'southAmerica' ? k : -1)).filter((k) => k >= 0);
   const amazonRiverDepth = (x, z, o) => {
-    if (!amazonSides.length || o < 64 || o > ZONES.deepBack + 30) return 0;
+    if (!amazonSides.length || o < 64 || o > ZONES.deepBack + 28) return 0;
     const phi = angleOf(x, z);
     const r = Math.hypot(x, z);
     const sw = sideWeights(phi);
     let best = 0;
     for (const k of amazonSides) {
       if (sw[k] < 0.05) continue;
-      const riverAngle = centres[k] + halfSide * 0.24 * Math.sin(o / 48 + 0.5) + 0.05 * Math.sin(o / 18);
+      const riverAngle = centres[k] + halfSide * 0.24 * Math.sin(o / 46 + 0.5) + 0.05 * Math.sin(o / 18);
       const d = Math.abs(wrapPi(phi - riverAngle)) * r;
-      const w = 6.4 + o * 0.018;
+      const w = 6.2 + o * 0.018;
       const fadeIn = smoothstep(o, 64, 86);
       const depth = 3.5 * Math.exp(-((d / w) ** 2)) * fadeIn * sw[k];
       if (depth > best) best = depth;
@@ -453,25 +381,24 @@ export function createTerrain(board, layout) {
     return best;
   };
 
-  /** Oceania foreground-midground curved golden beach & turquoise coastal reef lagoon (o = 86..ZONES.deepBack). */
+  /** Oceania foreground-midground turquoise coastal bay on its ocean flank (o = 95..ZONES.deepBack). */
   const oceaniaSides = zones.map((z, k) => (z === 'oceania' ? k : -1)).filter((k) => k >= 0);
   const nearOceaniaLagoon = (x, z, o) => {
-    if (!oceaniaSides.length || o < 82 || o > ZONES.deepBack + 30) return 0;
+    if (!oceaniaSides.length || o < 86 || o > ZONES.deepBack + 28) return 0;
     const phi = angleOf(x, z);
     const sw = sideWeights(phi);
     let best = 0;
     for (const k of oceaniaSides) {
       if (sw[k] < 0.08) continue;
       const f = 0.5 + (wrapPi(phi - centres[k]) * order) / (2 * halfSide);
-      const coastCurve = 0.38 + 0.06 * Math.sin(o / 52);
-      const coast = smoothstep(f, coastCurve + 0.04, coastCurve + 0.22) * smoothstep(o, 86, 134);
-      const depth = coast * 2.5 * sw[k];
+      const coast = smoothstep(f, 0.44, 0.62) * smoothstep(o, 88, 128);
+      const depth = coast * 2.6 * sw[k];
       if (depth > best) best = depth;
     }
     return best;
   };
 
-  /** Africa sides get real sculpted Sahara sand dunes starting gently past the Hero Stage flanks. */
+  /** Africa sides get smooth wind-sculpted Sahara sand dunes starting gently past the Hero Stage flanks. */
   const duneSides = zones.map((z, k) => (z === 'africa' ? k : -1)).filter((k) => k >= 0);
   const duneWeight = (phi) => {
     const w = sideWeights(phi);
@@ -480,21 +407,20 @@ export function createTerrain(board, layout) {
     return sum;
   };
 
-  /** Asia sides get tall steep Guilin karst towers on the LEFT side toward Africa (f < 0.45), tapering toward center. */
+  /** Asia sides get tall steep Guilin karst towers starting past o = 96. */
   const asiaSides = zones.map((z, k) => (z === 'asia' ? k : -1)).filter((k) => k >= 0);
   const nearKarst = (x, z, o) => {
-    if (!asiaSides.length || o < 92 || o > ZONES.deepBack + 24) return 0;
+    if (!asiaSides.length || o < 94 || o > ZONES.deepBack + 22) return 0;
     const phi = angleOf(x, z);
     const sw = sideWeights(phi);
     let best = 0;
     for (const k of asiaSides) {
       if (sw[k] < 0.08) continue;
       const f = 0.5 + (wrapPi(phi - centres[k]) * order) / (2 * halfSide);
-      // Tallest on the left toward Africa (f = 0..0.34), tapering cleanly toward middle-right so Fuji is wide open!
-      const flank = 1 - smoothstep(f, 0.28, 0.62);
-      const fade = smoothstep(o, 92, 146);
-      const raw = smoothstep(fbm2(x, z, 25, { seed: 7, octaves: 4 }), 0.45, 0.7);
-      const h = raw ** 1.05 * (36 + 22 * fbm2(x, z, 80, { seed: 8 })) * flank * fade * sw[k];
+      const flank = 1 - smoothstep(f, 0.5, 0.8);
+      const fade = smoothstep(o, 94, 145);
+      const raw = smoothstep(fbm2(x, z, 24, { seed: 7, octaves: 4 }), 0.46, 0.72);
+      const h = raw ** 1.05 * (28 + 24 * fbm2(x, z, 75, { seed: 8 })) * (0.32 + 0.68 * flank) * fade * sw[k];
       if (h > best) best = h;
     }
     return best;
@@ -533,36 +459,33 @@ export function createTerrain(board, layout) {
 
   /**
    * Shared continuous terrain height:
-   * Strictly flat (0) across Zones 1–2 (o < 24); natural rolling foothills from o = 38 onward;
-   * sculpted Sahara dunes, seamless open-front Deadvlei, tall left-flank Guilin karsts,
-   * Amazon river, Oceania coastal reef, and pushed-back mountain cordilleras.
+   * Strictly flat (0) across Zones 1–2 (o < 24) so corners, airports, and special props NEVER sink.
    */
   function rawGround(x, z) {
     const o = outsideBoard(layout, x, z);
     if (o < 0) return 0;
     const fgBlend = smoothstep(o, 22, 34);
     const fine = fgBlend * (noise2(x / 3.1, z / 3.1, 21) - 0.5) * 0.05;
-    // Natural gentle rolling hills starting outside the Hero Stage flanks (o >= 38) so midgrounds never look dead flat!
-    const midRoll = smoothstep(o, 36, 86) * (fbm2(x, z, 34, { seed: 24, octaves: 3 }) * 3.8 - 0.6);
-    let roll = midRoll + smoothstep(o, 92, 175) * (fbm2(x, z, 42, { seed: 22, octaves: 3 }) * 3.0 - 0.35);
+    const relief = smoothstep(o, 32, 60) * (fbm2(x, z, 18, { seed: 24, octaves: 2 }) - 0.45) * 0.6;
+    let roll = relief + smoothstep(o, 76, 150) * (fbm2(x, z, 36, { seed: 22, octaves: 3 }) * 2.4 - 0.3);
 
-    // Patch 10: Sculpted, wind-swept Sahara Erg sand dunes (13–20u tall, sleek smooth curves, ZERO flat mush!).
-    if (duneSides.length && o > 50) {
-      const nearErg = smoothstep(o, 54, 92) * (1 - smoothstep(o, 182, 228));
+    // Patch 9: Smooth wind-sculpted Sahara Erg sand dunes across o = 62..195 (soft undulating sand waves, zero edgy peaks!).
+    if (duneSides.length && o > 56) {
+      const nearErg = smoothstep(o, 62, 102) * (1 - smoothstep(o, 175, 220));
       if (nearErg > 0) {
         const dw = duneWeight(angleOf(x, z));
-        if (dw > 0) roll = lerp(roll, 0.5, dw * nearErg * 0.7) + dw * nearErg * dunes(x, z) * (13.5 + 7.5 * fbm2(x, z, 88, { seed: 44, octaves: 2 }));
+        if (dw > 0) roll += dw * nearErg * dunes(x, z) * (6.8 + 5.8 * fbm2(x, z, 88, { seed: 44, octaves: 2 }));
       }
     }
 
-    // Permanent open-front Namib / Deadvlei clay pan & proportional smooth terracotta dunes.
-    const dv = deadvleis.length && o > 72 && o < 216 ? sampleDeadvlei(x, z) : null;
-    if (dv && dv.geomBlend > 0.001) {
-      const targetH = dv.isPan > 0.5 ? 0.22 : dv.h;
-      roll = lerp(roll, targetH, dv.geomBlend);
+    // Permanent open-front Namib / Deadvlei clay pan & smooth terracotta-orange dunes on Africa's flank.
+    const dv = deadvleis.length && o > 72 && o < 208 ? sampleDeadvlei(x, z) : null;
+    if (dv) {
+      const targetH = dv.isPan > 0.5 ? 0.25 : dv.h;
+      roll = lerp(roll, targetH, dv.blend);
     }
 
-    // Near Guilin karst towers on Asia's left flank (toward Africa).
+    // Near Guilin karst towers on Asia's flank.
     roll += nearKarst(x, z, o);
 
     // Near Amazon river + Oceania coastal lagoon.
@@ -598,7 +521,7 @@ export function createTerrain(board, layout) {
   const tmp2 = new THREE.Color();
   const near = new THREE.Color();
 
-  /** Ground colour at (x, z, y, slope) with natural continent-coherent midgrounds & smooth gradients. */
+  /** Ground colour at (x, z, y, slope) with rich continent-coherent midgrounds starting from o = 28. */
   function colorAt(x, z, y, slope, target) {
     const o = Math.max(0, outsideBoard(layout, x, z));
     const phi = angleOf(x, z);
@@ -612,70 +535,71 @@ export function createTerrain(board, layout) {
       near.b += t.b * sw[k];
     }
 
-    // Natural midground terrain colouring from o = 28 outward.
+    // Patch 9: Rich midground colouring from o = 28 outward so foreground/midground is never bare flat green!
     if (o > 26) {
-      const midFade = smoothstep(o, 28, 58);
+      const midFade = smoothstep(o, 28, 56);
       for (let k = 0; k < sides; k += 1) {
         if (sw[k] < 0.04) continue;
         const zone = zones[k];
         const f = 0.5 + (wrapPi(phi - centres[k]) * order) / (2 * halfSide);
         if (zone === 'europe') {
-          const fld = fbm2(x, z, 21, { seed: 17, octaves: 2 });
-          tmp2.copy(fld < 0.42 ? PALETTE.fieldA : fld < 0.6 ? PALETTE.fieldB : PALETTE.fieldC);
-          if (Math.abs(fld - 0.42) < 0.015 || Math.abs(fld - 0.6) < 0.015) tmp2.copy(PALETTE.hedgerow);
-          near.lerp(tmp2, sw[k] * midFade * 0.72);
+          // Patchwork European meadows & crisp hedgerow field boundaries starting right in the midground.
+          const fld = fbm2(x, z, 19, { seed: 17, octaves: 2 });
+          tmp2.copy(fld < 0.41 ? PALETTE.fieldA : fld < 0.58 ? PALETTE.fieldB : PALETTE.fieldC);
+          if (Math.abs(fld - 0.41) < 0.016 || Math.abs(fld - 0.58) < 0.016) tmp2.copy(PALETTE.hedgerow);
+          near.lerp(tmp2, sw[k] * midFade * 0.78);
         } else if (zone === 'northAmerica') {
-          const redSide = 1 - smoothstep(f, 0.26, 0.56);
-          tmp2.copy(PALETTE.pineForest).lerp(PALETTE.fieldA, 0.32);
+          // Warm red-rock canyon soil on the left transitioning into rich northern spruce forest floor.
+          const redSide = 1 - smoothstep(f, 0.28, 0.58);
+          tmp2.copy(PALETTE.pineForest).lerp(PALETTE.fieldA, 0.35);
           tmp2.lerp(PALETTE.redSoil, redSide * 0.78);
           near.lerp(tmp2, sw[k] * midFade * 0.74);
         } else if (zone === 'asia') {
-          const tt = fbm2(x, z, 34, { seed: 6, octaves: 3 }) * 7;
+          // Terraced emerald paddy bands right through the valley leading to the Guilin karsts.
+          const tt = fbm2(x, z, 32, { seed: 6, octaves: 3 }) * 7;
           tmp2.copy(tt - Math.floor(tt) > 0.5 ? PALETTE.terrace : PALETTE.terraceLight);
-          near.lerp(tmp2, sw[k] * midFade * 0.7);
+          near.lerp(tmp2, sw[k] * midFade * 0.72);
         } else if (zone === 'oceania') {
-          const coastCurve = 0.38 + 0.06 * Math.sin(o / 52);
-          const outbackSide = 1 - smoothstep(f, coastCurve - 0.06, coastCurve + 0.12);
+          // Red Outback earth on the left curving smoothly into golden coastal beach & turquoise lagoon.
+          const outbackSide = 1 - smoothstep(f, 0.34, 0.54);
           tmp2.copy(PALETTE.beach).lerp(PALETTE.outbackLight, outbackSide);
-          if (outbackSide < 0.45 && o > 76) {
-            const lagoonT = smoothstep(o, 78, 124) * (1 - outbackSide);
-            tmp2.lerp(PALETTE.reefShallow, lagoonT * 0.8);
-          }
-          near.lerp(tmp2, sw[k] * midFade * 0.88);
+          if (outbackSide < 0.4 && o > 74) tmp2.lerp(PALETTE.reef, smoothstep(o, 76, 118) * (1 - outbackSide) * 0.75);
+          near.lerp(tmp2, sw[k] * midFade * 0.85);
         } else if (zone === 'southAmerica') {
+          // Deep lush emerald Amazon rainforest floor right behind the Hero Stage.
           tmp2.copy(noise2(x / 3.2, z / 3.2, 40) > 0.5 ? PALETTE.canopy : PALETTE.canopyLight);
           near.lerp(tmp2, sw[k] * midFade * 0.78);
         }
       }
     }
 
-    // Crisp sunlit gold vs shaded ochre Sahara sand dune shading.
-    if (duneSides.length && o > 44) {
-      const dw = duneWeight(phi) * smoothstep(o, 48, 82) * (1 - smoothstep(o, 184, 232));
+    // Smooth Sahara sand dune shading (warm sunlit golden crests vs gentle amber slip faces).
+    if (duneSides.length && o > 46) {
+      const dw = duneWeight(phi) * smoothstep(o, 48, 84) * (1 - smoothstep(o, 180, 224));
       if (dw > 0) {
-        tmp2.copy(PALETTE.sandLight).lerp(PALETTE.sandDark, smoothstep(slope, 0.12, 0.46));
+        tmp2.copy(PALETTE.sandLight).lerp(PALETTE.sandDark, smoothstep(slope, 0.1, 0.42));
         near.lerp(tmp2, dw);
       }
     }
 
-    // Seamless color gradient for permanent Namib / Deadvlei melting softly into golden Sahara!
-    const dv = deadvleis.length && o > 66 && o < 224 ? sampleDeadvlei(x, z) : null;
-    if (dv && dv.colorBlend > 0.01) {
+    // Permanent open-front Namib / Deadvlei white clay pan & smooth terracotta-orange dunes.
+    const dv = deadvleis.length && o > 72 && o < 208 ? sampleDeadvlei(x, z) : null;
+    if (dv && dv.blend > 0.01) {
       if (dv.isPan > 0.25) {
         const crack = smoothstep(fbm2(x, z, 3.2, { seed: 137, octaves: 2 }), 0.54, 0.72);
-        tmp2.copy(PALETTE.clayPan).lerp(PALETTE.clayCrack, crack * 0.55);
-        near.lerp(tmp2, dv.geomBlend * dv.isPan);
+        tmp2.copy(PALETTE.clayPan).lerp(PALETTE.clayCrack, crack * 0.58);
+        near.lerp(tmp2, dv.blend * dv.isPan);
       } else {
         tmp2.copy(PALETTE.namibLight).lerp(PALETTE.namibDark, smoothstep(slope, 0.14, 0.48));
-        near.lerp(tmp2, dv.colorBlend * 0.78);
+        near.lerp(tmp2, dv.blend * 0.92);
       }
     }
 
-    // Near Guilin karst rock & emerald cap shading on Asia's left flank.
-    if (asiaSides.length && o > 92 && o < ZONES.deepBack + 24 && y > 3.5) {
+    // Near Guilin karst rock & emerald cap shading on Asia.
+    if (asiaSides.length && o > 94 && o < ZONES.deepBack + 22 && y > 3.5) {
       const kh = nearKarst(x, z, o);
       if (kh > 1.5) {
-        tmp2.copy(PALETTE.karstGreen).lerp(PALETTE.karst, smoothstep(slope, 0.38, 0.72));
+        tmp2.copy(PALETTE.karstGreen).lerp(PALETTE.karst, smoothstep(slope, 0.4, 0.74));
         near.lerp(tmp2, smoothstep(kh, 1.5, 8));
       }
     }
@@ -709,37 +633,33 @@ export function createTerrain(board, layout) {
 
     const m = 0.95 + (fbm2(x, z, 6, { seed: 31, octaves: 2 }) - 0.5) * 0.08;
     target.multiplyScalar(m);
-    if (y < WATER_LEVEL + 0.75 && o > 60) {
-      if (y < WATER_LEVEL - 0.45) target.lerp(PALETTE.seabed, 0.85);
-      else if (y < WATER_LEVEL) target.lerp(PALETTE.reefDeep, 0.78);
-      else target.lerp(o > ZONES.deepBack - 24 ? PALETTE.beach : PALETTE.riverbank, 0.75);
+    if (y < WATER_LEVEL + 0.65 && o > 60) {
+      if (y < WATER_LEVEL) target.lerp(PALETTE.seabed, 0.84);
+      else target.lerp(o > ZONES.deepBack - 20 ? PALETTE.beach : PALETTE.riverbank, 0.74);
     }
     return target;
 
     function farColor(l, h, s, c) {
       switch (l.zone) {
         case 'africa': {
-          c.copy(PALETTE.sandLight).lerp(PALETTE.sandDark, smoothstep(s, 0.12, 0.44));
+          c.copy(PALETTE.sandLight).lerp(PALETTE.sandDark, smoothstep(s, 0.1, 0.42));
           if (l.savanna > 0.05) {
-            tmp2.copy(PALETTE.savanna).lerp(PALETTE.savannaGreen, fbm2(x, z, 36, { seed: 112, octaves: 2 }) * 0.52);
-            tmp2.lerp(PALETTE.savannaDry, smoothstep(fbm2(x, z, 52, { seed: 114, octaves: 2 }), 0.55, 0.75) * 0.45);
-            c.lerp(tmp2, smoothstep(l.savanna, 0.08, 0.62));
+            tmp2.copy(PALETTE.savanna).lerp(PALETTE.savannaGreen, fbm2(x, z, 34, { seed: 112, octaves: 2 }) * 0.55);
+            c.lerp(tmp2, smoothstep(l.savanna, 0.08, 0.65));
           }
-          if (l.kopje > 0.05) c.lerp(PALETTE.kopje, smoothstep(l.kopje, 0.1, 0.62) * 0.88);
+          if (l.kopje > 0.05) c.lerp(PALETTE.kopje, smoothstep(l.kopje, 0.1, 0.65) * 0.85);
           if (l.mesa > 0.05) c.lerp(Math.sin(h * 2.6) > 0.2 ? PALETTE.mesaBand : PALETTE.mesa, smoothstep(l.mesa, 0.05, 0.6));
           break;
         }
         case 'asia':
           c.copy(l.terraces * 7 - Math.floor(l.terraces * 7) > 0.5 ? PALETTE.terrace : PALETTE.terraceLight);
-          c.lerp(PALETTE.karstGreen, smoothstep(h, 4.5, 13));
-          c.lerp(PALETTE.karst, smoothstep(s, 0.4, 0.74));
+          c.lerp(PALETTE.karstGreen, smoothstep(h, 4.5, 12));
+          c.lerp(PALETTE.karst, smoothstep(s, 0.42, 0.74));
           break;
         case 'oceania':
           c.copy(PALETTE.island).lerp(PALETTE.outback, l.outback);
           c.lerp(PALETTE.outbackRock, l.outback * smoothstep(s, 0.28, 0.58));
-          if (l.outback < 0.42 && h < WATER_LEVEL + 1.25 && l.reef > 0.03) {
-            c.lerp(h < WATER_LEVEL ? PALETTE.reefShallow : PALETTE.beach, l.reef * 0.85);
-          }
+          if (l.outback < 0.42 && h < WATER_LEVEL + 1.1 && l.reef > 0.04) c.lerp(PALETTE.reef, l.reef * 0.78);
           break;
         case 'southAmerica':
           c.copy(noise2(x / 2.4, z / 2.4, 40) > 0.5 ? PALETTE.canopy : PALETTE.canopyLight);
@@ -754,8 +674,8 @@ export function createTerrain(board, layout) {
           break;
         default: {
           const f = l.fields;
-          c.copy(f < 0.42 ? PALETTE.fieldA : f < 0.6 ? PALETTE.fieldB : PALETTE.fieldC);
-          if (Math.abs(f - 0.42) < 0.015 || Math.abs(f - 0.6) < 0.015) c.copy(PALETTE.hedgerow);
+          c.copy(f < 0.41 ? PALETTE.fieldA : f < 0.58 ? PALETTE.fieldB : PALETTE.fieldC);
+          if (Math.abs(f - 0.41) < 0.016 || Math.abs(f - 0.58) < 0.016) c.copy(PALETTE.hedgerow);
           c.lerp(PALETTE.rock, smoothstep(h, 12, 20));
         }
       }
@@ -769,7 +689,7 @@ export function createTerrain(board, layout) {
     }
   }
 
-  return { groundAt, flatten, setSites, colorAt, wedgeAt, iconWeight, isDeadvleiPan, towns, deadvleis, pacificIslands, zones, icons, waterLevel: WATER_LEVEL };
+  return { groundAt, flatten, setSites, colorAt, wedgeAt, iconWeight, towns, deadvleis, zones, icons, waterLevel: WATER_LEVEL };
 }
 
 export function biomeOf(tile, board) {

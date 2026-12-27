@@ -1,22 +1,21 @@
 /* ============================================================================
    TOURIST TRAP — NATURAL WONDERS & PERMANENT CONTINENT HORIZON ANCHORS
-   Patch 10:
+   Patch 9:
    • Every continent side carries a permanent, true-proportion signature
-     natural giant pushed far back on the expanded 620-unit horizon:
-       Africa        Mount Kilimanjaro (pushed far back at o ≈ 475, bigger &
-                     grander behind Sahara dunes, seamless open-front Deadvlei,
-                     and a deep Serengeti Savanna)
-       Asia          Mount Fuji (pushed far back at o ≈ 470, much bigger & more
-                     commanding so it towers behind all the Guilin karst spires)
-       Oceania       Uluru & Kata Tjuta on the red Outback before Whitehaven
-                     Beach, the Great Barrier Reef & South Pacific islands
-       South America Cerro Fitz Roy & Andes (far back behind unbroken Amazon)
-       North America REAL Lake Louise & Victoria Glacier (elongated 4.5:1
-                     turquoise U-valley ribbon lake framed by Fairview Mountain,
-                     Mount Niblock, stratified Rockies limestone walls & Mount
-                     Victoria's broad glacier-draped wall at the far end)
-       Europe        Matterhorn & High Alps (far back behind rolling hills,
-                     patchwork meadows, European woods & hilltop town)
+     natural giant pushed far back on the expanded 560-unit horizon to open
+     generous scenic midgrounds in front:
+       Africa        Mount Kilimanjaro (far back behind Sahara dunes, permanent
+                     open-front Deadvlei, and wide Serengeti savanna)
+       Asia          Mount Fuji (far back behind terraced valleys & towering
+                     Guilin karst spires)
+       Oceania       Uluru & Kata Tjuta (with breathing room on the red Outback
+                     before golden beach, turquoise reef & Pacific islands)
+       South America Cerro Fitz Roy & Andes (far back behind dense unbroken
+                     Amazon rainforest & meandering river)
+       North America Lake Louise & Victoria Glacier (replacing Half Dome;
+                     turquoise glacial lake, towering Rockies & Tannen woods)
+       Europe        Matterhorn & High Alps (far back behind patchwork fields,
+                     country lane & walled hilltop town)
    ============================================================================ */
 
 /** Legacy Zone 3 heightmap wonder set (all attractions use the dynamic Hero Stage). */
@@ -31,7 +30,7 @@ export const HORIZON_ANCHOR_IDS = new Set(['kilimanjaro', 'deadvlei', 'mt-fuji',
 
 /**
  * Permanent continent horizon icons (Zone 4, terrain/horizonPeaks.js + terrain/ground.js).
- *   shape:   dedicated 124×124 high-resolution geometry + shader recipe
+ *   shape:   dedicated 116×116 high-resolution geometry + shader recipe
  *   offsetF: lateral offset across the continent side (−1..+1 of halfSide)
  *   b:       base half-width (world units)
  *   H:       true-proportion summit height above horizon foothills (world units)
@@ -43,54 +42,54 @@ export const CONTINENT_HORIZON_ICONS = {
     name: 'Mount Kilimanjaro',
     shape: 'kilimanjaro',
     offsetF: 0.08,
-    b: 196,
-    H: 124,
-    at: 262,
+    b: 162,
+    H: 92,
+    at: 230,
   },
   asia: {
     id: 'mt-fuji',
     name: 'Mt. Fuji',
     shape: 'fuji',
-    offsetF: 0.24,
-    b: 206,
-    H: 134,
-    at: 256,
+    offsetF: 0.26,
+    b: 164,
+    H: 94,
+    at: 230,
   },
   oceania: {
     id: 'uluru',
     name: 'Uluru',
     shape: 'uluru',
     offsetF: -0.52,
-    b: 56,
-    H: 26,
-    at: 96,
+    b: 54,
+    H: 25,
+    at: 105,
   },
   southAmerica: {
     id: 'fitz-roy',
     name: 'Cerro Fitz Roy',
     shape: 'fitzRoy',
     offsetF: 0.08,
-    b: 148,
-    H: 112,
-    at: 250,
+    b: 138,
+    H: 102,
+    at: 235,
   },
   northAmerica: {
     id: 'lake-louise',
     name: 'Lake Louise & Victoria Glacier',
     shape: 'lakeLouise',
-    offsetF: 0.06,
-    b: 185,
-    H: 102,
-    at: 215,
+    offsetF: 0.08,
+    b: 158,
+    H: 88,
+    at: 210,
   },
   europe: {
     id: 'matterhorn',
     name: 'Matterhorn',
     shape: 'matterhorn',
     offsetF: -0.22,
-    b: 146,
-    H: 108,
-    at: 240,
+    b: 136,
+    H: 100,
+    at: 225,
   },
 };
 

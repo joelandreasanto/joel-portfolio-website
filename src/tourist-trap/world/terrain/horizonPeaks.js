@@ -210,82 +210,51 @@ const RECIPES = {
   },
 
   /**
-   * Patch 10: AUTHENTIC Lake Louise & Victoria Glacier (Banff, Canadian Rockies):
-   * Real-world geometry looking from the shoreline straight down the narrow 4.5:1 elongated
-   * emerald-turquoise glacial ribbon lake into the U-shaped Bow Valley amphitheatre:
-   *   • Left steep wall: Fairview Mountain (dark spruce lower flank -> sheer banded Rockies
-   *     limestone cliff) rising back toward Mount Lefroy's broad glacier-draped wall.
-   *   • Right steep wall: Mount St. Piran / Beehive / Mount Niblock rising steeply straight
-   *     out of the right shoreline with horizontal sedimentary limestone strata.
-   *   • Center-back V-notch: Mount Victoria — a broad, jagged horizontal limestone ridge wall
-   *     (NOT a pointy generic cone!) draped with the unmistakable white-blue Victoria Glacier
-   *     spilling straight down the central hanging valley toward the far tip of Lake Louise.
+   * Patch 9: Real Lake Louise & Victoria Glacier (replacing Half Dome on North America's horizon):
+   * Towering Rocky Mountain amphitheatre (Mount Victoria, Mount Lefroy, Fairview Mountain) cradling
+   * the gleaming blue-white Victoria Glacier cascading down to a sculpted crystal-turquoise glacial
+   * lake basin framed by dense Banff spruce/Tannen forests.
    */
   lakeLouise: {
-    ribbonLake: true,
+    lake: { u: 0, v: -0.44, ru: 0.42, rv: 0.25 },
     height(u, v) {
       const r = Math.hypot(u, v);
       if (r >= 1.05) return 0;
-
-      // Narrow elongated glacial lake channel curving gently as it runs from front (v = -0.82) to far glacial fan (v = +0.18).
-      const centerU = 0.03 * Math.sin((v + 0.3) * 3.0);
-      const halfLakeW = 0.135 * (1 - 0.34 * smoothstep(v, -0.35, 0.22));
-      const du = Math.abs(u - centerU);
-      const inLakeLen = smoothstep(v, -0.92, -0.78) * (1 - smoothstep(v, 0.12, 0.28));
-      // Steep U-shaped glacial trough carved cleanly between the left & right valley walls.
-      const valleyFloor = 1 - smoothstep(du, halfLakeW * 0.85, halfLakeW * 1.48) * inLakeLen;
-
-      // Steep horizontal-strata Canadian Rockies limestone walls framing BOTH sides of the narrow lake!
-      const wallDrop = smoothstep(du, halfLakeW * 0.92, halfLakeW * 2.45);
-      const sideEnv = (1 - smoothstep(du, 0.42, 0.96)) * smoothstep(v, -0.88, -0.52) * (1 - smoothstep(v, 0.52, 0.96));
-      // Left wall: Fairview Mountain + Mount Aberdeen + Mount Lefroy (left-back).
-      const leftWall =
-        u < centerU
-          ? wallDrop * sideEnv * (0.58 + 0.26 * smoothstep(v, -0.45, 0.32)) * (0.86 + 0.22 * ridged(u * 6.5, v * 5.2, 1, { seed: 261, octaves: 4 }))
-          : 0;
-      // Right wall: Beehive / Mount St. Piran / Mount Niblock rising sharply out of the right shore.
-      const rightWall =
-        u >= centerU
-          ? wallDrop * sideEnv * (0.54 + 0.28 * smoothstep(v, -0.4, 0.36)) * (0.85 + 0.24 * ridged(u * 6.8, v * 5.4, 1, { seed: 267, octaves: 4 }))
-          : 0;
-
-      // Mount Victoria: the iconic BROAD HORIZONTAL jagged glacier-hung ridge wall closing the far end of Lake Louise!
-      const vicRidge = Math.exp(-(((v - 0.46) / 0.26) ** 2)) * (1 - smoothstep(Math.abs(u), 0.32, 0.84));
-      const vicCrest = 0.96 * vicRidge * (0.84 + 0.22 * ridged(u * 8.5, v * 7.0, 1, { seed: 271, octaves: 4 }));
-      // Mount Lefroy (left-back buttress) & Pope's Peak / Collier Peak (right-back buttress) framing Victoria's glacier col.
-      const lefroyD = Math.hypot((u + 0.42) / 0.34, (v - 0.38) / 0.32);
-      const lefroy = lefroyD < 1 ? 0.92 * (1 - lefroyD) ** 1.05 * (0.88 + 0.2 * ridged(u * 8, v * 8, 1, { seed: 273, octaves: 4 })) : 0;
-      const popesD = Math.hypot((u - 0.42) / 0.34, (v - 0.4) / 0.32);
-      const popes = popesD < 1 ? 0.88 * (1 - popesD) ** 1.08 * (0.88 + 0.2 * ridged(u * 8, v * 8, 1, { seed: 277, octaves: 4 })) : 0;
-
-      // Central U-shaped Victoria Glacier valley chute descending gently from Mount Victoria's col (v = 0.42) down to the far tip of the lake (v = 0.16).
-      const glacierTrough = Math.exp(-(((u - centerU) / 0.16) ** 2)) * smoothstep(v, 0.1, 0.42) * (1 - smoothstep(v, 0.42, 0.62));
-      let rawH = Math.max(leftWall, rightWall, vicCrest, lefroy, popes);
-      rawH = rawH * (1 - 0.42 * glacierTrough) + 0.24 * glacierTrough * smoothstep(v, 0.12, 0.44);
-
-      // Subtle horizontal Canadian Rockies sedimentary cliff benches (signature visual feature of Banff peaks!).
-      const bench = Math.sin(rawH * 28 + fbm2(u * 5, v * 5, 1, { seed: 279 }) * 1.4) * 0.012 * smoothstep(rawH, 0.2, 0.4);
-      const moraine = r < 1 ? 0.03 * (1 - r) * valleyFloor : 0;
-      return Math.max(0, (rawH + bench) * (1 - inLakeLen * (1 - valleyFloor)) + moraine);
+      const peak = (pu, pv, rad, h) => {
+        const d = Math.hypot((u - pu) / rad, (v - pv) / (rad * 1.04));
+        if (d >= 1) return 0;
+        const facet = 0.88 + 0.2 * ridged((u - pu) * 7.5, (v - pv) * 7.5, 1, { seed: 263, octaves: 4 });
+        return h * (1 - d) ** 1.18 * facet;
+      };
+      // Mount Victoria (center-back), Mount Lefroy (left), Mount Aberdeen / Fairview (right), plus flanking forested ridges.
+      const amphitheatre = Math.max(
+        peak(0.02, 0.34, 0.56, 1.0),
+        peak(-0.44, 0.16, 0.5, 0.86),
+        peak(0.46, 0.14, 0.5, 0.84),
+        peak(-0.74, -0.22, 0.34, 0.48),
+        peak(0.74, -0.24, 0.34, 0.46),
+        peak(-0.18, 0.52, 0.42, 0.72),
+        peak(0.24, 0.5, 0.4, 0.7),
+      );
+      // Carve a clean glacial basin in front of the Victoria Glacier for turquoise Lake Louise.
+      const lakeD = Math.hypot(u / 0.46, (v + 0.44) / 0.28);
+      const basinMask = smoothstep(lakeD, 0.82, 1.24);
+      const moraineShore = r < 1 ? 0.05 * (1 - r) * smoothstep(lakeD, 0.88, 1.12) : 0;
+      return Math.max(amphitheatre * basinMask, moraineShore);
     },
     color(h, s, u, v, c) {
-      const centerU = 0.03 * Math.sin((v + 0.3) * 3.0);
-      const du = Math.abs(u - centerU);
-      // Dark spruce/Tannen forested lower slopes hugging both valley walls!
-      c.copy(COL.forest);
-      // Stratified Canadian Rockies slate-grey limestone cliffs with horizontal bedding stripes!
-      const strataBand = smoothstep(Math.sin(h * 46 + fbm2(u * 6, v * 6, 1, { seed: 281 }) * 1.8), -0.1, 0.75);
-      const rockCol = COL.graniteDark.clone().lerp(COL.graniteLight, strataBand * 0.42);
-      const rockMask = smoothstep(h, 0.14, 0.28) * smoothstep(s, 0.14, 0.36);
-      c.lerp(rockCol, rockMask);
-      // Horizontal snow ledges resting on the limestone strata bands + broad Victoria Glacier snowfields!
-      const glacierChute = Math.exp(-(((du) / 0.19) ** 2)) * smoothstep(v, 0.1, 0.34) * smoothstep(h, 0.08, 0.22);
-      const ledgeSnow = smoothstep(h, 0.3, 0.48) * smoothstep(Math.sin(h * 46 + 1.2), 0.35, 0.85) * (1 - smoothstep(s, 0.56, 0.82)) * 0.85;
-      const capSnow = smoothstep(h, 0.46, 0.64) * (1 - smoothstep(s, 0.36, 0.68));
-      c.lerp(COL.glacier, Math.min(1, glacierChute * 0.95));
-      c.lerp(COL.snow, Math.min(1, Math.max(capSnow, ledgeSnow, glacierChute * 0.78)));
-      // Pale glacial-flour gravel delta at the far head of the lake.
-      if (h < 0.05 && du < 0.22 && v > -0.84 && v < 0.26) c.lerp(C('#cfc8b4'), 0.68);
+      c.copy(COL.forest).lerp(COL.graniteDark, smoothstep(h, 0.16, 0.34) * smoothstep(s, 0.18, 0.45));
+      if (s > 0.35) c.lerp(COL.granite, smoothstep(s, 0.35, 0.68) * 0.42);
+      // Gleaming blue-white Victoria Glacier chute descending the central valley toward Lake Louise.
+      const glacierChute = Math.exp(-(((u - 0.02) / 0.22) ** 2)) * smoothstep(v, -0.2, 0.22) * smoothstep(h, 0.1, 0.28);
+      if (h > 0.36 || glacierChute > 0.28) {
+        const cap = h > 0.44 ? COL.snow : COL.glacier;
+        const snowWeight = Math.max(smoothstep(h, 0.36, 0.52), glacierChute * 0.95) * (1 - smoothstep(s, 0.42, 0.74));
+        c.lerp(cap, snowWeight);
+      }
+      // Pale glacial-silt shoreline rim right around Lake Louise.
+      const lakeD = Math.hypot(u / 0.46, (v + 0.44) / 0.28);
+      if (lakeD < 1.1 && h < 0.05) c.lerp(C('#c9c4b0'), (1 - smoothstep(lakeD, 0.82, 1.1)) * 0.75);
     },
   },
 
@@ -328,7 +297,7 @@ const RECIPES = {
 export function buildHorizonPeaks(terrain, { detail = 1 } = {}) {
   const group = new THREE.Group();
   group.name = 'horizon-peaks';
-  const res = detail >= 1 ? 124 : 76;
+  const res = detail >= 1 ? 116 : 72;
   const landColor = new THREE.Color();
   const peakColor = new THREE.Color();
 
@@ -435,59 +404,29 @@ export function buildHorizonPeaks(terrain, { detail = 1 } = {}) {
     mesh.receiveShadow = true;
     group.add(mesh);
 
-    // Patch 10: Authentic elongated 4.5:1 glacial ribbon lake for Lake Louise (ZERO round circle pond!).
-    if (recipe.ribbonLake) {
-      const shape = new THREE.Shape();
-      const steps = 28;
-      const v0 = -0.82;
-      const v1 = 0.22;
-      const leftPts = [];
-      const rightPts = [];
-      for (let i = 0; i <= steps; i += 1) {
-        const t = i / steps;
-        const vv = v0 + (v1 - v0) * t;
-        const cu = 0.03 * Math.sin((vv + 0.3) * 3.0);
-        // Rounded tapered ends + natural narrow glacial valley waist.
-        const endCap = Math.sin(t * Math.PI) ** 0.38;
-        const hw = (0.145 * (1 - 0.32 * smoothstep(vv, -0.35, 0.22)) + 0.012 * Math.sin(t * 11)) * endCap;
-        leftPts.push([(cu - hw) * ic.b, vv * ic.b]);
-        rightPts.push([(cu + hw) * ic.b, vv * ic.b]);
-      }
-      shape.moveTo(leftPts[0][0], -leftPts[0][1]);
-      for (let i = 1; i <= steps; i += 1) shape.lineTo(leftPts[i][0], -leftPts[i][1]);
-      for (let i = steps; i >= 0; i -= 1) shape.lineTo(rightPts[i][0], -rightPts[i][1]);
-      shape.closePath();
-
-      const lakeGeo = new THREE.ShapeGeometry(shape, 12);
-      lakeGeo.rotateX(-Math.PI / 2);
-      // Transform from local (u, v) to world (x, z) matching the valley mesh exactly!
-      const lp = lakeGeo.attributes.position;
-      let sumY = 0;
-      for (let i = 0; i < lp.count; i += 1) {
-        const lx = lp.getX(i);
-        const lz = lp.getZ(i);
-        const wx = ic.x + lx * ic.ca + lz * ic.sa;
-        const wz = ic.z - lx * ic.sa + lz * ic.ca;
-        lp.setXYZ(i, wx, 0, wz);
-        sumY += terrain.groundAt(wx, wz);
-      }
-      const lakeY = sumY / Math.max(1, lp.count) + 0.65;
-      for (let i = 0; i < lp.count; i += 1) lp.setY(i, lakeY);
-      lakeGeo.computeVertexNormals();
-      lakeGeo.computeBoundingSphere();
-
+    // If this horizon anchor includes a sculpted glacial lake (Lake Louise), seat a glistening turquoise mirror cleanly in its basin.
+    if (recipe.lake) {
+      const { u: lu, v: lv, ru, rv } = recipe.lake;
+      const lx = lu * ic.b;
+      const lz = lv * ic.b;
+      const wx = ic.x + lx * ic.ca + lz * ic.sa;
+      const wz = ic.z - lx * ic.sa + lz * ic.ca;
+      const lakeGeo = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
       const lakeMat = new THREE.MeshStandardMaterial({
-        color: 0x22b8be,
-        roughness: 0.11,
-        metalness: 0.14,
+        color: 0x26c7cc,
+        roughness: 0.12,
+        metalness: 0.12,
         normalMap: waterNormals(),
-        normalScale: new THREE.Vector2(0.35, 0.35),
-        envMapIntensity: 1.3,
+        normalScale: new THREE.Vector2(0.4, 0.4),
+        envMapIntensity: 1.25,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -2,
       });
       const lakeMesh = new THREE.Mesh(lakeGeo, lakeMat);
+      lakeMesh.scale.set(ru * ic.b, 1, rv * ic.b);
+      lakeMesh.rotation.y = Math.atan2(ic.sa, ic.ca);
+      lakeMesh.position.set(wx, terrain.groundAt(wx, wz) + 0.55, wz);
       lakeMesh.name = `horizon-lake-${ic.id}`;
       lakeMesh.userData.disposeMat = lakeMat;
       group.add(lakeMesh);

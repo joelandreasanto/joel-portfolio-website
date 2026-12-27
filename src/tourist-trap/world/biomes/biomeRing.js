@@ -65,6 +65,15 @@ function rng(seed) {
   };
 }
 
+/** Distance from point p to segment ab, and how far along it (0..1). */
+function segDistance(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const len2 = dx * dx + dz * dz || 1;
+  const t = THREE.MathUtils.clamp(((px - ax) * dx + (pz - az) * dz) / len2, 0, 1);
+  return { d: Math.hypot(px - (ax + dx * t), pz - (az + dz * t)), t };
+}
+
 function pickWeighted(weights, rand, treesOnly) {
   const types = Object.entries(weights).filter(([t]) => !treesOnly || TREE_LIKE.has(t));
   if (!types.length) return null;
@@ -274,6 +283,143 @@ function buildTown(town, groundAt, seed) {
   return mesh;
 }
 
+/**
+ * Patch 9: Midground architectural & scenic ribbons between the Hero Stages and distant mountains:
+ *   • North America: a clean, straight scenic Rockies Highway (two-lane asphalt + dashed yellow
+ *     centerline) cutting through dense Tannen / spruce forests toward Lake Louise.
+ *   • Europe: a gentle countryside lane with tiny half-timbered farmhouses beside patchwork meadows.
+ * Returns { group, roadSegments } so trees stay cleanly off the roads!
+ */
+function buildMidgroundScenery(layout, terrain) {
+  const group = new THREE.Group();
+  group.name = 'midground-scenery';
+  const roadSegments = [];
+  const parts = [];
+  const paintGeo = (geo, hex) => {
+    const c = new THREE.Color(hex);
+    const n = geo.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) arr.set([c.r, c.g, c.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return geo.index ? geo.toNonIndexed() : geo;
+  };
+  const { groundAt } = terrain;
+  const order = layout.tiles[0]?.site.wedge.dir ?? 1;
+
+  terrain.zones.forEach((zone, k) => {
+    const nm = layout.normals[k];
+    const tan = { x: nm.z * order, z: -nm.x * order };
+    const yaw = Math.atan2(nm.x, nm.z);
+
+    if (zone === 'northAmerica') {
+      // Straight scenic American Highway running from the right midground flank straight into the Rockies woods.
+      const lat = 26;
+      const oStart = 28;
+      const oEnd = 248;
+      const step = 6;
+      const ax = nm.x * (layout.apothem + oStart) + tan.x * lat;
+      const az = nm.z * (layout.apothem + oStart) + tan.z * lat;
+      const bx = nm.x * (layout.apothem + oEnd) + tan.x * lat;
+      const bz = nm.z * (layout.apothem + oEnd) + tan.z * lat;
+      roadSegments.push({ ax, az, bx, bz, halfW: 3.6 });
+
+      for (let o = oStart; o < oEnd; o += step) {
+        const om = o + step * 0.5;
+        const x = nm.x * (layout.apothem + om) + tan.x * lat;
+        const z = nm.z * (layout.apothem + om) + tan.z * lat;
+        const y0 = groundAt(nm.x * (layout.apothem + o) + tan.x * lat, nm.z * (layout.apothem + o) + tan.z * lat);
+        const y1 = groundAt(nm.x * (layout.apothem + o + step) + tan.x * lat, nm.z * (layout.apothem + o + step) + tan.z * lat);
+        const ym = (y0 + y1) * 0.5;
+        const pitch = Math.atan2(y1 - y0, step);
+        const segLen = Math.hypot(step, y1 - y0) + 0.12;
+        // Gravel shoulder + dark asphalt carriageway.
+        const shoulder = new THREE.BoxGeometry(3.8, 0.12, segLen);
+        shoulder.rotateX(-pitch);
+        shoulder.rotateY(yaw);
+        shoulder.translate(x, ym + 0.04, z);
+        parts.push(paintGeo(shoulder, '#8e8678'));
+        const road = new THREE.BoxGeometry(2.8, 0.14, segLen);
+        road.rotateX(-pitch);
+        road.rotateY(yaw);
+        road.translate(x, ym + 0.06, z);
+        parts.push(paintGeo(road, '#2e333a'));
+        // Crisp dashed yellow highway centerline every other segment.
+        if (Math.round(o / step) % 2 === 0) {
+          const dash = new THREE.BoxGeometry(0.16, 0.16, segLen * 0.55);
+          dash.rotateX(-pitch);
+          dash.rotateY(yaw);
+          dash.translate(x, ym + 0.075, z);
+          parts.push(paintGeo(dash, '#e8b923'));
+        }
+        // Subtle white edge stripes.
+        for (const ex of [-1.22, 1.22]) {
+          const edge = new THREE.BoxGeometry(0.1, 0.16, segLen);
+          edge.rotateX(-pitch);
+          edge.rotateY(yaw);
+          edge.translate(x + tan.x * ex * order, ym + 0.072, z + tan.z * ex * order);
+          parts.push(paintGeo(edge, '#e8ecee'));
+        }
+      }
+    } else if (zone === 'europe') {
+      // Charming European countryside gravel lane curving past two small half-timbered farmhouses.
+      const lat0 = -25;
+      const oStart = 32;
+      const oEnd = 175;
+      const step = 6;
+      const lanePt = (o) => {
+        const lat = lat0 + Math.sin((o - oStart) / 36) * 5.5;
+        return { x: nm.x * (layout.apothem + o) + tan.x * lat, z: nm.z * (layout.apothem + o) + tan.z * lat };
+      };
+      for (let o = oStart; o < oEnd; o += step) {
+        const p0 = lanePt(o);
+        const p1 = lanePt(o + step);
+        roadSegments.push({ ax: p0.x, az: p0.z, bx: p1.x, bz: p1.z, halfW: 2.6 });
+        const y0 = groundAt(p0.x, p0.z);
+        const y1 = groundAt(p1.x, p1.z);
+        const dx = p1.x - p0.x;
+        const dz = p1.z - p0.z;
+        const len = Math.hypot(dx, dz) + 0.14;
+        const seg = new THREE.BoxGeometry(1.75, 0.1, len);
+        seg.rotateX(-Math.atan2(y1 - y0, Math.hypot(dx, dz)));
+        seg.rotateY(Math.atan2(dx, dz));
+        seg.translate((p0.x + p1.x) * 0.5, (y0 + y1) * 0.5 + 0.04, (p0.z + p1.z) * 0.5);
+        parts.push(paintGeo(seg, '#c8bba0'));
+      }
+      // Two small European countryside cottages beside the lane.
+      for (const [oC, sideOff, ryOff] of [[78, -5.2, 0.25], [122, 5.4, -0.3]]) {
+        const p = lanePt(oC);
+        const cx = p.x + tan.x * sideOff;
+        const cz = p.z + tan.z * sideOff;
+        const cy = groundAt(cx, cz);
+        roadSegments.push({ ax: cx - 3, az: cz, bx: cx + 3, bz: cz, halfW: 4.2 });
+        const body = new THREE.BoxGeometry(3.2, 2.2, 2.4);
+        body.translate(0, 1.0, 0);
+        body.rotateY(yaw + ryOff);
+        body.translate(cx, cy, cz);
+        parts.push(paintGeo(body, '#ebe2ce'));
+        const roof = new THREE.ConeGeometry(2.6, 1.6, 4);
+        roof.rotateY(Math.PI / 4 + yaw + ryOff);
+        roof.scale(1.15, 1, 0.92);
+        roof.translate(cx, cy + 2.75, cz);
+        parts.push(paintGeo(roof, '#a94f35'));
+      }
+    }
+  });
+
+  if (parts.length) {
+    const geo = mergeGeometries(parts);
+    parts.forEach((p) => p.dispose());
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, townMaterial());
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    mesh.name = 'midground-roads';
+    group.add(mesh);
+  }
+
+  return { group, roadSegments };
+}
+
 let townMat = null;
 function townMaterial() {
   if (!townMat) townMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
@@ -294,11 +440,13 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
   const farEnd = ZONES.horizonOuter + 95;
   const farRadius = (layout.apothem + farEnd) / Math.cos(Math.PI / layout.sides);
 
-  // ---- Ground, dedicated high-resolution horizon peak meshes, and shared water ring.
+  // ---- Ground, dedicated high-resolution horizon peak meshes, midground roads, and shared water ring.
   const groundMesh = buildGround(layout, terrain, { per: detail >= 1 ? 2.6 : 1.5, farEnd });
   group.add(groundMesh);
   const horizonPeaks = buildHorizonPeaks(terrain, { detail });
   group.add(horizonPeaks.group);
+  const midground = buildMidgroundScenery(layout, terrain);
+  group.add(midground.group);
   const water = buildWater(layout, farRadius);
   group.add(water.mesh);
   // Fill the board footprint below the sunken park so no gaps show at grazing angles.
@@ -321,6 +469,10 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
     // Never plant trees climbing steep cliffs or tall Guilin karst towers!
     const slope = Math.hypot(groundAt(x + 1.4, z) - y, groundAt(x, z + 1.4) - y) / 1.4;
     if (slope > 0.34 || y > 9.5) return false;
+    // Keep clear of midground scenic highways & country lanes.
+    for (const seg of midground.roadSegments) {
+      if (segDistance(x, z, seg.ax, seg.az, seg.bx, seg.bz).d < seg.halfW + crown) return false;
+    }
     if (o > ZONES.deepBack) return true;
     // Keep clear of every continent's Hero Stage core so trees frame the showcase naturally.
     for (const st of stageClearZones) {
@@ -396,16 +548,14 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
       if (isAmazon) {
         forestMask = THREE.MathUtils.smoothstep(patch * 0.65 + micro * 0.35, 0.24, 0.42);
       } else if (zone === 'northAmerica') {
-        // Lush continuous Tannen / snow-dusted spruce woods framing the red-rock canyon flank & foothills!
-        const redClear = f < 0.28 ? 0.38 : 1.0;
-        forestMask = THREE.MathUtils.smoothstep(patch, 0.38, 0.5) * redClear;
-      } else if (zone === 'europe') {
-        // Natural European woodland clusters across rolling patchwork hills.
-        forestMask = THREE.MathUtils.smoothstep(patch, 0.44, 0.54) * THREE.MathUtils.smoothstep(micro, 0.28, 0.46);
+        // Dense Tannen / spruce woods framing the Rockies highway (leaving the red-rock canyon flank lighter).
+        const redClear = f < 0.32 ? 0.45 : 1.0;
+        forestMask = THREE.MathUtils.smoothstep(patch, 0.44, 0.55) * redClear;
       } else if (isOceaniaOutback) {
-        forestMask = THREE.MathUtils.smoothstep(patch, 0.55, 0.65) * 0.42;
+        forestMask = THREE.MathUtils.smoothstep(patch, 0.56, 0.66) * 0.4;
       } else {
-        forestMask = THREE.MathUtils.smoothstep(patch, 0.46, 0.56) * THREE.MathUtils.smoothstep(micro, 0.3, 0.48);
+        // Coherent forest stands with defined treelines & open meadows between them.
+        forestMask = THREE.MathUtils.smoothstep(patch, 0.48, 0.57) * THREE.MathUtils.smoothstep(micro, 0.32, 0.5);
       }
       const depthBoost = isAmazon ? 0.96 : 0.48 + 0.52 * THREE.MathUtils.smoothstep(o, ZONES.midFront + 8, ZONES.deepFront + 32);
       if (randG() > forestMask * depthBoost) continue;
@@ -420,21 +570,16 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
     }
   }
 
-  // (2) Permanent open-front Namib / Deadvlei clay pan: blackened camelthorn trees STRICTLY on the flat pan floor (zero trees on dunes!).
+  // (2) Permanent open-front Namib / Deadvlei clay pan: ~46 clearly visible blackened camelthorn trees!
   const randDv = rng(board.size * 313 + 7);
   for (const dv of terrain.deadvleis ?? []) {
-    const target = Math.round(42 * detail);
-    let placed = 0;
-    for (let tries = 0; tries < target * 14 && placed < target; tries += 1) {
+    const count = Math.round(46 * detail);
+    for (let k = 0; k < count; k += 1) {
       const a = randDv() * Math.PI * 2;
-      const rr = Math.sqrt(randDv());
-      const lu = Math.cos(a) * rr * dv.panRx * 0.78;
-      const lv = Math.sin(a) * rr * dv.panRz * 0.78;
-      const x = dv.panX + lu * dv.ca + lv * dv.sa;
-      const z = dv.panZ - lu * dv.sa + lv * dv.ca;
-      if (!terrain.isDeadvleiPan(x, z)) continue;
-      place('deadTree', x, z, 0.8 + randDv() * 0.5, randDv() * Math.PI * 2, placements, { allowLow: true, distShrink: false });
-      placed += 1;
+      const rr = Math.sqrt(randDv()) * (dv.panR - 1.4);
+      const x = dv.x + Math.cos(a) * rr;
+      const z = dv.z + Math.sin(a) * rr;
+      place('deadTree', x, z, 0.85 + randDv() * 0.55, randDv() * Math.PI * 2, placements, { allowLow: true, distShrink: false });
     }
   }
 
@@ -442,13 +587,13 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
   // savanna at Kilimanjaro's foot, Guilin valley groves (never on cliffs!), Lake Louise Tannen woods,
   // and tropical Pacific island palm groves.
   const randH = rng(board.size * 131 + layout.sides);
-  const horizonBudget = Math.round(7800 * detail);
-  const midR = layout.apothem + ZONES.horizon + 110;
+  const horizonBudget = Math.round(7400 * detail);
+  const midR = layout.apothem + ZONES.horizon + 100;
   const tries = Math.round(((2 * Math.PI * midR) / 0.13) * detail);
   let planted = 0;
   for (let k = 0; k < tries && planted < horizonBudget; k += 1) {
     const a = randH() * Math.PI * 2;
-    const o = ZONES.deepBack + 1 + randH() ** 1.06 * 235;
+    const o = ZONES.deepBack + 1 + randH() ** 1.08 * 210;
     const dx = Math.sin(a);
     const dz = Math.cos(a);
     const side = sideOf(dx, dz);
@@ -462,35 +607,41 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
     const density = HORIZON_DENSITY[zone] ?? 0.7;
 
     if (zone === 'africa') {
-      // Wide authentic Serengeti Savanna (o = 200..405) dotted with clustered flat-top acacia groves!
-      if (o < 200 || o > 405) continue;
-      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 32, { seed: 75, octaves: 3 }), 0.42, 0.56);
-      if (randH() > grove * 0.82) continue;
+      // Wide authentic Serengeti Savanna (o = 195..370) dotted with clustered flat-top acacia groves!
+      if (o < 195 || o > 372) continue;
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 32, { seed: 75, octaves: 3 }), 0.44, 0.58);
+      if (randH() > grove * 0.78) continue;
     } else if (zone === 'southAmerica') {
-      const canopy = THREE.MathUtils.smoothstep(fbm2(x, z, 42, { seed: 73, octaves: 3 }), 0.24, 0.42);
+      // Vast unbroken Amazon rainforest running all the way up to the Andes foothills.
+      const canopy = THREE.MathUtils.smoothstep(fbm2(x, z, 42, { seed: 73, octaves: 3 }), 0.25, 0.42);
       if (randH() > canopy * 0.96) continue;
     } else if (zone === 'oceania') {
-      const isOutback = f < 0.4 && o < ZONES.horizon + 140;
-      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 28, { seed: 73, octaves: 3 }), isOutback ? 0.54 : 0.34, isOutback ? 0.66 : 0.5);
-      if (randH() > density * grove * (isOutback ? 0.38 : 1)) continue;
+      const isOutback = f < 0.44 && o < ZONES.horizon + 145;
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 28, { seed: 73, octaves: 3 }), isOutback ? 0.56 : 0.36, isOutback ? 0.68 : 0.52);
+      if (randH() > density * grove * (isOutback ? 0.35 : 1)) continue;
     } else if (zone === 'northAmerica') {
-      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 38, { seed: 73, octaves: 3 }), 0.38, 0.52);
+      // Dense Tannen & snow-spruce forests framing the scenic highway and wrapping around Lake Louise!
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 38, { seed: 73, octaves: 3 }), 0.42, 0.54);
       if (randH() > density * grove) continue;
     } else {
-      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 36, { seed: 73, octaves: 3 }), 0.45, 0.56);
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 36, { seed: 73, octaves: 3 }), 0.47, 0.58);
       if (randH() > density * grove) continue;
     }
 
+    // Keep trees cleanly off midground scenic highways.
+    if (midground.roadSegments.some((seg) => segDistance(x, z, seg.ax, seg.az, seg.bx, seg.bz).d < seg.halfW + 1.5)) continue;
+
     const y = groundAt(x, z);
-    if (y < WATER_LEVEL + 0.65) continue;
+    if (y < WATER_LEVEL + 0.6) continue;
     const slope = Math.hypot(groundAt(x + 1.5, z) - y, groundAt(x, z + 1.5) - y) / 1.5;
-    const maxTreeY = zone === 'asia' ? 7.2 : 18;
-    const maxSlope = zone === 'asia' ? 0.25 : 0.4;
+    // Strict slope & elevation guard so ZERO trees ever climb steep Guilin karst cliffs or alpine rock walls!
+    const maxTreeY = zone === 'asia' ? 7.5 : 18;
+    const maxSlope = zone === 'asia' ? 0.26 : 0.42;
     if (slope > maxSlope || y > maxTreeY) continue;
     if (terrain.iconWeight(x, z) > 0.04) continue;
     if (terrain.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 20)) continue;
     if (outsideBoard(layout, x, z) < ZONES.deepBack) continue;
-    const isOceaniaOutback = zone === 'oceania' && f < 0.4 && o < ZONES.horizon + 140;
+    const isOceaniaOutback = zone === 'oceania' && f < 0.44 && o < ZONES.horizon + 145;
     const palette = isOceaniaOutback ? CONTINENT_WOODS.oceaniaOutback.far : CONTINENT_WOODS[zone]?.far;
     if (!palette) continue;
     const type = pickWeighted(palette, randH, false);

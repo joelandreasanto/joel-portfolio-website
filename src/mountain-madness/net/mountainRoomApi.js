@@ -223,12 +223,31 @@ export async function startMMOnlineGame(code, { seats, seed }) {
 
 export async function submitMMAction(code, seqIndex, action) {
   const { db, uid, fb } = await getMMOnlineClient();
-  const key = `e${String(seqIndex).padStart(6, '0')}`;
-  await fb.set(fb.ref(db, `mm_rooms/${code}/log/${key}`), {
-    a: JSON.stringify(action),
-    by: uid,
-    t: Date.now(),
-  });
+  const payload = JSON.stringify(action);
+
+  // Transaction-safe sequential slot append: if two players inspect props in the
+  // Castle at the exact same moment, the second player cleanly claims the next slot!
+  let startIdx = Math.max(0, Number(seqIndex) || 0);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if (attempt > 0) {
+      const snap = await fb.get(fb.ref(db, `mm_rooms/${code}/log`));
+      const existing = snap.exists() ? snap.val() : {};
+      const keys = Object.keys(existing).sort();
+      startIdx = keys.length > 0 ? Number(keys[keys.length - 1].slice(1)) + 1 : 0;
+    }
+    const key = `e${String(startIdx).padStart(6, '0')}`;
+    const slotRef = fb.ref(db, `mm_rooms/${code}/log/${key}`);
+    const tx = await fb.runTransaction(slotRef, (cur) => {
+      if (cur !== null) return undefined;
+      return {
+        a: payload,
+        by: uid,
+        t: Date.now(),
+      };
+    });
+    if (tx.committed) return startIdx;
+  }
+  throw new Error('Could not sync move — please try again.');
 }
 
 export async function sendMMChat(code, senderName, text) {

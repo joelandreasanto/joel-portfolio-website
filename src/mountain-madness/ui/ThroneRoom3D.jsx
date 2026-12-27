@@ -1,14 +1,15 @@
 /* ============================================================================
-   MOUNTAIN MADNESS — GRAND MULTI-ROOM CASTLE HALL FINALE UI
-   - Chess-Hall scale Great Hall, Armory, Hearth & Upper Royal Library Balcony
+   MOUNTAIN MADNESS — 4-ROOM INTERCONNECTED CASTLE FINALE UI
+   - Live room checklist showing all 4 connected rooms (Great Hall, West Armory,
+     East Library, South Hearth) + checked item counts per room!
    - Full 360° Free-Look (drag anywhere to look around, pinch/scroll zoom,
-     1st/3rd Person toggle) + Bottom-Left Virtual Thumbstick for effortless
-     phone exploration alongside WASD & tap-to-walk!
-   - Zero hot/cold radar, zero setback trapdoors!
+     1st/3rd POV toggle) + Bottom-Left Virtual Thumbstick on mobile!
+   - Clear banner when the randomized secret mechanism opens the hidden North
+     passage behind the Throne into the Secret Treasure Chamber!
    ============================================================================ */
 
-import React, { useEffect, useRef, useState } from 'react';
-import { THRONE_PROPS, TOTAL_TILES } from '../data/mountainConfig.js';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { THRONE_PROPS, THRONE_ROOMS, TOTAL_TILES } from '../data/mountainConfig.js';
 import { createThroneRoomWorld } from '../world/throneRoomScene.js';
 
 export default function ThroneRoom3D({
@@ -35,7 +36,6 @@ export default function ThroneRoom3D({
   const [currentRoom, setCurrentRoom] = useState('Great Hall');
   const [firstPerson, setFirstPerson] = useState(false);
 
-  // Virtual Thumbstick state (for smooth phone/touch walking while right thumb drags to look 360°!)
   const joyBaseRef = useRef(null);
   const joyPointerIdRef = useRef(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
@@ -75,6 +75,16 @@ export default function ThroneRoom3D({
     worldRef.current?.setFirstPerson(firstPerson);
   }, [firstPerson]);
 
+  const roomProgress = useMemo(() => {
+    const set = new Set(inspectedPropIds);
+    return THRONE_ROOMS.map((room) => {
+      const items = THRONE_PROPS.filter((p) => p.room === room);
+      const checked = items.filter((p) => set.has(p.id)).length;
+      const short = room.replace('West ', '').replace('East ', '').replace('South ', '');
+      return { room, short, checked, total: items.length };
+    });
+  }, [inspectedPropIds]);
+
   const updateJoystick = (clientX, clientY) => {
     const base = joyBaseRef.current;
     if (!base) return;
@@ -90,7 +100,6 @@ export default function ThroneRoom3D({
     const kx = dist > 0.5 ? Math.cos(angle) * clamped : 0;
     const ky = dist > 0.5 ? Math.sin(angle) * clamped : 0;
     setKnobOffset({ x: kx, y: ky });
-    // Normalized: x = right (+1), y = forward (+1 when pushing UP -> negative screen dy!)
     worldRef.current?.setMoveVector(kx / maxR, -ky / maxR);
   };
 
@@ -121,24 +130,54 @@ export default function ThroneRoom3D({
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#221c18] select-none">
       <div ref={mountRef} className="h-full w-full touch-none cursor-grab active:cursor-grabbing" />
 
-      {/* Top Medieval Castle Banner — compact on phones so the Grand Hall shines edge-to-edge! */}
+      {/* Top Castle Navigation & 4-Room Progress Bar */}
       <div className="pointer-events-none absolute left-3 right-3 top-[calc(env(safe-area-inset-top)+3.6rem)] z-10 flex flex-wrap items-start justify-between gap-2 lg:left-4 lg:right-4 lg:top-4">
-        <div className="pointer-events-auto max-w-md rounded-2xl border border-amber-300/40 bg-slate-950/78 px-3 py-2 text-xs text-slate-100 shadow-xl backdrop-blur-md lg:px-4 lg:py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-lg lg:text-xl">{secretDoorOpen ? '👑' : '🏰'}</span>
-            <div>
-              <p className="font-bold text-amber-200">
-                {secretDoorOpen
-                  ? 'Secret Vault Open Behind Throne!'
-                  : `${currentRoom} · ${inspectedPropIds.length}/${THRONE_PROPS.length}`}
-              </p>
-              <p className="hidden text-[11px] text-slate-300 sm:block">
-                {secretDoorOpen
-                  ? 'Head north past the High Throne into the Secret Vault to claim the Summit Crown!'
-                  : 'Drag to look 360° · Walk close to torches, books, armor, portraits & statues (incl. up the Grand Stairs!) to find the hidden latch.'}
+        <div className="pointer-events-auto max-w-lg rounded-2xl border border-amber-300/40 bg-slate-950/82 px-3 py-2 text-xs text-slate-100 shadow-xl backdrop-blur-md lg:px-4 lg:py-2.5">
+          {secretDoorOpen ? (
+            <div className="flex items-center gap-2.5">
+              <span className="text-2xl">🗝️</span>
+              <div>
+                <p className="font-black text-amber-300">
+                  SECRET PASSAGE OPENED BEHIND THE THRONE!
+                </p>
+                <p className="text-[11px] text-amber-100/90">
+                  Walk North through the glowing Great Hall doorway into the Secret Treasure Chamber &amp; claim the Crown to win!
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span>🏰</span>
+                <p className="font-bold text-amber-200">
+                  {currentRoom} · Find the Hidden Switch ({inspectedPropIds.length}/{THRONE_PROPS.length})
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {roomProgress.map((rp) => {
+                  const active = currentRoom === rp.room;
+                  const done = rp.checked === rp.total;
+                  return (
+                    <span
+                      key={rp.room}
+                      className={`rounded-lg border px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        done
+                          ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                          : active
+                            ? 'border-amber-300/70 bg-amber-400/20 text-amber-200'
+                            : 'border-white/15 bg-white/5 text-slate-300'
+                      }`}
+                    >
+                      {rp.short} {rp.checked}/{rp.total}
+                    </span>
+                  );
+                })}
+              </div>
+              <p className="hidden text-[10px] text-slate-300 sm:block">
+                Walk through the wide West, East &amp; South archways to check torches, books, armor, portraits &amp; hearth for the secret passage!
               </p>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5 lg:gap-2">
@@ -157,7 +196,7 @@ export default function ThroneRoom3D({
           {closestRival && (
             <div className="hidden rounded-xl border border-rose-400/45 bg-rose-950/80 px-3 py-2 text-xs font-semibold text-rose-200 shadow-lg backdrop-blur sm:block">
               {closestRival.inThroneRoom
-                ? `⚠️ ${closestRival.name} is ALSO in the Castle!`
+                ? `⚠️ ${closestRival.name} is ALSO hunting the Castle!`
                 : `🏃 ${closestRival.name}: Tile ${closestRival.tile}/${TOTAL_TILES - 1}`}
             </div>
           )}
@@ -174,14 +213,14 @@ export default function ThroneRoom3D({
         </div>
       </div>
 
-      {/* Latest Event / Discovery Toast */}
+      {/* Latest Discovery Feedback Toast */}
       {lastMessage && (
-        <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+7.1rem)] z-10 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-amber-300/35 bg-slate-950/84 px-3.5 py-1.5 text-center text-[11px] font-medium text-amber-100 shadow-lg backdrop-blur lg:top-24 lg:text-xs">
+        <div className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top)+9.5rem)] z-10 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl border border-amber-300/35 bg-slate-950/86 px-3.5 py-1.5 text-center text-[11px] font-medium text-amber-100 shadow-lg backdrop-blur lg:top-28 lg:text-xs">
           {lastMessage}
         </div>
       )}
 
-      {/* Bottom-Left Virtual Thumbstick (Mobile / Touch — drag screen with right thumb to look 360°!) */}
+      {/* Bottom-Left Virtual Thumbstick (Mobile) */}
       <div className="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1.15rem)] left-4 z-20 flex flex-col items-center gap-1.5 lg:hidden">
         <div
           ref={joyBaseRef}
@@ -191,7 +230,6 @@ export default function ThroneRoom3D({
           onPointerCancel={handleJoyUp}
           className="relative flex h-28 w-28 touch-none items-center justify-center rounded-full border-2 border-amber-300/40 bg-slate-950/55 shadow-2xl backdrop-blur-md"
         >
-          {/* Directional guide ticks */}
           <span className="pointer-events-none absolute top-2 text-[10px] font-bold text-amber-200/55">▲</span>
           <span className="pointer-events-none absolute bottom-2 text-[10px] font-bold text-amber-200/55">▼</span>
           <span className="pointer-events-none absolute left-2.5 text-[10px] font-bold text-amber-200/55">◀</span>
@@ -206,7 +244,7 @@ export default function ThroneRoom3D({
         </span>
       </div>
 
-      {/* Bottom-Right Thumb-Friendly Action Button (Mobile) */}
+      {/* Bottom-Right Thumb-Friendly Inspect / Claim Treasure Button (Mobile) */}
       <div className="pointer-events-auto absolute bottom-[calc(env(safe-area-inset-bottom)+1.6rem)] right-4 z-20 flex flex-col items-end gap-2 lg:hidden">
         {nearCrown ? (
           <button
@@ -220,9 +258,9 @@ export default function ThroneRoom3D({
           <button
             type="button"
             onClick={() => onInspectProp?.(nearestProp.id)}
-            className="max-w-[180px] rounded-2xl bg-amber-400 px-4 py-3 text-xs font-extrabold text-slate-950 shadow-xl active:scale-95"
+            className="max-w-[190px] rounded-2xl bg-amber-400 px-4 py-3 text-xs font-extrabold text-slate-950 shadow-xl active:scale-95"
           >
-            🔍 {nearestProp.label}
+            🔍 Check {nearestProp.label}
           </button>
         ) : (
           <div className="rounded-xl border border-white/15 bg-slate-950/72 px-3 py-2 text-[10px] font-semibold text-slate-300 backdrop-blur">
@@ -237,7 +275,7 @@ export default function ThroneRoom3D({
           <div className="text-xs text-slate-300">
             <span className="font-semibold text-white">Drag</span> to look 360° ·{' '}
             <span className="font-semibold text-white">WASD</span> or{' '}
-            <span className="font-semibold text-white">Click</span> to walk
+            <span className="font-semibold text-white">Click</span> to explore all 4 rooms
           </div>
 
           {nearCrown ? (
@@ -254,7 +292,7 @@ export default function ThroneRoom3D({
               onClick={() => onInspectProp?.(nearestProp.id)}
               className="shrink-0 rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300 cursor-pointer"
             >
-              Inspect {nearestProp.label} (E)
+              Check {nearestProp.label} (E)
             </button>
           ) : (
             <span className="shrink-0 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-[11px] text-slate-400">

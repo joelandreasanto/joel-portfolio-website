@@ -342,21 +342,35 @@ export const AMERICAS = {
       const z = pv * (D / 2) + Math.sin(a) * 0.8 * 1.15;
       k.box(0.1, 0.006, 0.03, plank, x, 0.02, z, { ry: -a + Math.PI / 2 });
     }
-    // Old Faithful erupts roughly every 45 seconds.
+    // Patch 9: Old Faithful erupts dramatically every 14 seconds with a bright spraying water/steam jet,
+    // plus two staggered flanking geysers so the basin is constantly alive with real eruptions!
     const ox = 0.62 * (W / 2);
     const oz = 0.3 * (D / 2);
     steamPlume(k, ox, 0.06, oz, {
-      count: 16,
-      height: 1.0,
-      spread: 0.08,
-      size: 0.2,
+      count: 26,
+      height: 1.15,
+      spread: 0.11,
+      size: 0.24,
       strength: (t) => {
-        const p = (t % 45) / 45;
-        return p < 0.2 ? Math.sin((p / 0.2) * Math.PI) : 0.12;
+        const p = (t % 14) / 14;
+        return p < 0.45 ? 0.22 + 0.78 * Math.sin((p / 0.45) * Math.PI) : 0.22;
       },
     });
-    k.cyl(0.03, 0.02, stone([206, 200, 186]), ox, 0.045, oz, { seg: 10, rt: 0.018 });
-    for (const [x, z] of [[0.25, -0.55], [-0.95, 0.6], [0.8, -0.35]]) steamPlume(k, x, 0.02, z, { count: 4, height: 0.35, spread: 0.06, size: 0.18 });
+    k.cyl(0.036, 0.028, stone([206, 200, 186]), ox, 0.045, oz, { seg: 10, rt: 0.02 });
+    // Staggered flanking geysers spraying jets into the air.
+    for (const [x, z, phase, hG] of [[0.34, -0.52, 4.5, 0.78], [-0.95, 0.56, 9.2, 0.66], [0.82, -0.32, 1.8, 0.54]]) {
+      k.cyl(0.024, 0.018, stone([200, 194, 180]), x, 0.015, z, { seg: 8, rt: 0.014 });
+      steamPlume(k, x, 0.03, z, {
+        count: 14,
+        height: hG,
+        spread: 0.075,
+        size: 0.19,
+        strength: (t) => {
+          const p = ((t + phase) % 12) / 12;
+          return p < 0.4 ? 0.18 + 0.82 * Math.sin((p / 0.4) * Math.PI) : 0.18;
+        },
+      });
+    }
     // Lodgepole pines round the basin, a few standing dead in the runoff.
     for (let i = 0, n = 0; i < 600 && n < 90; i += 1) {
       const x = (((i * 0.7548776) % 1) - 0.5) * W * 0.96;

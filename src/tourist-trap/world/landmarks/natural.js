@@ -755,74 +755,126 @@ export const NATURAL = {
   },
 
   /**
-   * Patch 7: Lake Louise & Victoria Glacier — sculpted Rocky Mountain glacial basin with
-   * turquoise lake, Victoria Glacier peaks behind, iconic Chateau Lake Louise & boathouse.
+   * Patch 9: Fairmont Chateau Lake Louise & Boathouse — foreground Hero Stage vignette framing
+   * permanent Lake Louise & Victoria Glacier on the North America horizon.
    */
   'lake-louise'(k) {
-    const Z = 1.05;
-    const W = 2.8;
-    const D = 2.2;
+    const Z = 0.9;
+    const W = 2.4;
+    const D = 1.85;
     const height = (u, v) => {
-      const peak = (pu, pv, rad, h) => {
-        const d = Math.hypot((u - pu) / rad, (v - pv) / (rad * 1.05));
-        return d < 1 ? h * (1 - d) ** 1.32 : 0;
-      };
-      // Victoria Glacier amphitheatre rising behind the emerald lake.
-      const jag = 0.92 + 0.14 * ridged(u * 4, v * 4, 1, { seed: 261, octaves: 3 });
-      const peaks = Math.max(
-        peak(-0.46, 0.38, 0.56, 0.86),
-        peak(0.06, 0.52, 0.62, 1.0),
-        peak(0.5, 0.36, 0.54, 0.84),
-        peak(-0.78, 0.08, 0.36, 0.46),
-        peak(0.76, 0.04, 0.36, 0.44),
-      ) * jag;
-      // Shore apron in front of the lake for Chateau Lake Louise.
-      const shore = smoothstep(-0.34 - v, -0.05, 0.12) * Math.max(0, 1 - Math.abs(u) * 1.08) * 0.08;
-      // Glacial lake basin carved cleanly in front of the glacier.
-      const lake = Math.exp(-(((u) / 0.56) ** 2 + ((v + 0.14) / 0.36) ** 2)) * 0.22;
-      return Math.max(-0.04, Math.max(peaks, shore) - lake * (1 - smoothstep(v, 0.16, 0.3)));
+      const r = Math.hypot(u * 0.88, v * 0.92);
+      const bank = Math.max(0, 1 - r) ** 1.2 * 0.16 * smoothstep(-v, -0.25, 0.35);
+      const cove = Math.exp(-(((u) / 0.6) ** 2 + ((v - 0.36) / 0.34) ** 2)) * 0.18;
+      return Math.max(-0.04, bank - cove);
     };
     k.terrain(
       W,
       D,
       height,
       (h, sl, u, v, c) => {
-        if (h < 0.02) c.copy(COL.sand);
-        else {
-          mix(c, COL.forest, COL.rock, smoothstep(h, 0.16, 0.32));
-          const glacier = Math.exp(-(((u - 0.04) / 0.24) ** 2)) * smoothstep(h, 0.14, 0.34);
-          if (h > 0.44 || glacier > 0.38) {
-            c.lerp(h > 0.46 ? COL.snow : C('#cfe4ef'), Math.max(smoothstep(h, 0.44, 0.56), glacier) * (1 - smoothstep(sl, 0.48, 0.78)));
-          }
-        }
+        if (h < 0.015) c.copy(COL.sand);
+        else mix(c, COL.forest, COL.grass, fbm2(u * 8, v * 8, 1, { seed: 263 }));
+        if (sl > 0.35) c.lerp(COL.rock, 0.45);
       },
       0,
       Z,
-      { res: 150, floor: -0.02 },
+      { res: 110, floor: -0.02 },
     );
-    // Bright glacial-flour turquoise Lake Louise.
-    k.water(1.56, 0.96, 0, Z - 0.12, 0.032, { mat: lagoon(0x28c6cc) });
-    // Iconic Chateau Lake Louise along the front-left shore.
-    const cream = litWindows(0xeae2d2, 10, 3);
-    const copper = paint(0x3f7b6d, 0.45, 0.25);
-    const chY = 0.06;
-    k.box(0.54, 0.17, 0.16, cream, -0.18, chY, Z - 0.62);
-    k.box(0.24, 0.22, 0.18, cream, -0.18, chY, Z - 0.62);
-    gableRoof(k, 0.58, 0.2, 0.08, copper, -0.18, chY + 0.17, Z - 0.62);
-    hipRoof(k, 0.28, 0.22, 0.1, copper, -0.18, chY + 0.22, Z - 0.62);
-    // Wooden canoe boathouse on the right shore.
-    k.box(0.14, 0.06, 0.1, wood([130, 88, 56]), 0.46, chY, Z - 0.54, { ry: -0.25 });
-    gableRoof(k, 0.16, 0.12, 0.045, paint(0x5a3b2a, 0.7), 0.46, chY + 0.06, Z - 0.54, { ry: -0.25 });
-    // Dense Banff spruces framing both shores.
-    for (const [x, z, h] of [
-      [-0.78, Z - 0.44, 0.26],
-      [-0.92, Z - 0.12, 0.28],
-      [-0.64, Z - 0.66, 0.22],
-      [0.72, Z - 0.4, 0.26],
-      [0.9, Z - 0.1, 0.3],
-      [0.26, Z - 0.68, 0.22],
+    // Turquoise lakeside cove lapping at the boathouse dock.
+    k.water(1.5, 0.8, 0, Z + 0.34, 0.025, { mat: lagoon(0x28c6cc) });
+    // Iconic Fairmont Chateau Lake Louise facing the lake & permanent Victoria Glacier behind.
+    const cream = litWindows(0xeee6d8, 12, 3);
+    const copper = paint(0x3a7a6c, 0.42, 0.25);
+    const chY = 0.1;
+    k.box(0.84, 0.26, 0.22, cream, -0.12, chY, Z - 0.24);
+    k.box(0.36, 0.34, 0.26, cream, -0.12, chY, Z - 0.24);
+    gableRoof(k, 0.9, 0.27, 0.12, copper, -0.12, chY + 0.26, Z - 0.24);
+    hipRoof(k, 0.42, 0.31, 0.15, copper, -0.12, chY + 0.34, Z - 0.24);
+    // Wooden canoe boathouse & dock extending into turquoise water.
+    const timber = wood([130, 88, 56]);
+    k.box(0.2, 0.09, 0.14, timber, 0.56, chY - 0.02, Z - 0.08, { ry: -0.22 });
+    gableRoof(k, 0.24, 0.17, 0.065, paint(0x5a3b2a, 0.7), 0.56, chY + 0.07, Z - 0.08, { ry: -0.22 });
+    k.box(0.14, 0.02, 0.26, timber, 0.52, 0.038, Z + 0.08, { ry: -0.22 });
+    // Red Canadian canoes moored by the dock.
+    for (const [cx, cz] of [[0.42, Z + 0.16], [0.64, Z + 0.14]]) k.box(0.032, 0.016, 0.13, paint(0xc82828, 0.45), cx, 0.032, cz, { ry: 0.3 });
+    // Classic Banff Tannen / spruce pines framing both sides.
+    for (const [x, z, h, snow] of [
+      [-0.82, Z - 0.32, 0.38, true],
+      [-0.94, Z - 0.04, 0.42, false],
+      [-0.68, Z - 0.48, 0.34, true],
+      [0.82, Z - 0.28, 0.4, false],
+      [0.92, Z + 0.04, 0.36, true],
     ]) {
-      k.tree('pine', h, x, z, { y: 0.05, variant: 0, ry: x * 5 });
+      k.tree(snow ? 'snowPine' : 'pine', h, x, z, { y: 0.06, variant: 0, ry: x * 5 });
+    }
+  },
+
+  /**
+   * Patch 9: Niagara Falls (Horseshoe Falls) — curved sheer limestone escarpment, wide thundering
+   * turquoise cascade plunging into the misty Niagara River gorge, observation overlook & pines.
+   */
+  'niagara-falls'(k) {
+    const Z = 1.0;
+    const W = 3.0;
+    const D = 2.2;
+    // Horseshoe lip arc centered at (u = 0, v = 0.26), open toward the front gorge (-v).
+    const arcR = (u, v) => Math.hypot(u / 0.56, (v - 0.18) / 0.46);
+    const height = (u, v) => {
+      const mask = smoothstep(1 - Math.hypot(u * 0.92, v * 0.88), 0, 0.32);
+      const inGorge = v < 0.18 ? Math.abs(u) < 0.56 : arcR(u, v) < 1;
+      const dEdge = v < 0.18 ? 0.56 - Math.abs(u) : (1 - arcR(u, v)) * 0.56;
+      const cliff = inGorge ? 1 - smoothstep(dEdge, 0, 0.06) : 1;
+      const plateau = cliff * (0.48 + 0.04 * fbm2(u * 6, v * 6, 1, { seed: 281 })) * mask;
+      const gorgeFloor = 0.04 * mask;
+      return Math.max(gorgeFloor, plateau);
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        if (sl > 0.45) mix(c, COL.limestoneDark, COL.rockDark, smoothstep(Math.sin(h * 44), -0.3, 0.8) * 0.65);
+        else if (h > 0.32) mix(c, COL.forest, COL.grass, fbm2(u * 8, v * 8, 1, { seed: 283 }));
+        else c.copy(COL.rock);
+      },
+      0,
+      Z,
+      { res: 155 },
+    );
+    // Upper Niagara River gliding into the Horseshoe lip & deep turquoise gorge water below.
+    k.water(1.55, 0.72, 0, Z + 0.68, 0.495, { mat: lagoon(0x2896a8) });
+    k.water(1.48, 1.35, 0, Z - 0.18, 0.055, { mat: lagoon(0x247f94) });
+    // Thundering curved Horseshoe waterfall curtain dropping 51 m into billowing mist!
+    const segs = 12;
+    const rx = 0.54 * (W / 2);
+    const rz = 0.44 * (D / 2);
+    const cz = Z + 0.18 * (D / 2);
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI;
+      const a1 = ((i + 1) / segs) * Math.PI;
+      const am = (a0 + a1) * 0.5;
+      const x0 = Math.cos(a0) * rx;
+      const z0 = cz + Math.sin(a0) * rz;
+      const x1 = Math.cos(a1) * rx;
+      const z1 = cz + Math.sin(a1) * rz;
+      const segW = Math.hypot(x1 - x0, z1 - z0) * 1.06;
+      const ry = Math.atan2(-(z1 - z0), x1 - x0);
+      k.falls(segW, 0.46, (x0 + x1) * 0.5, 0.045, (z0 + z1) * 0.5, { ry });
+      if (i % 3 === 1) {
+        steamPlume(k, Math.cos(am) * rx * 0.82, 0.07, cz + Math.sin(am) * rz * 0.82, { count: 7, height: 0.46, spread: 0.26, size: 0.34 });
+      }
+    }
+    // Table Rock stone overlook terrace on the left cliff rim & Niagara spruce/maple woods.
+    k.box(0.28, 0.05, 0.42, stone([180, 176, 168]), -0.96, 0.48, Z - 0.06);
+    for (const [x, z, h] of [
+      [-1.12, Z + 0.32, 0.24],
+      [-1.08, Z - 0.46, 0.22],
+      [1.06, Z + 0.26, 0.25],
+      [1.12, Z - 0.36, 0.22],
+      [0.98, Z + 0.62, 0.24],
+    ]) {
+      k.tree('pine', h, x, z, { y: 0.46, variant: 0, ry: x * 4 });
     }
   },
 

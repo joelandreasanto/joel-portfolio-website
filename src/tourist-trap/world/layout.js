@@ -61,10 +61,10 @@ export const ZONES = {
   hubBack: 30,
   /** Zone 3: natural country & dunes / savanna / Amazon buffer run between these two. */
   deepFront: 36,
-  deepBack: 152,
+  deepBack: 185,
   /** Zone 4: the expansive 360° continent horizon ring starts here and runs out to horizonOuter. */
-  horizon: 172,
-  horizonOuter: 450,
+  horizon: 205,
+  horizonOuter: 560,
 };
 /** Depth of the outer world modelled per site (to the back of Zone 3, plus a little). */
 export const RING_DEPTH = ZONES.deepBack + 6;

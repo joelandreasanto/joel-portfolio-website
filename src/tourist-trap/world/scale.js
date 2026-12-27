@@ -80,9 +80,10 @@ export const REAL_HEIGHT = {
   'machu-picchu': { m: 360, nature: true, spread: 1.25 },
   arequipa: { m: 40 },
   'isla-del-sol': { m: 200, nature: true, spread: 1.6 },
-  'lake-louise': { m: 480, nature: true, spread: 1.45 }, // Victoria Glacier peaks, emerald lake & Chateau Lake Louise
-  yellowstone: { m: 40 }, // Old Faithful's plume
-  yosemite: { m: 42 }, // Yosemite Valley Lodge, Merced River & giant sequoias framing permanent Half Dome
+  'lake-louise': { m: 36 }, // Fairmont Chateau Lake Louise & boathouse framing permanent Lake Louise & Victoria Glacier
+  yellowstone: { m: 46 }, // Old Faithful & erupting geysers above Grand Prismatic Spring
+  'niagara-falls': { m: 68, nature: true, spread: 1.65 }, // Horseshoe Falls curved gorge & mist plume
+  yosemite: { m: 42 }, // retired legacy save fallback
   'grand-canyon': { m: 340, nature: true, spread: 1.55 }, // Stratified Colorado Plateau gorge & Desert View Watchtower
   'golden-gate': { m: 227 },
   'statue-of-liberty': { m: 93 },

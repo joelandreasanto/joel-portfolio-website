@@ -83,7 +83,7 @@ const ENV_REFRESH_MS = 1500;
  * Fog densities in dayCycle.js are tuned for a world this wide; Patch 3 measures it against the
  * horizon ring, so the far continent ranges fade softly into the sky on every board shape.
  */
-const FOG_REFERENCE_RADIUS = 345;
+const FOG_REFERENCE_RADIUS = 425;
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
 
 const lastEmoteSeq = (g) => g.chat.reduce((max, m) => (m.kind === 'emote' && m.seq > max ? m.seq : max), 0);
@@ -133,7 +133,7 @@ export function createWorld(container, game, callbacks = {}) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x9fc7e8, 0.003);
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2400);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 3000);
 
   const layout = buildLayout(game.board);
   const fogScale = FOG_REFERENCE_RADIUS / layout.horizonRadius;

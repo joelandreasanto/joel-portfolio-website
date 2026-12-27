@@ -21,23 +21,21 @@ export const AFRICA = {
   },
 
   /**
-   * Patch 5A: Deadvlei: the white clay pan ringed by the highest red dunes on Earth, each a
-   * sharp-crested star dune with a long windward slope and a dark, steep slip face, the
-   * black 900-year-old camelthorn trees standing on the cracked pan.
+   * Patch 9: Deadvlei: open-front white cracked clay pan framed around the back and flanks by
+   * towering smooth red-orange Namib dunes (never blocking the front view!), populated by 26
+   * starkly visible 900-year-old blackened camelthorn trees.
    */
   deadvlei(k) {
     const W = 3.0;
     const D = 2.4;
-    const panR = (u, v) => Math.hypot((u + 0.05) / 0.36, (v + 0.12) / 0.3);
-    // Crest lines: [u0, v0, angle, length, height]; each dune swells to a peak along its crest.
+    const panR = (u, v) => Math.hypot(u / 0.44, (v + 0.16) / 0.36);
+    // Open-front horseshoe of smooth Namib star dunes curving around the BACK and SIDES only!
     const crests = [
-      [-0.45, 0.45, 0.5, 0.75, 1.0], // Big Daddy behind the pan
-      [0.35, 0.5, -0.4, 0.7, 0.82],
-      [0.62, -0.05, 1.25, 0.6, 0.62],
-      [-0.7, -0.15, 1.9, 0.55, 0.58],
-      [0.05, 0.85, 0.05, 0.9, 0.7],
-      [-0.2, -0.7, -0.2, 0.7, 0.42],
-      [0.55, -0.6, 0.6, 0.5, 0.4],
+      [-0.45, 0.46, 0.45, 0.78, 1.0], // Big Daddy towering behind the pan
+      [0.36, 0.48, -0.4, 0.74, 0.86],
+      [0.68, 0.06, 1.25, 0.56, 0.6],
+      [-0.72, 0.04, 1.9, 0.56, 0.58],
+      [0.02, 0.82, 0.05, 0.92, 0.74],
     ];
     const height = (u, v) => {
       let h = 0;
@@ -48,30 +46,44 @@ export const AFRICA = {
         const dv = v - v0;
         const along = du * ca + dv * sa;
         let across = -du * sa + dv * ca;
-        across += 0.05 * Math.sin(along * 9 + u0 * 5);
+        across += 0.04 * Math.sin(along * 7 + u0 * 5);
         const bell = Math.max(0, 1 - (along / len) ** 2);
         if (bell <= 0) continue;
-        const peak = hh * bell ** 0.8;
-        const ww = 0.42 * peak + 0.06;
-        const lw = 0.16 * peak + 0.03;
-        const p = across < 0 ? Math.max(0, 1 + across / ww) ** 1.5 : Math.max(0, 1 - across / lw) ** 1.1;
+        const peak = hh * bell ** 0.95;
+        const ww = 0.44 * peak + 0.07;
+        const lw = 0.2 * peak + 0.04;
+        const p = across < 0 ? Math.max(0, 1 + across / ww) ** 1.45 : Math.max(0, 1 - across / lw) ** 1.25;
         h = Math.max(h, peak * p);
       }
-      h += 0.015 * fbm2(u * 14, v * 14, 1, { seed: 131 });
-      return h * smoothstep(panR(u, v), 1, 1.35);
+      // Keep the front sightline completely flat and open!
+      const openFront = smoothstep(v, -0.58, -0.18);
+      h *= openFront;
+      h += 0.01 * fbm2(u * 12, v * 12, 1, { seed: 131 }) * openFront;
+      return h * smoothstep(panR(u, v), 0.98, 1.32);
     };
     k.terrain(W, D, height, (h, sl, u, v, c) => {
-      if (panR(u, v) < 1.08 && h < 0.02) {
-        c.set(0xece5d4).lerp(new THREE.Color(0xd7cdb8), smoothstep(fbm2(u * 40, v * 40, 1, { seed: 133 }), 0.55, 0.75));
+      if (panR(u, v) < 1.12 && h < 0.025) {
+        c.set(0xefe8d6).lerp(new THREE.Color(0xd7ccb5), smoothstep(fbm2(u * 40, v * 40, 1, { seed: 133 }), 0.55, 0.75));
         return;
       }
-      c.set(0xd36a30).lerp(new THREE.Color(0xe0894a), smoothstep(h, 0.3, 0.9) * 0.5);
-      c.lerp(new THREE.Color(0x9a4320), smoothstep(sl, 0.3, 0.6) * 0.8);
-      c.lerp(new THREE.Color(0xd9c09a), (1 - smoothstep(h, 0.0, 0.05)) * 0.6);
+      c.set(0xd86f34).lerp(new THREE.Color(0xe68e4f), smoothstep(h, 0.25, 0.85) * 0.52);
+      c.lerp(new THREE.Color(0x9a4320), smoothstep(sl, 0.28, 0.58) * 0.75);
+      c.lerp(new THREE.Color(0xdcc29c), (1 - smoothstep(h, 0.0, 0.05)) * 0.55);
     }, 0, 0, { res: 170 });
-    // The dead camelthorns: blackened, twisted, scattered over the pan.
-    const trees = [[-0.3, -0.25, 1], [0.0, -0.1, 0.85], [0.25, -0.3, 0.95], [-0.12, 0.08, 0.75], [0.28, 0.02, 0.8], [-0.4, -0.05, 0.7], [0.1, -0.42, 0.65], [-0.2, -0.45, 0.9], [0.45, -0.2, 0.6]];
-    for (const [u, v, s] of trees) k.tree('deadTree', 0.07 * s, u * (W / 2), v * (D / 2), { variant: Math.round(s * 10) % 3, ry: u * 9 });
+    // 26 blackened, twisted camelthorn trees standing starkly across the open white pan.
+    const trees = [
+      [-0.36, -0.34, 1.05], [-0.14, -0.22, 0.92], [0.06, -0.14, 1.0], [0.28, -0.28, 0.96],
+      [-0.24, -0.04, 0.86], [0.18, 0.02, 0.88], [-0.42, -0.16, 0.78], [0.42, -0.14, 0.82],
+      [-0.04, -0.44, 0.9], [0.22, -0.46, 0.74], [-0.28, -0.48, 0.84], [0.36, -0.38, 0.76],
+      [-0.08, 0.08, 0.8], [0.02, -0.32, 1.08], [-0.32, -0.24, 0.72], [0.14, -0.18, 0.82],
+      [-0.18, -0.36, 0.95], [0.32, -0.04, 0.78], [-0.46, -0.28, 0.7], [0.46, -0.26, 0.68],
+      [-0.12, -0.12, 0.88], [0.24, -0.1, 0.92], [-0.22, -0.28, 0.75], [0.08, -0.42, 0.86],
+      [-0.38, -0.06, 0.82], [0.12, 0.1, 0.76],
+    ];
+    for (let i = 0; i < trees.length; i += 1) {
+      const [u, v, s] = trees[i];
+      k.tree('deadTree', 0.095 * s, u * (W / 2), v * (D / 2), { variant: i % 3, ry: i * 1.7 });
+    }
   },
 
   /**

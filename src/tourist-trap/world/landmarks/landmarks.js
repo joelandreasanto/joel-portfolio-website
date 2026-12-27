@@ -283,21 +283,21 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
     bySide[entry.tile.side].push({ entry, s, v, hw, hd });
   }
 
-  // 3. Flatten each continent side's Hero Stage pad so every rising monument emerges from level ground.
+  // 3. Flatten each continent side's Hero Stage pad tightly so midground woods frame it closely.
   const stageFlats = [];
   const stageFrames = [];
   for (let side = 0; side < layout.sides; side += 1) {
     const nm = layout.normals[side];
     const items = bySide[side];
-    const maxHw = items.reduce((m, it) => Math.max(m, it.hw), 12);
-    const maxHd = items.reduce((m, it) => Math.max(m, it.hd), 12);
-    const centerRho = layout.apothem + STAGE_FRONT + Math.min(maxHd, 26);
+    const maxHw = items.reduce((m, it) => Math.max(m, it.hw), 11);
+    const maxHd = items.reduce((m, it) => Math.max(m, it.hd), 11);
+    const centerRho = layout.apothem + STAGE_FRONT + Math.min(maxHd, 22);
     const cx = nm.x * centerRho;
     const cz = nm.z * centerRho;
-    const clearR = Math.min(36, Math.max(16, Math.hypot(maxHw, maxHd) * 0.92 + 3.5));
+    const clearR = Math.min(23, Math.max(13, Math.max(maxHw, maxHd) * 0.82 + 2.5));
     stageFrames[side] = { nm, cx, cz, centerRho, clearR, maxHw, maxHd };
-    stageFlats.push({ x: cx, z: cz, r: clearR });
-    stageClearZones.push({ x: cx, z: cz, r: clearR + 1.5 });
+    stageFlats.push({ x: cx, z: cz, r: clearR + 3 });
+    stageClearZones.push({ x: cx, z: cz, r: clearR });
   }
   flatten?.(stageFlats);
 
@@ -312,13 +312,13 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
     const { nm, cx, cz, clearR } = frame;
     const stageBaseY = groundAt(cx, cz);
 
-    // Soft radial biome-blending disc sitting flush on the Hero Stage ground.
+    // Soft radial biome-blending disc sitting flush on the Hero Stage (strictly clear of the airport runway!).
     const padGeo = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
     const padMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(BIOME_TINTS[`zone_${board.sideZones?.[side] || 'europe'}`] || BIOME_TINTS.zone_europe),
       alphaMap: featherTex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.42,
       roughness: 0.95,
       metalness: 0,
       depthWrite: false,
@@ -326,6 +326,11 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -2,
     });
+    const safePadRadius = (meta) => {
+      if (!meta) return 11;
+      const distFromAirportClear = Math.max(8, meta.rho - (layout.apothem + 20.5));
+      return Math.min(21, Math.min(distFromAirportClear, Math.max(10, meta.radius * 1.08)));
+    };
     const padMesh = new THREE.Mesh(padGeo, padMat);
     padMesh.position.set(cx, stageBaseY + 0.035, cz);
     padMesh.scale.setScalar(clearR * 0.96);
@@ -465,6 +470,7 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
         holder,
         sinkDepth,
         radius: Math.max(hw, hd),
+        rho,
         sx,
         sz,
         baseY,
@@ -488,6 +494,7 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
       t: 1,
       padMesh,
       padMat,
+      safePadRadius,
       padFromColor: starterMeta ? starterMeta.tint.clone() : padMat.color.clone(),
       padToColor: starterMeta ? starterMeta.tint.clone() : padMat.color.clone(),
       dustMesh,
@@ -506,7 +513,7 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
       starterMeta.visibility = 1;
       padMat.color.copy(starterMeta.tint);
       padMesh.position.set(starterMeta.sx, starterMeta.baseY + 0.035, starterMeta.sz);
-      padMesh.scale.setScalar(Math.max(12, starterMeta.radius * 1.45));
+      padMesh.scale.setScalar(safePadRadius(starterMeta));
     }
     stages[side] = stageState;
   }
@@ -618,7 +625,7 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
       st.padFromColor.copy(next.tint);
       st.padToColor.copy(next.tint);
       st.padMesh.position.set(next.sx, next.baseY + 0.035, next.sz);
-      st.padMesh.scale.setScalar(Math.max(12, next.radius * 1.45));
+      st.padMesh.scale.setScalar(st.safePadRadius(next));
       st.dustMesh.visible = false;
       st.beamMesh.visible = false;
       st.pulseT = 0;
@@ -694,7 +701,7 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
             st.padFromColor.copy(st.padMat.color);
             st.padToColor.copy(next.tint);
             st.padMesh.position.set(next.sx, next.baseY + 0.035, next.sz);
-            st.padMesh.scale.setScalar(Math.max(12, next.radius * 1.45));
+            st.padMesh.scale.setScalar(st.safePadRadius(next));
             next.holder.visible = true;
             next.holder.position.y = -next.sinkDepth;
             next.holder.scale.set(0.94, 0.92, 0.94);

@@ -57,8 +57,8 @@ export const LANDMARKS = [
 
   // ── North America (6) ───────────────────────────────────────────────────
   { id: 'lake-louise', no: 32, name: 'Lake Louise / Banff', short: 'Lake Louise', country: 'Canada', flag: '🇨🇦', region: 'northAmerica', subregion: 'northAmerica', priceTier: 2, biome: 'glacialLake', ambience: 'alpine', glyph: 'lakePeaks', blurb: 'Glacier-fed turquoise under the Victoria Glacier.' },
-  { id: 'yellowstone', no: 33, name: 'Yellowstone', short: 'Yellowstone', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 2, biome: 'geothermalBasin', ambience: 'savanna', glyph: 'geyser', blurb: 'Old Faithful and a basin of steaming geysers.', feature: 'steamingGeysers' },
-  { id: 'yosemite', no: 34, name: 'Yosemite Half Dome', short: 'Half Dome', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 3, biome: 'glacialLake', ambience: 'alpine', glyph: 'halfDome', blurb: 'A granite dome sliced clean in half by glaciers.' },
+  { id: 'yellowstone', no: 33, name: 'Yellowstone', short: 'Yellowstone', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 2, biome: 'geothermalBasin', ambience: 'savanna', glyph: 'geyser', blurb: 'Old Faithful and a basin of erupting steaming geysers.', feature: 'steamingGeysers' },
+  { id: 'niagara-falls', no: 34, name: 'Niagara Falls', short: 'Niagara Falls', country: 'Canada / USA', flag: '🇨🇦', region: 'northAmerica', subregion: 'northAmerica', priceTier: 3, biome: 'coastalBay', ambience: 'waterfall', glyph: 'waterfall', blurb: 'The thundering Horseshoe Falls plunging into a misty emerald gorge.' },
   { id: 'grand-canyon', no: 35, name: 'Grand Canyon', short: 'Grand Canyon', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 4, biome: 'layeredRedCanyon', ambience: 'desertWind', glyph: 'canyon', blurb: 'Two billion years of rock layered in red and gold.' },
   { id: 'golden-gate', no: 36, name: 'Golden Gate Bridge', short: 'Golden Gate', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 4, biome: 'coastalBay', ambience: 'ocean', glyph: 'suspensionBridge', blurb: 'International Orange towers piercing the fog.' },
   { id: 'statue-of-liberty', no: 37, name: 'Statue of Liberty', short: 'Liberty', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 5, biome: 'coastalBay', ambience: 'ocean', glyph: 'torchStatue', blurb: 'Lady Liberty lifting her torch over New York Harbor.' },
@@ -75,9 +75,10 @@ export const LANDMARKS = [
   { id: 'matterhorn', no: 45, name: 'Matterhorn', short: 'Matterhorn', country: 'Switzerland', flag: '🇨🇭', region: 'europe', subregion: 'centralEurope', priceTier: 4, biome: 'alpineSnow', ambience: 'alpine', glyph: 'matterhorn', blurb: 'The pyramid peak of the Alps above Zermatt.' },
 ];
 
-/** Retired from the draw in Patch 3; kept so saved trips that drew it still render and sound right. */
+/** Retired from the draw; kept so saved trips that drew them still render and sound right. */
 export const RETIRED_LANDMARKS = [
   { id: 'cliffs-of-dover', name: 'Cliffs of Dover', short: 'Dover', country: 'England', flag: '🇬🇧', region: 'europe', subregion: 'westernEurope', priceTier: 1, biome: 'whiteCliffsSea', ambience: 'ocean', glyph: 'chalkCliffs' },
+  { id: 'yosemite', name: 'Yosemite Half Dome', short: 'Half Dome', country: 'USA', flag: '🇺🇸', region: 'northAmerica', subregion: 'northAmerica', priceTier: 3, biome: 'glacialLake', ambience: 'alpine', glyph: 'halfDome' },
 ];
 
 export const LANDMARKS_BY_ID = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));

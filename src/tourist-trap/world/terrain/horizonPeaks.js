@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { ground } from '../materials.js';
+import { waterNormals } from '../textures.js';
 import { fbm2, noise2, ridged, smoothstep } from './noise.js';
 
 const C = (hex) => new THREE.Color(hex);
@@ -209,35 +210,51 @@ const RECIPES = {
   },
 
   /**
-   * Real Yosemite Half Dome + El Capitan: Half Dome's sheer sliced northwest granite face & rounded
-   * curved dome back, flanked by El Capitan's towering vertical monolith on the left and snowy Sierra
-   * granite crests behind.
+   * Patch 9: Real Lake Louise & Victoria Glacier (replacing Half Dome on North America's horizon):
+   * Towering Rocky Mountain amphitheatre (Mount Victoria, Mount Lefroy, Fairview Mountain) cradling
+   * the gleaming blue-white Victoria Glacier cascading down to a sculpted crystal-turquoise glacial
+   * lake basin framed by dense Banff spruce/Tannen forests.
    */
-  halfDome: {
+  lakeLouise: {
+    lake: { u: 0, v: -0.44, ru: 0.42, rv: 0.25 },
     height(u, v) {
       const r = Math.hypot(u, v);
-      if (r >= 1.04) return 0;
-      // Half Dome: curved dome cleanly sliced down its board-facing northwest sheer face.
-      const hu = u - 0.18;
-      const hv = v - 0.02;
-      const dd = Math.hypot(hu / 0.42, hv / 0.46);
-      let dome = dd < 1 ? Math.sqrt(1 - dd * dd) ** 1.06 : 0;
-      dome *= smoothstep(hv * 0.94 - hu * 0.32, -0.1, -0.015);
-      // El Capitan: massive sheer-walled granite prow on the left flank.
-      const capU = smoothstep(u, -0.78, -0.58) * (1 - smoothstep(u, -0.22, -0.15));
-      const capV = smoothstep(v, -0.34, -0.25) * (1 - smoothstep(v, 0.22, 0.42));
-      const elCap = 0.74 * capU * capV * (0.94 + 0.08 * fbm2(u * 8, v * 8, 1, { seed: 41 }));
-      // High Sierra granite crest & forested valley shoulders behind.
-      const ridgeBack = r < 1 ? 0.48 * (1 - r) ** 1.25 * smoothstep(v, -0.15, 0.38) * (0.86 + 0.24 * ridged(u * 5.5, v * 5.5, 1, { seed: 43, octaves: 4 })) : 0;
-      const valley = r < 1 ? 0.08 * (1 - r) : 0;
-      return Math.max(dome, elCap, ridgeBack, valley);
+      if (r >= 1.05) return 0;
+      const peak = (pu, pv, rad, h) => {
+        const d = Math.hypot((u - pu) / rad, (v - pv) / (rad * 1.04));
+        if (d >= 1) return 0;
+        const facet = 0.88 + 0.2 * ridged((u - pu) * 7.5, (v - pv) * 7.5, 1, { seed: 263, octaves: 4 });
+        return h * (1 - d) ** 1.18 * facet;
+      };
+      // Mount Victoria (center-back), Mount Lefroy (left), Mount Aberdeen / Fairview (right), plus flanking forested ridges.
+      const amphitheatre = Math.max(
+        peak(0.02, 0.34, 0.56, 1.0),
+        peak(-0.44, 0.16, 0.5, 0.86),
+        peak(0.46, 0.14, 0.5, 0.84),
+        peak(-0.74, -0.22, 0.34, 0.48),
+        peak(0.74, -0.24, 0.34, 0.46),
+        peak(-0.18, 0.52, 0.42, 0.72),
+        peak(0.24, 0.5, 0.4, 0.7),
+      );
+      // Carve a clean glacial basin in front of the Victoria Glacier for turquoise Lake Louise.
+      const lakeD = Math.hypot(u / 0.46, (v + 0.44) / 0.28);
+      const basinMask = smoothstep(lakeD, 0.82, 1.24);
+      const moraineShore = r < 1 ? 0.05 * (1 - r) * smoothstep(lakeD, 0.88, 1.12) : 0;
+      return Math.max(amphitheatre * basinMask, moraineShore);
     },
     color(h, s, u, v, c) {
-      c.copy(COL.forest).lerp(COL.graniteLight, smoothstep(h, 0.1, 0.24) * smoothstep(s, 0.06, 0.28));
-      if (h > 0.12 && s < 0.12) c.lerp(COL.forest, 0.5);
-      // Vertical dark desert varnish streaks down Half Dome & El Capitan sheer walls.
-      if (s > 0.52) c.lerp(COL.varnish, smoothstep(noise2(u * 26, h * 8, 41), 0.34, 0.74) * 0.62);
-      if (h > 0.46 && v > 0.1) c.lerp(COL.snow, smoothstep(h, 0.48, 0.62) * (1 - smoothstep(s, 0.28, 0.52)) * 0.82);
+      c.copy(COL.forest).lerp(COL.graniteDark, smoothstep(h, 0.16, 0.34) * smoothstep(s, 0.18, 0.45));
+      if (s > 0.35) c.lerp(COL.granite, smoothstep(s, 0.35, 0.68) * 0.42);
+      // Gleaming blue-white Victoria Glacier chute descending the central valley toward Lake Louise.
+      const glacierChute = Math.exp(-(((u - 0.02) / 0.22) ** 2)) * smoothstep(v, -0.2, 0.22) * smoothstep(h, 0.1, 0.28);
+      if (h > 0.36 || glacierChute > 0.28) {
+        const cap = h > 0.44 ? COL.snow : COL.glacier;
+        const snowWeight = Math.max(smoothstep(h, 0.36, 0.52), glacierChute * 0.95) * (1 - smoothstep(s, 0.42, 0.74));
+        c.lerp(cap, snowWeight);
+      }
+      // Pale glacial-silt shoreline rim right around Lake Louise.
+      const lakeD = Math.hypot(u / 0.46, (v + 0.44) / 0.28);
+      if (lakeD < 1.1 && h < 0.05) c.lerp(C('#c9c4b0'), (1 - smoothstep(lakeD, 0.82, 1.1)) * 0.75);
     },
   },
 
@@ -386,6 +403,34 @@ export function buildHorizonPeaks(terrain, { detail = 1 } = {}) {
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     group.add(mesh);
+
+    // If this horizon anchor includes a sculpted glacial lake (Lake Louise), seat a glistening turquoise mirror cleanly in its basin.
+    if (recipe.lake) {
+      const { u: lu, v: lv, ru, rv } = recipe.lake;
+      const lx = lu * ic.b;
+      const lz = lv * ic.b;
+      const wx = ic.x + lx * ic.ca + lz * ic.sa;
+      const wz = ic.z - lx * ic.sa + lz * ic.ca;
+      const lakeGeo = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
+      const lakeMat = new THREE.MeshStandardMaterial({
+        color: 0x26c7cc,
+        roughness: 0.12,
+        metalness: 0.12,
+        normalMap: waterNormals(),
+        normalScale: new THREE.Vector2(0.4, 0.4),
+        envMapIntensity: 1.25,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -2,
+      });
+      const lakeMesh = new THREE.Mesh(lakeGeo, lakeMat);
+      lakeMesh.scale.set(ru * ic.b, 1, rv * ic.b);
+      lakeMesh.rotation.y = Math.atan2(ic.sa, ic.ca);
+      lakeMesh.position.set(wx, terrain.groundAt(wx, wz) + 0.55, wz);
+      lakeMesh.name = `horizon-lake-${ic.id}`;
+      lakeMesh.userData.disposeMat = lakeMat;
+      group.add(lakeMesh);
+    }
   }
 
   return {
@@ -393,6 +438,7 @@ export function buildHorizonPeaks(terrain, { detail = 1 } = {}) {
     dispose() {
       group.traverse((o) => {
         if (o.isMesh && o.geometry) o.geometry.dispose();
+        if (o.userData?.disposeMat) o.userData.disposeMat.dispose();
       });
     },
   };

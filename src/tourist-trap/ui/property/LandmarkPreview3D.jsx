@@ -23,7 +23,7 @@ const HORIZON_REAL_METRES = {
   'mt-fuji': 3776,
   uluru: 348,
   'fitz-roy': 3405,
-  yosemite: 1444,
+  'lake-louise': 3464,
   matterhorn: 4478,
 };
 

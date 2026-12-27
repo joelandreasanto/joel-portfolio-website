@@ -142,7 +142,11 @@ export function createWorld(container, game, callbacks = {}) {
   const terrain = createTerrain(game.board, layout);
   const landmarks = createLandmarks(game.board, layout, { groundAt: terrain.groundAt, flatten: terrain.flatten, colorAt: terrain.colorAt });
   terrain.setSites(landmarks.sites);
-  const ring = createBiomeRing(game.board, layout, landmarks.sites, terrain, { detail: coarse ? 0.55 : 1 });
+  const ring = createBiomeRing(game.board, layout, landmarks.sites, terrain, {
+    detail: coarse ? 0.55 : 1,
+    stageClearZones: landmarks.stageClearZones,
+    obstacleZones: landmarks.obstacleZones,
+  });
   // Patch 3: a bold overview print and a finer 1024 px street print (512 on touch devices).
   const maxTextureSize = renderer.capabilities.maxTextureSize;
   const board = createBoard(game.board, layout, coarse ? { cell: 320, streetCell: 512, corner: 512, maxTextureSize } : { cell: 512, streetCell: 1024, corner: 1024, maxTextureSize });
@@ -185,7 +189,15 @@ export function createWorld(container, game, callbacks = {}) {
     disposed: false,
     clock: { value: game.world.clockMs, at: performance.now() },
     emoteSeq: lastEmoteSeq(game),
+    /** Last settled tile index per player so Hero Stages swap only on actual landings. */
+    settledPos: new Map(game.players.map((p) => [p.id, p.position])),
   };
+  // If restoring a mid-game save where travelers already sit on attraction tiles, raise those instantly.
+  for (const p of game.players) {
+    if (p.bankrupt) continue;
+    const t = game.board.tiles[p.position];
+    if (t?.kind === 'attraction') landmarks.setActiveStage(t.side, p.position, { instant: true });
+  }
 
   function resize() {
     const w = container.clientWidth || 1;
@@ -312,7 +324,7 @@ export function createWorld(container, game, callbacks = {}) {
     centerpiece.update(dt, cycle.lights, elapsed);
     holo.update(dt, g, state.viewerId, camera, rig.blend);
     teleferico.update(elapsed, tokens);
-    landmarks.update(elapsed, cycle);
+    landmarks.update(elapsed, cycle, dt);
     ring.update(elapsed, camera);
     ring.setDaylight(1 - cycle.night);
     emotes.update(dt, (id) => tokens.positionOf(id));
@@ -327,7 +339,7 @@ export function createWorld(container, game, callbacks = {}) {
       textMode = wantText;
       board.setTextMode(textMode);
     }
-    if (renderer.shadowMap.enabled && (tokens.moving || now - shadowAt >= SHADOW_IDLE_MS)) {
+    if (renderer.shadowMap.enabled && (tokens.moving || landmarks.isAnimating() || now - shadowAt >= SHADOW_IDLE_MS)) {
       renderer.shadowMap.needsUpdate = true;
       shadowAt = now;
     }
@@ -384,6 +396,20 @@ export function createWorld(container, game, callbacks = {}) {
       centerpiece.setDrawDeck(drawDeck);
       tokens.sync(nextGame, display);
       centerpiece.sync(nextGame);
+      // Patch 7: Update a continent's Hero Stage only when a traveler actually lands on an attraction tile.
+      for (const p of nextGame.players) {
+        if (p.bankrupt) continue;
+        const shownIdx = display?.[p.id]?.index ?? p.position;
+        if (shownIdx !== p.position) continue;
+        const prev = state.settledPos.get(p.id);
+        if (prev !== p.position) {
+          state.settledPos.set(p.id, p.position);
+          const landedTile = nextGame.board.tiles[p.position];
+          if (landedTile?.kind === 'attraction') {
+            landmarks.setActiveStage(landedTile.side, p.position);
+          }
+        }
+      }
       // Quick-chat emotes float up from the sender's token.
       const fresh = nextGame.chat.filter((m) => m.kind === 'emote' && m.seq > state.emoteSeq);
       if (fresh.length) {

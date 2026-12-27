@@ -1,24 +1,20 @@
 /* ============================================================================
-   TOURIST TRAP — LANDMARK PLACEMENT
-   Builds what stands behind every tile: the attraction's procedural
-   landmark, the airport hub, or the corner / special-tile building. Each is
-   modelled in its normalised site frame (kit.js), then fitted to its site
-   (towering.js) and turned to face the board centre. Static parts are then
-   merged into one mesh per material to keep draw calls low; animated parts
-   (water, steam, torches, the gondola …) stay live and update every frame.
-
-   Patch 3: every model is fitted strictly inside its tile's pie wedge and
-   depth zone (towering.js fitToWedge): monuments in Zone 2 (widened into a
-   small-prop neighbour's half of the back-space), airports and corners in
-   Zones 1–2, small props in Zone 1, and the natural wonders are heightmap
-   terrain in Zone 3 (terrain/wonders.js).
-
-   Patch 4B: one cohesive procedural world (the .glb stand-in / swap path is
-   gone). Builders live per continent (africa, asia, oceania, americas,
-   europe; corners and airports in specials.js). Every monument stands at
-   the same showcase distance with its true proportions, on a sculpted base
-   pad with a soft contact shadow (plinths.js), and leaves a pair of
-   uplight anchors at its foot for the gentle floodlit wash after dusk.
+   TOURIST TRAP — LANDMARK PLACEMENT & DYNAMIC HERO STAGES (Patch 7)
+   Builds everything standing around the board:
+     • Permanent foreground pieces: modern international airports (centered on
+       each side with a realistic parallel runway), corners (Departure Gate,
+       Jail, Lounge, Customs, Teleférico), and Zone 1 special-tile props.
+     • Dynamic Hero Stages (1 per continent side): instead of cramming ~30
+       attractions simultaneously and shoving giants 140 units back, each
+       continent side has ONE generous, centered Hero Stage right behind its
+       airport corridor. Only the most recently visited attraction per side is
+       raised at true-to-life scale and proportions; when a traveler lands on
+       another attraction on that side, the previous site sinks smoothly into
+       the earth and the new one rises out of a biome-blended stage apron.
+     • Turn 1 opens alive (never empty) with the highest-price architectural
+       attraction on each side already raised.
+     • Each attraction is statically merged into its own group so the GPU
+       renders at most 4–6 active monuments instead of 30.
    ============================================================================ */
 
 import * as THREE from 'three';
@@ -31,21 +27,30 @@ import { OCEANIA, disposeOceania } from './oceania.js';
 import { buildSpecial } from './specials.js';
 import { NATURAL } from './natural.js';
 import { addPlinth, disposePlinths, plinthOf } from './plinths.js';
-import { buildWonder, disposeWonders } from '../terrain/wonders.js';
+import { disposeWonders } from '../terrain/wonders.js';
+import { HORIZON_ANCHOR_IDS } from '../terrain/wonderIds.js';
+import { BIOME_TINTS, biomeOf } from '../terrain/ground.js';
 import { fitToWedge, towerOf } from './towering.js';
-import { packMonuments } from './placement.js';
 import { TREE_HEIGHTS } from '../biomes/trees.js';
-import { REAL_HEIGHT, TREE_METRES, landmarkHeight, natureHeight, worldHeight } from '../scale.js';
-import { interval, wrapPi } from '../layout.js';
+import { REAL_HEIGHT, TREE_METRES, landmarkHeight, worldHeight } from '../scale.js';
+import { outsideBoard } from '../layout.js';
+import { makeCanvas } from '../textures.js';
 
-/** Patch 5A: the natural sites are real landforms now (natural.js), replacing the older stand-ins. */
-/** Patch 5A: landmarks turned on their site (radians): the Golden Gate spans out into the distance. */
-/** Patch 5A: how far a natural wonder may spread (tiles each side) and its depth zone (from the edge). */
-const WONDER_SPAN = 4.5;
-const WONDER_FRONT = 52;
-const WONDER_BACK = 165;
-
+/** Landmarks turned on their stage so long bridges/vistas read gracefully. */
 const TURN = { 'golden-gate': Math.PI / 2 - 0.42, 'ponte-vecchio': Math.PI / 2 - 0.5 };
+
+/** Distance outside the board edge where every continent's Hero Stage begins (cleanly past the airport runway). */
+const STAGE_FRONT = 18.5;
+/** Maximum radial depth outside the board edge for a Hero Stage monument's back edge. */
+const STAGE_MAX_BACK = 84;
+/** Dramatic vanish & rise timing (seconds). */
+const SINK_DURATION = 1.15;
+const RISE_DURATION = 1.45;
+const PULSE_DURATION = 1.75;
+
+const easeInCubic = (t) => t * t * t;
+const easeOutQuart = (t) => 1 - (1 - t) ** 4;
+const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
 
 export const LANDMARK_BUILDERS = { ...AFRICA, ...ASIA, ...OCEANIA, ...AMERICAS, ...EUROPE, ...NATURAL };
 
@@ -59,7 +64,6 @@ function measure(model) {
     if (!o.isMesh) return;
     b.setFromObject(o, true);
     all.union(b);
-    // A landmark's own trees are dressing: they may spill past the core.
     if (b.max.y - b.min.y > 0.06 && !o.userData.tree && !o.userData.plinth) core.union(b);
   });
   if (all.isEmpty()) all.set(new THREE.Vector3(-0.3, 0, 0.2), new THREE.Vector3(0.3, 0.3, 0.8));
@@ -68,12 +72,7 @@ function measure(model) {
 }
 
 /**
- * @param {object} board engine board
- * @param {ReturnType<import('../layout.js').buildLayout>} layout
- * @param {{groundAt?:(x:number, z:number)=>number}} [options]
- */
-/**
- * Patch 5A: a landform's low ground melts into the world's own ground colour towards the
+ * A landform's low ground melts into the world's own ground colour towards the
  * edges of its grid, so no square of jungle or meadow shows round a natural site.
  */
 function blendLandform(mesh, colorAt) {
@@ -106,90 +105,70 @@ function blendLandform(mesh, colorAt) {
   col.needsUpdate = true;
 }
 
+/** Soft radial feather texture for the Hero Stage biome-blending ground disc. */
+function makeRadialFeatherTexture() {
+  const c = makeCanvas(256);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,255,255,0.78)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.58)');
+  g.addColorStop(0.82, 'rgba(255,255,255,0.18)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+/** Soft ring texture for the Hero Stage rise/vanish mist/dust halo. */
+function makeDustRingTexture() {
+  const c = makeCanvas(256);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 64, 128, 128, 128);
+  g.addColorStop(0, 'rgba(255,244,218,0)');
+  g.addColorStop(0.45, 'rgba(255,244,218,0.65)');
+  g.addColorStop(0.75, 'rgba(255,236,196,0.35)');
+  g.addColorStop(1, 'rgba(255,244,218,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+/**
+ * @param {object} board engine board
+ * @param {ReturnType<import('../layout.js').buildLayout>} layout
+ * @param {{groundAt?:(x:number, z:number)=>number, flatten?:(list:any[])=>void, colorAt?:Function}} [options]
+ */
 export function createLandmarks(board, layout, { groundAt = () => 0, flatten = null, colorAt = null } = {}) {
   const group = new THREE.Group();
   group.name = 'landmarks';
-  const dynamic = new Set();
-  const roots = [];
-  /**
-   * Night-light anchors other modules use: runway light rows, beacons and searchlights, candles,
-   * Patch 4B: lamps (small warm light sources such as bridge deck lamps) and uplights (the soft
-   * floodlit wash at a monument's foot).
-   */
+
+  const staticDynamic = new Set();
+  const staticRoots = [];
   const anchors = { runways: [], beacons: [], candles: [], lamps: [], uplights: [] };
-  /** Per tile: where its monument stands and how big it is (trees, cameras, night lights). */
   const sites = [];
   const updatesBySite = new Map();
+  /** Permanent foreground obstacles (airports, corners, small props) for tree clearance. */
+  const obstacleZones = [];
+  /** One spacious Hero Stage clear circle per continent side for tree framing. */
+  const stageClearZones = [];
+  /** Per-site attraction metadata and animated container references. */
+  const attractionEntries = new Map();
+  /** Per-side Hero Stage state machines. */
+  const stages = [];
 
-  /**
-   * Patch 5A: room for each natural wonder: up to WONDER_SPAN tiles either side of its own,
-   * shared halfway with the next wonder, out to WONDER_BACK beyond the board edge, and its
-   * real-world-scale height (scale.js natureHeight) as the ceiling.
-   */
-  const wonderTiles = layout.tiles.filter((t) => t.site.role === 'wonder');
-  function wonderRoom(tile, engineTile) {
-    const n = layout.tiles.length;
-    const step = (Math.PI * 2) / n;
-    let lo = WONDER_SPAN * step;
-    let hi = WONDER_SPAN * step;
-    for (const o of wonderTiles) {
-      if (o === tile) continue;
-      const d = wrapPi(o.site.wedge.mid - tile.site.wedge.mid) * tile.site.wedge.dir;
-      if (d > 0) hi = Math.min(hi, d / 2);
-      else lo = Math.min(lo, -d / 2);
-    }
-    const dir = tile.site.wedge.dir;
-    const iv = interval(tile.site.wedge.mid - lo * dir, tile.site.wedge.mid + hi * dir);
-    return { iv, colorAt, front: WONDER_FRONT, back: WONDER_BACK, maxHeight: natureHeight(REAL_HEIGHT[engineTile.landmarkId]?.m ?? 1500) };
-  }
+  const sideLength = 2 * layout.apothem * Math.tan(Math.PI / layout.sides);
+  const airportScale = Math.min(4.65, (sideLength * 0.44) / 5.5);
 
-  /** Models waiting for their place: monuments are packed once every other site stands. */
-  const deferred = [];
-  /** Ground already taken by airports, corner buildings and tile props (circles). */
-  const obstacles = [];
-  /** Ground the deep natural wonders cover (polar sectors). */
-  const sectors = [];
+  const deferredAttractions = [];
 
+  // 1. Build every tile's model; place permanent foreground pieces (airports, corners, props) right away.
   for (const tile of layout.tiles) {
     const engineTile = board.tiles[tile.index];
-
-    // Patch 3: natural wonders rise as heightmap terrain deep in Zone 3.
-    if (tile.site.role === 'wonder') {
-      const w = buildWonder(engineTile, tile, layout, groundAt, wonderRoom(tile, engineTile));
-      const view = new THREE.Vector2(w.site.anchor.x - tile.center.x, w.site.anchor.z - tile.center.z).normalize();
-      sites[tile.index] = {
-        index: tile.index,
-        kind: engineTile.kind,
-        role: 'wonder',
-        landmarkId: engineTile.landmarkId,
-        biome: engineTile.biome ?? null,
-        anchor: w.site.anchor,
-        radius: w.site.radius,
-        height: w.site.height,
-        front: w.site.front,
-        back: w.site.back,
-        yaw: tile.site.yaw,
-        view: { x: view.x, z: view.y },
-        maxRadius: w.site.maxRadius,
-        trees: w.site.trees,
-        slopes: w.site.slopes,
-        iv: w.site.iv ?? tile.site.deep,
-        circles: [],
-        fit: null,
-      };
-      const iv = w.site.iv ?? tile.site.deep;
-      sectors.push({ start: iv.start, end: iv.end, dir: iv.dir, half: iv.half, rFront: w.site.front, rBack: w.site.back });
-      roots.push(w.group);
-      group.add(w.group);
-      continue;
-    }
-
     const root = new THREE.Group();
     root.name = `site-${tile.index}`;
     const model = new THREE.Group();
     root.add(model);
     const k = createKit(model, tile.index * 31 + 7);
-    // Anchors are asked for while building, before the site is fitted: hand out vectors, fill them in after.
     const pending = [];
     const toWorld = (x, y, z) => {
       const v = new THREE.Vector3();
@@ -197,171 +176,602 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
       return v;
     };
     const ctx = { tile: engineTile, layout: tile, board, anchors, k, toWorld, scale: tile.site.unit };
+    const b0 = anchors.beacons.length;
+    const l0 = anchors.lamps.length;
+
     if (engineTile.kind === 'attraction') {
       const build = LANDMARK_BUILDERS[engineTile.landmarkId];
       if (build) build(k, ctx);
     } else {
       buildSpecial(engineTile, k, ctx);
     }
+    for (let bi = b0; bi < anchors.beacons.length; bi += 1) anchors.beacons[bi].site ??= tile.index;
+    for (let li = l0; li < anchors.lamps.length; li += 1) anchors.lamps[li].site ??= tile.index;
 
-    // Patch 5A: long landmarks may turn to run away from the board (into the background).
     if (TURN[engineTile.landmarkId]) model.rotation.y = TURN[engineTile.landmarkId];
-    // Patch 4B: a sculpted base pad and a contact shadow, inside what the model already covers.
     const bounds = measure(model);
     const lift = addPlinth(model, plinthOf(engineTile), bounds, engineTile.biome);
     if (lift) for (const p of pending) p[2] += lift;
     const { all } = lift ? measure(model) : bounds;
     const entry = { tile, engineTile, root, model, k, pending, all, core: bounds.core, lift };
-    if (tile.site.role === 'monument') {
-      deferred.push(entry);
+
+    if (engineTile.kind === 'attraction') {
+      deferredAttractions.push(entry);
       continue;
     }
-    // Patch 3: strictly inside the tile's pie wedge (and its share of a neighbour's back-space).
+
+    if (engineTile.kind === 'airport') {
+      // Patch 7: Spacious modern international airport centered behind its H tile,
+      // with its single realistic runway running parallel to the board edge.
+      const dir = tile.site.outward;
+      const tan = tile.site.tangent;
+      const s = airportScale;
+      const rf = tile.site.edge + 1.55;
+      const shift = Math.max(0, all.min.z);
+      model.position.set(0, 0, -shift);
+      root.position.set(dir.x * rf, 0, dir.z * rf);
+      const depthWorld = (all.max.z - shift) * s;
+      const hwWorld = Math.max(Math.abs(all.min.x), Math.abs(all.max.x)) * s;
+      const centerDepth = rf + depthWorld * 0.5;
+      const center = { x: dir.x * centerDepth, z: dir.z * centerDepth };
+      // Clear circles covering the terminal forecourt AND the full parallel runway length.
+      const rwWorldZ = rf + (2.08 - shift) * s;
+      const runwayCircles = [];
+      for (let i = -3; i <= 3; i += 1) {
+        const lat = (i / 3) * hwWorld * 0.85;
+        runwayCircles.push({ x: dir.x * rwWorldZ + tan.x * lat, z: dir.z * rwWorldZ + tan.z * lat, r: 3.6 });
+      }
+      const termCircles = [
+        { x: dir.x * (rf + 2.8), z: dir.z * (rf + 2.8), r: 5.8 },
+        { x: dir.x * (rf + 5.2) + tan.x * 4.5, z: dir.z * (rf + 5.2) + tan.z * 4.5, r: 4.2 },
+        { x: dir.x * (rf + 5.2) - tan.x * 4.5, z: dir.z * (rf + 5.2) - tan.z * 4.5, r: 4.2 },
+      ];
+      const circles = [...termCircles, ...runwayCircles];
+      obstacleZones.push(...circles);
+      flatten?.([{ x: center.x, z: center.z, r: Math.max(hwWorld * 0.72, depthWorld * 0.65) }]);
+      finishPermanent(entry, {
+        s,
+        v: 1,
+        dir,
+        yaw: Math.atan2(dir.x, dir.z),
+        center,
+        radius: Math.max(hwWorld * 0.55, depthWorld * 0.55),
+        height: all.max.y * s,
+        front: rf,
+        back: rf + depthWorld,
+        halfWidth: hwWorld,
+        maxRadius: Math.max(hwWorld, depthWorld * 0.5),
+        circles,
+      });
+      continue;
+    }
+
+    // Corners and Zone 1 small props: fitted cleanly beside their tiles.
     const fit = fitToWedge(all, tile.site, towerOf(engineTile), layout);
     model.position.z = -fit.shift;
     root.position.set(fit.dir.x * fit.rf, 0, fit.dir.z * fit.rf);
-    obstacles.push({ x: fit.center.x, z: fit.center.z, r: Math.max(fit.radius, fit.halfWidth) });
-    finish(entry, fit);
+    const obs = { x: fit.center.x, z: fit.center.z, r: Math.max(fit.radius, fit.halfWidth) + 0.8 };
+    obstacleZones.push(obs);
+    finishPermanent(entry, { ...fit, circles: [obs] });
   }
 
-  // Patch 5A: every monument at its real-world size (scale.js), packed round the board (placement.js).
-  const sized = deferred.map((entry) => {
+  // 2. Size every attraction at its true-to-life world scale & group them by continent side.
+  const bySide = Array.from({ length: layout.sides }, () => []);
+  for (const entry of deferredAttractions) {
     const id = entry.engineTile.landmarkId;
-    // A builder may name the model height its real height refers to (Old Faithful's plume).
     const coreTop = Math.max(0.05, entry.k.root.userData.refHeight ?? entry.core.max.y);
     const H = landmarkHeight(id);
     const sy = H / coreTop;
     const { all, core } = entry;
-    // Natural settings (lagoons, sounds, hot-spring basins) are squeezed across, never buildings' heights.
-    // A building is measured by what stands (its own water and lawns may spread past the cap),
-    // so its proportions never get squeezed by its setting.
     const nature = REAL_HEIGHT[id]?.nature;
     const span = nature ? all : core;
     const r = (Math.max(span.max.x - span.min.x, span.max.z - span.min.z) / 2) * sy;
-    const cap = nature ? Math.max(12, H * (REAL_HEIGHT[id].spread ?? 0.95)) : Math.max(10, H * 1.7);
-    const s = r > cap ? sy * (cap / r) : sy;
-    return { entry, s, v: sy / s, hw: ((all.max.x - all.min.x) / 2) * s, hd: ((all.max.z - all.min.z) / 2) * s };
-  });
-  const spots = packMonuments(
-    layout,
-    sized.map((m) => ({ index: m.entry.tile.index, hw: m.hw, hd: m.hd })),
-    obstacles,
-    sectors,
-  );
-  flatten?.(sized.map((m) => ({ ...spots.get(m.entry.tile.index), r: Math.hypot(m.hw, m.hd) })));
-  for (const m of sized) {
-    const { entry, s, v, hw, hd } = m;
-    const spot = spots.get(entry.tile.index);
-    const { all } = entry;
-    // Centred on its spot, facing the board centre.
-    entry.model.position.set(-(all.min.x + all.max.x) / 2, 0, -(all.min.z + all.max.z) / 2);
-    const rho = Math.hypot(spot.x, spot.z) || 1;
-    const dir = { x: spot.x / rho, z: spot.z / rho };
-    let base = Infinity;
-    for (const c of spot.circles) base = Math.min(base, groundAt(c.x, c.z));
-    entry.root.position.set(spot.x, Number.isFinite(base) ? base : 0, spot.z);
-    finish(entry, {
-      s,
-      v,
-      dir,
-      yaw: spot.yaw,
-      center: { x: spot.x, z: spot.z },
-      radius: Math.max(hw, hd),
-      height: entry.all.max.y * s * v,
-      front: rho - hd,
-      back: rho + hd,
-      halfWidth: hw,
-      maxRadius: Math.max(hw, hd),
-      circles: spot.circles,
-      push: spot.push,
-    });
+    const cap = nature ? Math.max(14, H * (REAL_HEIGHT[id].spread ?? 1.05)) : Math.max(12, H * 1.85);
+    let s = r > cap ? sy * (cap / r) : sy;
+    let hw = ((all.max.x - all.min.x) / 2) * s;
+    let hd = ((all.max.z - all.min.z) / 2) * s;
+    // Ensure even the widest landforms stay comfortably within the Hero Stage arena.
+    const maxSpan = Math.min(34, sideLength * 0.56);
+    if (hw > maxSpan || hd > (STAGE_MAX_BACK - STAGE_FRONT) * 0.5) {
+      const shrink = Math.min(maxSpan / Math.max(0.01, hw), ((STAGE_MAX_BACK - STAGE_FRONT) * 0.5) / Math.max(0.01, hd));
+      s *= shrink;
+      hw *= shrink;
+      hd *= shrink;
+    }
+    const v = Math.min(1.18, sy / s);
+    bySide[entry.tile.side].push({ entry, s, v, hw, hd });
   }
 
-  /** Scales, turns and places a fitted model, then records its site. */
-  function finish({ tile, engineTile, root, model, k, pending }, fit) {
-    // A landmark's own trees keep their natural proportions under the site's vertical stretch.
+  // 3. Flatten each continent side's Hero Stage pad so every rising monument emerges from level ground.
+  const stageFlats = [];
+  const stageFrames = [];
+  for (let side = 0; side < layout.sides; side += 1) {
+    const nm = layout.normals[side];
+    const items = bySide[side];
+    const maxHw = items.reduce((m, it) => Math.max(m, it.hw), 12);
+    const maxHd = items.reduce((m, it) => Math.max(m, it.hd), 12);
+    const centerRho = layout.apothem + STAGE_FRONT + Math.min(maxHd, 26);
+    const cx = nm.x * centerRho;
+    const cz = nm.z * centerRho;
+    const clearR = Math.min(36, Math.max(16, Math.hypot(maxHw, maxHd) * 0.92 + 3.5));
+    stageFrames[side] = { nm, cx, cz, centerRho, clearR, maxHw, maxHd };
+    stageFlats.push({ x: cx, z: cz, r: clearR });
+    stageClearZones.push({ x: cx, z: cz, r: clearR + 1.5 });
+  }
+  flatten?.(stageFlats);
+
+  const featherTex = makeRadialFeatherTexture();
+  const dustTex = makeDustRingTexture();
+  const extraMats = [];
+  const extraGeos = [];
+
+  // 4. Mount each continent side's Hero Stage (biome blending apron + dust halo + arrival beam + per-site baked landmarks).
+  for (let side = 0; side < layout.sides; side += 1) {
+    const frame = stageFrames[side];
+    const { nm, cx, cz, clearR } = frame;
+    const stageBaseY = groundAt(cx, cz);
+
+    // Soft radial biome-blending disc sitting flush on the Hero Stage ground.
+    const padGeo = new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2);
+    const padMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(BIOME_TINTS[`zone_${board.sideZones?.[side] || 'europe'}`] || BIOME_TINTS.zone_europe),
+      alphaMap: featherTex,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.95,
+      metalness: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    const padMesh = new THREE.Mesh(padGeo, padMat);
+    padMesh.position.set(cx, stageBaseY + 0.035, cz);
+    padMesh.scale.setScalar(clearR * 0.96);
+    padMesh.receiveShadow = true;
+    group.add(padMesh);
+    extraGeos.push(padGeo);
+    extraMats.push(padMat);
+
+    // Subtle expanding mist/dust halo for rise & vanish drama.
+    const dustGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    const dustMat = new THREE.MeshBasicMaterial({
+      map: dustTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const dustMesh = new THREE.Mesh(dustGeo, dustMat);
+    dustMesh.position.set(cx, stageBaseY + 0.14, cz);
+    dustMesh.visible = false;
+    group.add(dustMesh);
+    extraGeos.push(dustGeo);
+    extraMats.push(dustMat);
+
+    // Warm golden arrival light ribbon connecting a landed tile to its rising Hero Stage.
+    const beamGeo = new THREE.PlaneGeometry(1.1, 1).rotateX(-Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffd584,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+    beamMesh.visible = false;
+    group.add(beamMesh);
+    extraGeos.push(beamGeo);
+    extraMats.push(beamMat);
+
+    const items = bySide[side];
+    for (const m of items) {
+      const { entry, s, v, hw, hd } = m;
+      const { tile, engineTile, root, model, k, pending, all } = entry;
+      const holder = new THREE.Group();
+      holder.name = `stage-site-${tile.index}`;
+
+      // Center model horizontally, front aligned cleanly along the Hero Stage front line.
+      model.position.set(-(all.min.x + all.max.x) / 2, 0, -(all.min.z + all.max.z) / 2);
+      const rho = Math.min(layout.apothem + STAGE_MAX_BACK - hd, layout.apothem + STAGE_FRONT + Math.max(hd, 5.5));
+      const sx = nm.x * rho;
+      const sz = nm.z * rho;
+      const baseY = groundAt(sx, sz);
+      const yaw = Math.atan2(nm.x, nm.z);
+
+      // Keep landmark-owned trees proportional and strictly outside the board!
+      if (v !== 1) model.traverse((o) => o.userData.tree && (o.scale.y = o.scale.x / v));
+      model.traverse((o) => {
+        if (!o.userData.tree || !o.userData.treeType) return;
+        const modelled = (TREE_HEIGHTS[o.userData.treeType] ?? 5) * o.userData.treeScale * s;
+        const want = worldHeight(TREE_METRES[o.userData.treeType] ?? 15) * (0.85 + (((o.id * 37) % 11) / 10) * 0.3);
+        const f = THREE.MathUtils.clamp(want / Math.max(0.01, modelled), 0.45, 1.55);
+        o.scale.multiplyScalar(f);
+      });
+
+      root.rotation.y = yaw;
+      root.scale.set(s, s * v, s);
+      root.position.set(sx, baseY, sz);
+      holder.add(root);
+      group.add(holder);
+      holder.updateMatrixWorld(true);
+
+      // Patch 7 hard tree-on-board guard: hide any peripheral landmark tree that reaches near the board edge.
+      const treePos = new THREE.Vector3();
+      model.traverse((o) => {
+        if (!o.userData.tree) return;
+        o.getWorldPosition(treePos);
+        if (outsideBoard(layout, treePos.x, treePos.z) < 3.0) o.visible = false;
+      });
+
+      for (const [vec, x, y, z] of pending) model.localToWorld(vec.set(x, y, z));
+      if (colorAt) model.traverse((o) => o.userData.landform && blendLandform(o, colorAt));
+
+      // Bake THIS attraction into its own per-site merged group so only 1 site per side renders at once.
+      const siteDynamic = new Set(k.dynamicSet);
+      mergeStatic(holder, [root], siteDynamic);
+      holder.traverse((o) => {
+        if (o.isMesh && !o.userData.noShadowCast && siteDynamic.has(o)) o.castShadow = true;
+      });
+
+      const height = Math.max(1.5, all.max.y * s * v);
+      const sinkDepth = Math.max(4.5, height + 2.4);
+      const anchor = new THREE.Vector3(sx, baseY, sz);
+      const view = new THREE.Vector2(sx - tile.center.x, sz - tile.center.z).normalize();
+
+      sites[tile.index] = {
+        index: tile.index,
+        kind: engineTile.kind,
+        role: 'monument',
+        side,
+        landmarkId: engineTile.landmarkId ?? null,
+        biome: engineTile.biome ?? null,
+        anchor,
+        radius: Math.max(hw, hd),
+        height,
+        front: rho - hd,
+        back: rho + hd,
+        yaw,
+        view: { x: view.x, z: view.y },
+        maxRadius: Math.max(hw, hd),
+        trees: [],
+        iv: tile.site.mid,
+        circles: [{ x: sx, z: sz, r: Math.max(hw, hd) }],
+        fit: { s, v, center: { x: sx, z: sz }, radius: Math.max(hw, hd), height, halfWidth: hw },
+      };
+
+      // Two soft uplights at the monument's front corners (faded dynamically with stage visibility).
+      if (height > 0.5) {
+        const half = Math.max(0.6, hw * 0.55);
+        const lat = { x: nm.z, z: -nm.x };
+        for (const sideSign of [-1, 1]) {
+          anchors.uplights.push({
+            position: new THREE.Vector3(nm.x * (rho - hd + 0.4) + lat.x * sideSign * half, baseY + Math.min(2.6, height * 0.14), nm.z * (rho - hd + 0.4) + lat.z * sideSign * half),
+            size: Math.min(7.5, 1.6 + height * 0.22),
+            site: tile.index,
+          });
+        }
+      }
+
+      updatesBySite.set(tile.index, k.updates);
+      holder.visible = false;
+
+      const tintHex = BIOME_TINTS[biomeOf(engineTile, board)] || BIOME_TINTS[`zone_${board.sideZones?.[side] || 'europe'}`] || BIOME_TINTS.zone_europe;
+      attractionEntries.set(tile.index, {
+        tileIndex: tile.index,
+        side,
+        holder,
+        sinkDepth,
+        radius: Math.max(hw, hd),
+        sx,
+        sz,
+        baseY,
+        tileEdge: tile.outerEdgeMid,
+        tint: new THREE.Color(tintHex),
+        visibility: 0,
+      });
+    }
+
+    // Choose Turn 1 starter: highest-price attraction on this side not already permanently on the horizon.
+    const sorted = [...items].sort((a, b) => (b.entry.engineTile.price ?? 0) - (a.entry.engineTile.price ?? 0));
+    const starter = sorted.find((it) => !HORIZON_ANCHOR_IDS.has(it.entry.engineTile.landmarkId)) ?? sorted[0] ?? null;
+    const starterIndex = starter ? starter.entry.tile.index : null;
+    const starterMeta = starterIndex !== null ? attractionEntries.get(starterIndex) : null;
+
+    const stageState = {
+      side,
+      activeIndex: starterIndex,
+      pendingIndex: null,
+      phase: 'idle', // 'idle' | 'sinking' | 'rising'
+      t: 1,
+      padMesh,
+      padMat,
+      padFromColor: starterMeta ? starterMeta.tint.clone() : padMat.color.clone(),
+      padToColor: starterMeta ? starterMeta.tint.clone() : padMat.color.clone(),
+      dustMesh,
+      dustMat,
+      beamMesh,
+      beamMat,
+      pulseT: 0,
+      baseY: stageBaseY,
+      cx,
+      cz,
+    };
+    if (starterMeta) {
+      starterMeta.holder.visible = true;
+      starterMeta.holder.position.y = 0;
+      starterMeta.holder.scale.setScalar(1);
+      starterMeta.visibility = 1;
+      padMat.color.copy(starterMeta.tint);
+      padMesh.position.set(starterMeta.sx, starterMeta.baseY + 0.035, starterMeta.sz);
+      padMesh.scale.setScalar(Math.max(12, starterMeta.radius * 1.45));
+    }
+    stages[side] = stageState;
+  }
+
+  /** Scales, turns and places a permanent foreground model (airport, corner, Zone 1 prop). */
+  function finishPermanent({ tile, engineTile, root, model, k, pending }, fit) {
     if (fit.v !== 1) model.traverse((o) => o.userData.tree && (o.scale.y = o.scale.x / fit.v));
-    // Patch 5A: and grow (or shrink) to their species' real height at the world scale.
     model.traverse((o) => {
       if (!o.userData.tree || !o.userData.treeType) return;
       const modelled = (TREE_HEIGHTS[o.userData.treeType] ?? 5) * o.userData.treeScale * fit.s;
       const want = worldHeight(TREE_METRES[o.userData.treeType] ?? 15) * (0.85 + (((o.id * 37) % 11) / 10) * 0.3);
-      const f = THREE.MathUtils.clamp(want / Math.max(0.01, modelled), 0.45, 1.6);
+      const f = THREE.MathUtils.clamp(want / Math.max(0.01, modelled), 0.45, 1.5);
       o.scale.multiplyScalar(f);
     });
     root.rotation.y = fit.yaw;
     root.scale.set(fit.s, fit.s * fit.v, fit.s);
     group.add(root);
     root.updateMatrixWorld(true);
-    for (const [v, x, y, z] of pending) model.localToWorld(v.set(x, y, z));
-    if (colorAt) model.traverse((o) => o.userData.landform && blendLandform(o, colorAt));
 
-    // Where the monument stands, in world space.
+    // Hard board-edge guard on permanent props too.
+    const treePos = new THREE.Vector3();
+    model.traverse((o) => {
+      if (!o.userData.tree) return;
+      o.getWorldPosition(treePos);
+      if (outsideBoard(layout, treePos.x, treePos.z) < 2.0) o.visible = false;
+    });
+
+    for (const [vec, x, y, z] of pending) model.localToWorld(vec.set(x, y, z));
     const anchor = new THREE.Vector3(fit.center.x, 0, fit.center.z);
     const view = new THREE.Vector2(anchor.x - tile.center.x, anchor.z - tile.center.z).normalize();
     sites[tile.index] = {
       index: tile.index,
       kind: engineTile.kind,
       role: tile.site.role,
+      side: tile.side,
       landmarkId: engineTile.landmarkId ?? null,
       biome: engineTile.biome ?? null,
       anchor,
       radius: fit.radius,
       height: fit.height,
-      /** Distance of the front and the back of the site from the board centre. */
       front: fit.front,
       back: fit.back,
       yaw: fit.yaw,
-      /** Direction a traveler on the tile looks to see this monument. */
       view: { x: view.x, z: view.y },
       maxRadius: fit.maxRadius,
       trees: [],
-      iv: tile.site.role === 'monument' ? tile.site.mid : tile.site.wedge,
-      /** Patch 5A: the ground it covers (circles), for trees and the terrain. */
+      iv: tile.site.wedge,
       circles: fit.circles ?? [{ x: fit.center.x, z: fit.center.z, r: fit.radius }],
       fit,
     };
-
-    roots.push(root);
-    // Patch 4B: two soft uplights at a monument's front corners, aimed back at it (nightLights.js).
-    if (engineTile.kind === 'attraction' && fit.height > 0.5) {
-      const half = Math.max(0.4, fit.halfWidth * 0.55);
-      const lat = { x: fit.dir.z, z: -fit.dir.x };
-      for (const side of [-1, 1]) {
-        anchors.uplights.push({
-          position: new THREE.Vector3(fit.dir.x * (fit.front + 0.3) + lat.x * side * half, root.position.y + Math.min(2.4, fit.height * 0.14), fit.dir.z * (fit.front + 0.3) + lat.z * side * half),
-          size: Math.min(7, 1.4 + fit.height * 0.22),
-          site: tile.index,
-        });
-      }
-    }
+    staticRoots.push(root);
     updatesBySite.set(tile.index, k.updates);
-    k.dynamicSet.forEach((m) => dynamic.add(m));
+    k.dynamicSet.forEach((m) => staticDynamic.add(m));
   }
 
-  // Bake everything that never moves.
-  mergeStatic(group, roots, dynamic);
+  // Bake all permanent foreground pieces (airports, corners, props).
+  mergeStatic(group, staticRoots, staticDynamic);
   group.traverse((o) => {
-    if (o.isMesh && !o.userData.noShadowCast && dynamic.has(o)) o.castShadow = true;
+    if (o.isMesh && !o.userData.noShadowCast && staticDynamic.has(o)) o.castShadow = true;
   });
+
+  /** Positions the golden arrival ribbon from a landed tile's outer edge to its Hero Stage. */
+  function startPulse(st, meta) {
+    const dx = meta.sx - meta.tileEdge.x;
+    const dz = meta.sz - meta.tileEdge.z;
+    const len = Math.max(2, Math.hypot(dx, dz) - meta.radius * 0.35);
+    const mx = meta.tileEdge.x + (dx * len) / (2 * Math.max(1, Math.hypot(dx, dz)));
+    const mz = meta.tileEdge.z + (dz * len) / (2 * Math.max(1, Math.hypot(dx, dz)));
+    st.beamMesh.position.set(mx, Math.max(0.22, meta.baseY + 0.16), mz);
+    st.beamMesh.scale.set(1.2, 1, len);
+    st.beamMesh.rotation.y = Math.atan2(dx, dz);
+    st.beamMesh.visible = true;
+    st.pulseT = PULSE_DURATION;
+  }
+
+  /**
+   * Switches a continent side's Hero Stage to showcase `tileIndex`.
+   * Only called on actual player landings (or instant mid-game restore).
+   */
+  function setActiveStage(side, tileIndex, { instant = false } = {}) {
+    const st = stages[side];
+    const next = attractionEntries.get(tileIndex);
+    if (!st || !next) return;
+    if (st.activeIndex === tileIndex && st.pendingIndex === null) {
+      if (st.phase === 'idle') return;
+      if (st.phase === 'rising') return;
+    }
+    if (st.pendingIndex === tileIndex) return;
+
+    if (instant) {
+      // Hide previous immediately and snap new site into full raised pose.
+      if (st.activeIndex !== null && st.activeIndex !== tileIndex) {
+        const prev = attractionEntries.get(st.activeIndex);
+        if (prev) {
+          prev.holder.visible = false;
+          prev.holder.position.y = -prev.sinkDepth;
+          prev.visibility = 0;
+        }
+      }
+      st.activeIndex = tileIndex;
+      st.pendingIndex = null;
+      st.phase = 'idle';
+      st.t = 1;
+      next.holder.visible = true;
+      next.holder.position.y = 0;
+      next.holder.scale.setScalar(1);
+      next.visibility = 1;
+      st.padMat.color.copy(next.tint);
+      st.padFromColor.copy(next.tint);
+      st.padToColor.copy(next.tint);
+      st.padMesh.position.set(next.sx, next.baseY + 0.035, next.sz);
+      st.padMesh.scale.setScalar(Math.max(12, next.radius * 1.45));
+      st.dustMesh.visible = false;
+      st.beamMesh.visible = false;
+      st.pulseT = 0;
+      return;
+    }
+
+    st.pendingIndex = tileIndex;
+    startPulse(st, next);
+    if (st.activeIndex === null) {
+      // Nothing currently up: begin rising immediately.
+      st.activeIndex = tileIndex;
+      st.pendingIndex = null;
+      st.phase = 'rising';
+      st.t = 0;
+      st.padFromColor.copy(st.padMat.color);
+      st.padToColor.copy(next.tint);
+      next.holder.visible = true;
+      next.holder.position.y = -next.sinkDepth;
+      next.visibility = 0;
+      return;
+    }
+    if (st.phase === 'idle') {
+      st.phase = 'sinking';
+      st.t = 0;
+    } else if (st.phase === 'rising') {
+      // Smoothly reverse from current rise progress into sinking so there is never a snap.
+      st.phase = 'sinking';
+      st.t = Math.max(0, 1 - st.t);
+    }
+  }
+
+  function updateStages(dt) {
+    if (!dt || dt <= 0) return;
+    for (const st of stages) {
+      if (!st) continue;
+      // Decay golden arrival beam smoothly.
+      if (st.pulseT > 0) {
+        st.pulseT = Math.max(0, st.pulseT - dt);
+        const u = st.pulseT / PULSE_DURATION;
+        st.beamMat.opacity = Math.sin(u * Math.PI) * 0.55;
+        if (st.pulseT <= 0) st.beamMesh.visible = false;
+      }
+
+      if (st.phase === 'idle') continue;
+      const cur = st.activeIndex !== null ? attractionEntries.get(st.activeIndex) : null;
+
+      if (st.phase === 'sinking') {
+        st.t = Math.min(1, st.t + dt / SINK_DURATION);
+        const e = easeInCubic(st.t);
+        if (cur) {
+          cur.holder.position.y = -cur.sinkDepth * e;
+          const sc = 1 - 0.06 * e;
+          cur.holder.scale.set(sc, 1 - 0.08 * e, sc);
+          cur.visibility = Math.max(0, 1 - st.t * 1.25);
+          // Subtle dust halo expanding as the monument sinks into the earth.
+          st.dustMesh.visible = true;
+          st.dustMesh.position.set(cur.sx, cur.baseY + 0.14, cur.sz);
+          st.dustMesh.scale.setScalar(Math.max(8, cur.radius * (0.95 + 0.35 * st.t)));
+          st.dustMat.opacity = Math.sin(st.t * Math.PI) * 0.32;
+        }
+        if (st.t >= 1) {
+          if (cur) {
+            cur.holder.visible = false;
+            cur.visibility = 0;
+          }
+          const nextIdx = st.pendingIndex;
+          st.pendingIndex = null;
+          st.activeIndex = nextIdx;
+          const next = nextIdx !== null ? attractionEntries.get(nextIdx) : null;
+          if (next) {
+            st.phase = 'rising';
+            st.t = 0;
+            st.padFromColor.copy(st.padMat.color);
+            st.padToColor.copy(next.tint);
+            st.padMesh.position.set(next.sx, next.baseY + 0.035, next.sz);
+            st.padMesh.scale.setScalar(Math.max(12, next.radius * 1.45));
+            next.holder.visible = true;
+            next.holder.position.y = -next.sinkDepth;
+            next.holder.scale.set(0.94, 0.92, 0.94);
+            next.visibility = 0;
+          } else {
+            st.phase = 'idle';
+            st.dustMesh.visible = false;
+          }
+        }
+      } else if (st.phase === 'rising') {
+        st.t = Math.min(1, st.t + dt / RISE_DURATION);
+        const e = easeOutQuart(st.t);
+        const cBlend = easeInOutSine(st.t);
+        st.padMat.color.copy(st.padFromColor).lerp(st.padToColor, cBlend);
+        if (cur) {
+          cur.holder.position.y = -cur.sinkDepth * (1 - e);
+          const sc = 0.94 + 0.06 * e;
+          cur.holder.scale.set(sc, 0.92 + 0.08 * e, sc);
+          cur.visibility = Math.min(1, st.t * 1.15);
+          st.dustMesh.visible = true;
+          st.dustMesh.position.set(cur.sx, cur.baseY + 0.14, cur.sz);
+          st.dustMesh.scale.setScalar(Math.max(8, cur.radius * (0.85 + 0.48 * st.t)));
+          st.dustMat.opacity = Math.sin(st.t * Math.PI) * 0.36;
+        }
+        if (st.t >= 1) {
+          if (cur) {
+            cur.holder.position.y = 0;
+            cur.holder.scale.setScalar(1);
+            cur.visibility = 1;
+          }
+          st.padMat.color.copy(st.padToColor);
+          st.dustMesh.visible = false;
+          st.phase = 'idle';
+        }
+      }
+    }
+  }
+
+  function siteVisibility(tileIndex) {
+    const meta = attractionEntries.get(tileIndex);
+    if (!meta) return 1;
+    return meta.visibility;
+  }
+
+  function isAnimating() {
+    return stages.some((st) => st && (st.phase !== 'idle' || st.pulseT > 0));
+  }
 
   return {
     group,
     anchors,
     sites,
-    update(time, cycle) {
+    stageClearZones,
+    obstacleZones,
+    setActiveStage,
+    siteVisibility,
+    isAnimating,
+    update(time, cycle, dt = 0) {
       animateFalls(time);
-      for (const list of updatesBySite.values()) for (const fn of list) fn(time, cycle);
+      updateStages(dt);
+      for (const [tileIndex, list] of updatesBySite.entries()) {
+        if (!list.length) continue;
+        const meta = attractionEntries.get(tileIndex);
+        if (meta && !meta.holder.visible) continue;
+        for (const fn of list) fn(time, cycle);
+      }
     },
     dispose() {
-      // Landmark-specific materials (glows, tinted rock, sprites) are only
-      // reachable through the meshes, so collect them while walking the tree.
-      const materials = new Set();
+      const materials = new Set(extraMats);
+      const geometries = new Set(extraGeos);
       group.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry) geometries.add(o.geometry);
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => materials.add(m));
       });
+      geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      featherTex.dispose();
+      dustTex.dispose();
       disposeKitMaterials();
       disposePlinths();
       disposeOceania();

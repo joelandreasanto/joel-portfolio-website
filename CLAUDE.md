@@ -381,12 +381,25 @@ Emulator room test (Java 21+, use firebase-tools@14):
 npx.cmd firebase-tools@14 emulators:exec --only auth,database --project demo-tourist-trap --config src/tourist-trap/net/firebase.emulator.json "node src/tourist-trap/dev/onlineRoomTest.js"
 ```
 
-### 7.5 History (all on `main` as of `6d73beb`)
+### 7.5 History (all on `main`)
 Phase 1 core + 2D (`0e13fa0`), Phase 2 trading / auctions / chat / receipt, Phase 3 online
 rooms, Phase 4 3D world, Phase 5 audio / logo / mobile / perf, Patches 1-3 (gameplay, 3D
 realism, layout and terrain), Patch 4A manual stepping, cards, fares, tokens (`300c5c5`),
 Patch 4B stylized 3D and camera, calm pacing pass, Patch 5A real scale and horizons, Patch 6
-Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
+Globe camera in 3D and 2D plus click-again view resets (`6d73beb`), **Patch 7 (2026-12-27):**
+permanent 6-continent true-proportion horizon anchors (`world/terrain/wonderIds.js`, `ground.js`:
+Kilimanjaro behind Sahara -> Serengeti, upgraded concave Mt. Fuji with Hoei notch behind karst
+hills, compact Outback + Uluru giving way to turquoise reef & wide Pacific islands, foreground
+Amazon rainforest + meandering river + Andes/Fitz Roy, Half Dome + Rockies, Matterhorn + Alps);
+**Dynamic Hero Stages** (`world/landmarks/landmarks.js` + `createWorld.js` + `nightLights.js`:
+1 centered spacious stage per continent side so only the most recently landed attraction per
+side is raised at true-to-life scale, opening on Turn 1 with each side's highest-price
+architectural landmark, smooth 1.15s vanish / 1.45s rise with biome-blended apron & arrival
+beam, plus bespoke foreground vantage / diorama models in `natural.js` for all 7 formerly
+wonder-only sites); spacious modern international airports with realistic parallel single
+runways (`world/landmarks/specials.js`); strict zero-trees-on-tiles exclusion across
+`biomeRing.js` & `landmarks.js`; and a **360° interactive 3D turntable preview** inside
+`ui/property/TileInspector.jsx` (`LandmarkPreview3D.jsx`, never alters shared board stages).
 
 ---
 
@@ -419,7 +432,7 @@ Globe camera in 3D and 2D plus click-again view resets (`6d73beb`).
   - **Aesthetic & Theme:** Ori and the Will of the Wisps × Monument Valley × WarioWare: Smooth Moves pastel alpine palette (`#38BDF8` sky blue + `#FB7185` coral), bespoke `MountainMonogram` (`ui/MountainLogo.jsx`), solid sealed wider narrowing mountain (`halfWidth 44 -> 7.6`, `height 118`, ONE seamless sculpted continuous mesh with grounded back/side alpine buttresses and ZERO floating sub-cones or random floor arches), **120 circular stepping tiles** with single-vertex outer hairpin turns (zero stacked turn tiles!) flanked by glowing nighttime alpine torches, ONE soaring animated right-side waterfall emerging **above the clouds** right beneath the Summit Citadel (`y = 113.8`) and cascading **downward** through the mist into a bioluminescent alpine lake + winding downstream river, arched wooden footbridge, alpine watermill with spinning waterwheel, lake pier & bobbing sailboat, cozy pastel alpine village hamlet (glowing dusk/night windows), rotating hillside windmill, expansive sculpted rolling alpine valley terrain (`r = 465`, zero empty horizon void) with ~115 clustered pines/blossom/Ori spirit trees, 90 Ori spirit wisps, Base Camp tent, 3/4-altitude sea of clouds (`84..96`), and a grand 7-spire fairytale Summit Citadel with Ori rose window (`119`).
   - **Realistic 5-Minute Day/Night Cycle, Sky & Camera (`world/skyCycle.js`, `world/mountainScene.js`):** continuous 9-keyframe cosine-interpolated sky & celestial arc (zero light/shadow snaps across Deep Night -> Pre-Dawn -> Sunrise -> Morning -> High Day -> Golden Hour -> Sunset -> Blue-Hour Dusk -> Night; Day = 300s, total 530s) with **3,600 multi-tinted stars**, delicate crescent moon, sculpted vertex-colored **snow-capped distant alpine mountain ranges** at `385 & 545u`, wide zoom out to `245u`, and **3rd Person 360° POV** camera (unbounded 360° look-around + vertical look up/down via mouse/touchpad drag, 2-finger horizontal touchpad swipe, or `← → ↑ ↓` Arrow keys).
   - **Tactile Card Reveals, Turn-Order Minus Counter-Chains, Tile-by-Tile Stepping, Auto-Transparent Clouds & Strict Turn Lockout (`engine/mountainEngine.js`, `world/mountainScene.js`, `ui/DrawnCardOverlay.jsx`):** weighted 60-card bell-curve deck (`+1..+10` peaking at `+4/+5`, plus Minus `-2..-5`, `×2`, `Switch`, `Shield`) calling every stepping spot a **Tile**; **Turn-Order Stackable Minus Counter-Chains (`phase: 'counter_chain'`)** that always pass straight to the next climber in turn order (never target-picking, and zero trademarked card-game names) where targets stack Minus & `×2` cards to multiply the running sum (e.g. `-(2 + 4) × 2 = -12` tiles) or block with Shield; strict animation lockout (`isAnimatingMove`) that stays mounted & pauses cleanly across instant `3D <-> 2D` toggles so bots never stall; mobile top pill always displays the active turn climber's own tile; **My Climber** camera always centered directly on your own figurine; **proximity-fading transparent clouds**; reliable Trapdoors/Catapults/±3 Portals triggered on both regular moves AND **Alpine Rain** slips (truly occasional 14–38s showers every 175–295s); and full **Castle Sanctuary** (climbers inside the Castle cannot be swapped out by Switch Places or hit by mountain attacks).
-  - **Grand Chess-Hall Scale Castle Throne Room Finale (`world/throneRoomScene.js`, `ui/ThroneRoom3D.jsx`):** expanded `50m × 60m × 24m` stone Great Hall matching 3D Chess's Palace Hall (honed limestone floor, swept-back crimson damask curtains on 8 tall Gothic arched windows with volumetric light shafts, vaulted ceiling ribs, 3 candle chandeliers, Armory Gallery, Hearth Salon, and wide Grand Staircase up to the Upper Royal Library Balcony at `y = 5.4m`) with 18 medieval curiosities, full 360° free-look orbit & `1st / 3rd POV` toggle, mobile virtual thumbstick + drag-to-look controls, and ZERO hot/cold radar or setback trapdoors. Close-proximity discovery (`< 3.4m`) of the randomized Secret Mechanism slides open the hidden stone wall behind the Throne revealing the Secret Vault & Summit Crown to claim victory.
+  - **4-Room Interconnected Castle Finale (`world/throneRoomScene.js`, `data/mountainConfig.js`, `ui/ThroneRoom3D.jsx`, `net/mountainRoomApi.js`, pushed `095c6bb`):** 4 interconnected Gothic halls (`Great Hall`, `West Armory`, `East Library`, `South Hearth`) linked by wide illuminated archways with overhead room signs, 14 clear 100%-reachable medieval curiosities (live 4-room checklist pill bar, close-range amber focus highlight & subtle green checked rings), atomic `runTransaction` online inspection sync so simultaneous clicks never collide, full 360° free-look orbit & `1st / 3rd POV` toggle, and mobile virtual thumbstick + drag-to-look. Finding the randomized Secret Mechanism slides open the North stone wall & Throne revealing the glowing Secret Treasure Chamber & Summit Crown to claim victory.
   - **Modes, Online & Installable Full-Screen Mobile PWA (`net/mountainRoomApi.js`, `hooks/useMountainOnline.js`, `hooks/useMountainPwa.js`, `ui/MountainLobby.jsx`, `public/manifest-mountain-madness.webmanifest`, `public/sw.js`, `public/icons/mountain-madness-*.png`):** Solo vs 1–3 AI bots, Local 2–4 Player pass-and-play (with Hide/Peek Secret Pocket privacy), Firebase Online Rooms (`mm_rooms/{CODE}`, `?room=CODE#mountain-madness`, rules added to `src/tourist-trap/net/database.rules.json`), and installable full-screen mobile PWA (`#mountain-madness` dynamically activates the Mountain Madness manifest, Apple touch icons, and network-first `/sw.js` without affecting `joelsanto.ch`; true 100% edge-to-edge mobile full-screen HUD with top-right compact Draw stack, bottom-left Secret Pocket mini-squares `×2`/`-4`/`🛡️`, on-demand Standings/Feed/Chat sheet, crisp up-to-2.5× DPR rendering, wide `[9, 340]` orbit & `[3.5, 55]` 3rd-person pinch-zoom, and Android/iOS install UI).
   - **Checks:** `node src/mountain-madness/dev/verifyMountain.js` (120 proud tiles, single outer turns, 12 interior ±3 Portals, Catapults, Rain slips, `card_reveal`, 30/30 full matches), `npm.cmd run lint`, `npm.cmd run build`.
 - **Cobblecrest (`src/cobblecrest/`, `#cobblecrest`, shipped & overhauled on `main`, 2026-12-23):**
@@ -474,10 +487,8 @@ Website:
 6. Optional later Projects entries from section 8 (Friends with Challenges, focus tools).
 
 Tourist Trap:
-7. **Landmark placement:** many sites look better but sit scattered at random. Next 3D task
-   (`world/landmarks/placement.js`, `world/layout.js`, `world/scale.js`).
-8. Weaker 3D spots: Sigiriya (big stump), Iguazu (wall-like at low angles), Sydney Opera
-   House (fin-like from low), Twelve Apostles sometimes in the outback biome.
+7. **Patch 7 (2026-12-27):** Resolved crowding/occlusion and stray board trees via permanent 6-continent horizon anchors, 1-active-Hero-Stage per continent side, modern parallel-runway airports, hard tree-exclusion guards, and 360° 3D preview cards in `TileInspector.jsx`.
+8. Remaining optional 3D sculpt polish: Sigiriya, Iguazu, Sydney Opera House from low angles.
 9. Play a full online game between two browsers on the live site.
 10. Optional: an in-game Credits modal (only needed again if outside assets ever return).
 
@@ -485,7 +496,7 @@ Formula Frenzy, Games Hub & 3D Chess:
 11. Games Hub (`#games`) and Formula Frenzy (`#formula-frenzy`) were pushed in `cef0df2`. Further Formula Frenzy polish planned later.
 12. **3D Chess** (`#chess-3d`) and **Wordy** (`#wordy`) are committed & pushed on `main` — further polish / optional hangman-style visual tries tracker in Wordy planned later.
 13. Firebase Console Realtime Database rules (`src/tourist-trap/net/database.rules.json` covering `rooms`, `ff_rooms`, `chess_rooms`, `mm_rooms`, `town_rooms`, and `vr_rooms`) were published live by Joel on 2026-12-27.
-14. **Mountain Madness** (`#mountain-madness`) visual overhaul + mobile/engine fixes (active-turn tile pill, rain-slip hazards, occasional rain, instant 3D/2D pause-resume, Castle Switch-Places immunity, Chess-Hall scale Throne Room + 360° look & mobile thumbstick), **3D Chess** (`#chess-3d`) checkmate King execution, **Vinyl Rush** (`#vinyl-rush`, 80s neon Hitster-inspired timeline game with 281 verified-year tracks, 10s steal buzzer, Host Spotify Web Playback SDK + WebRTC stereo broadcast), **Spotify Lab**, and **Cobblecrest** (`#cobblecrest`) are all committed & pushed on `main`.
+14. **All 6 online games** (`tourist-trap`, `formula-frenzy`, `chess-3d`, `mountain-madness`, `cobblecrest`, `vinyl-rush`) fixed for Firebase child-path security rules (`36b3c4b`); **Mountain Madness** 4-room Castle Finale (`095c6bb`), **3D Chess** checkmate King execution, **Vinyl Rush** (`#vinyl-rush` + Spotify Developer Dashboard link), **Spotify Lab**, and **Cobblecrest** are all committed & pushed on `main`.
 
 ---
 

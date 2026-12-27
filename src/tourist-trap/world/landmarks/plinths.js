@@ -81,8 +81,8 @@ const tintFor = (table, biome) => table[biome] ?? table.default;
 /** Height (site units) a pad lifts its landmark by. */
 const LIFT = { terrace: 0.045, sand: 0.018, lawn: 0.026, shore: 0, outcrop: 0 };
 
-/** Patch 5A: real landforms (natural.js) stand on their own ground, no pad. */
-const NO_PLINTH = new Set(['angel-falls', 'cristo-redentor', 'bora-bora', 'sigiriya', 'ha-long-bay', 'milford-sound', 'twelve-apostles', 'isla-del-sol', 'deadvlei', 'petra', 'victoria-falls', 'iguazu', 'machu-picchu', 'great-wall', 'mehrangarh', 'cliffs-of-dover', 'mont-saint-michel', 'statue-of-liberty', 'himeji', 'golden-temple', 'fushimi-inari', 'angkor-wat', 'sydney-opera-house', 'rapa-nui', 'ait-benhaddou', 'giza', 'luxor', 'arequipa', 'yellowstone', 'chichen-itza', 'stonehenge', 'neuschwanstein', 'acropolis', 'ponte-vecchio', 'st-peters']);
+/** Patch 5A + Patch 7: real landforms (natural.js) stand on their own ground, no pad. */
+const NO_PLINTH = new Set(['angel-falls', 'cristo-redentor', 'bora-bora', 'sigiriya', 'ha-long-bay', 'milford-sound', 'twelve-apostles', 'isla-del-sol', 'deadvlei', 'petra', 'victoria-falls', 'iguazu', 'machu-picchu', 'great-wall', 'mehrangarh', 'cliffs-of-dover', 'mont-saint-michel', 'statue-of-liberty', 'himeji', 'golden-temple', 'fushimi-inari', 'angkor-wat', 'sydney-opera-house', 'rapa-nui', 'ait-benhaddou', 'giza', 'luxor', 'arequipa', 'yellowstone', 'chichen-itza', 'stonehenge', 'neuschwanstein', 'acropolis', 'ponte-vecchio', 'st-peters', 'kilimanjaro', 'uluru', 'matterhorn', 'fitz-roy', 'yosemite', 'lake-louise', 'grand-canyon']);
 
 export function plinthOf(tile) {
   if (tile.kind !== 'attraction') return null;

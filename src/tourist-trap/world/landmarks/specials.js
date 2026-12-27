@@ -32,69 +32,148 @@ function glass() {
   return new THREE.MeshStandardMaterial({ color: 0xa8d4ec, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide });
 }
 
-function airliner(k, accent, x, y, z, ry) {
-  const g = k.group(x, y, z, { ry });
-  const white = paint(0xf4f6f8, 0.4);
-  k.cyl(0.035, 0.42, white, 0, 0.05, 0, { parent: g, rx: Math.PI / 2, seg: 10 });
-  k.cone(0.035, 0.07, white, 0, 0.05, 0.21, { parent: g, rx: Math.PI / 2, seg: 10 });
-  k.box(0.5, 0.012, 0.09, white, 0, 0.04, 0.02, { parent: g });
-  k.box(0.16, 0.01, 0.05, white, 0, 0.06, -0.19, { parent: g });
-  k.box(0.012, 0.09, 0.07, paint(accent, 0.5), 0, 0.07, -0.19, { parent: g });
-  for (const sx of [-0.13, 0.13]) k.cyl(0.018, 0.06, steel(), sx, 0.03, 0.04, { parent: g, rx: Math.PI / 2, seg: 8 });
+function airliner(k, accent, x, y, z, ry, s = 1) {
+  const g = k.group(x, y, z, { ry, s });
+  const white = paint(0xf4f6f8, 0.35, 0.15);
+  const belly = paint(0xcad2da, 0.45, 0.2);
+  const tailPaint = paint(accent, 0.42, 0.1);
+  const darkGlass = paint(0x1e293b, 0.15, 0.4);
+  // Sleek fuselage with tapered nose and tail cone.
+  k.cyl(0.036, 0.44, white, 0, 0.055, 0, { parent: g, rx: Math.PI / 2, seg: 12 });
+  k.cone(0.036, 0.085, white, 0, 0.055, 0.26, { parent: g, rx: Math.PI / 2, seg: 12 });
+  k.cone(0.036, 0.11, belly, 0, 0.058, -0.27, { parent: g, rx: -Math.PI / 2, seg: 12 });
+  // Cockpit windshield band.
+  k.box(0.044, 0.014, 0.025, darkGlass, 0, 0.072, 0.21, { parent: g });
+  // Swept main wings with angled winglets.
+  for (const sx of [-1, 1]) {
+    k.box(0.28, 0.01, 0.085, white, sx * 0.145, 0.045, 0.0, { parent: g, ry: sx * -0.26 });
+    k.box(0.008, 0.035, 0.032, tailPaint, sx * 0.275, 0.058, -0.04, { parent: g, rz: sx * -0.22 });
+    // Twin underwing turbofan engines.
+    k.cyl(0.019, 0.072, steel(), sx * 0.115, 0.028, 0.03, { parent: g, rx: Math.PI / 2, seg: 10 });
+  }
+  // Swept horizontal stabilizers and hub-livery vertical tail fin.
+  for (const sx of [-1, 1]) k.box(0.095, 0.008, 0.042, white, sx * 0.05, 0.06, -0.23, { parent: g, ry: sx * -0.28 });
+  k.box(0.011, 0.11, 0.075, tailPaint, 0, 0.105, -0.235, { parent: g, rx: -0.24 });
   return g;
 }
 
 function airport(tile, k, ctx) {
+  // Patch 7: Spacious modern international airport in true-to-life proportions.
+  // Local frame: −z faces the board, +z runs outward, x runs parallel to the board edge.
+  // One long realistic asphalt runway runs parallel behind a sleek curved glass terminal,
+  // clean jet bridges, calm tarmac apron, and slender tapered ATC tower.
   const accent = AIRLINE[tile.airportId] ?? 0x5eead4;
-  const apron = paint(0x6b6f75, 0.9);
-  k.box(1.25, 0.012, 2.6, apron, 0, 0, 1.45);
-  // Patch 4B: a crisp runway: asphalt with white edge lines, threshold piano keys, centre-line
-  // dashes and touchdown-zone bars, and a yellow taxiway line to the terminal.
-  const asphalt = paint(0x2a2d31, 0.85);
-  const white = paint(0xf4f4f2, 0.6);
-  k.box(0.28, 0.016, 2.3, asphalt, 0.35, 0, 1.6);
-  for (const dx of [-0.125, 0.125]) k.box(0.008, 0.017, 2.24, white, 0.35 + dx, 0, 1.6);
-  for (let i = 0; i < 8; i += 1) k.box(0.018, 0.017, 0.1, white, 0.35 - 0.1 + i * 0.0286, 0, 0.55);
-  for (let i = 0; i < 9; i += 1) k.box(0.012, 0.017, 0.09, white, 0.35, 0, 0.75 + i * 0.2);
-  for (const dz of [0.68, 0.82]) for (const dx of [-0.07, 0.07]) k.box(0.03, 0.017, 0.06, white, 0.35 + dx, 0, dz);
-  k.box(0.006, 0.014, 0.9, paint(0xe8b923, 0.6), 0.12, 0, 1.0);
-  k.box(0.22, 0.014, 0.006, paint(0xe8b923, 0.6), 0.01, 0, 1.45);
-  for (let i = 0; i < 12; i += 1) {
-    const z = 0.5 + i * 0.2;
-    ctx.anchors.runways.push({ position: ctx.toWorld(0.21, 0.03, z), order: i, site: tile.index });
-    ctx.anchors.runways.push({ position: ctx.toWorld(0.49, 0.03, z), order: i, site: tile.index });
-  }
-  // Terminal and control tower.
-  k.box(0.62, 0.16, 0.3, litWindows(0xdfe6ec, 8, 2), -0.28, 0, 0.55);
-  const roofGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.64, 16, 1, false, -Math.PI / 2, Math.PI);
+  const apronMat = paint(0x7c828a, 0.9);
+  const concreteLight = paint(0xa6adb5, 0.85);
+  const asphalt = paint(0x272b30, 0.88);
+  const white = paint(0xf4f5f2, 0.55);
+  const yellow = paint(0xe8b923, 0.6);
+  const metal = paint(0xdce2e8, 0.32, 0.45);
+  const roofMat = paint(0xeff2f5, 0.38, 0.25);
+
+  // Calm apron tarmac + terminal forecourt slab.
+  k.box(2.5, 0.014, 1.38, apronMat, 0, 0, 0.92);
+  k.box(1.9, 0.018, 0.34, concreteLight, 0, 0, 0.22);
+
+  // Sleek modern glass-and-steel terminal concourse (clean curved cantilevered wing roof).
+  k.box(1.56, 0.19, 0.34, litWindows(0xcfdce6, 16, 2), 0, 0.018, 0.42);
+  // Subtle modern entrance canopy facing the board (clean, uncluttered).
+  k.box(0.72, 0.014, 0.16, metal, 0, 0.12, 0.18);
+  for (const dx of [-0.3, 0, 0.3]) k.cyl(0.008, 0.105, metal, dx, 0.018, 0.13, { seg: 8 });
+  // Sweeping curved terminal roof shell.
+  const roofGeo = new THREE.CylinderGeometry(0.46, 0.46, 1.72, 20, 1, false, -Math.PI * 0.34, Math.PI * 0.68);
   roofGeo.rotateZ(Math.PI / 2);
-  roofGeo.scale(1, 0.18, 0.45);
-  const roof = new THREE.Mesh(roofGeo, paint(0xc9d1d9, 0.4, 0.4));
-  roof.position.set(-0.28, 0.16, 0.55);
+  roofGeo.scale(1, 0.2, 0.62);
+  const roof = new THREE.Mesh(roofGeo, roofMat);
+  roof.position.set(0, 0.21, 0.42);
   k.root.add(roof);
-  k.cyl(0.03, 0.55, paint(0xe8ecef), -0.5, 0, 0.95, { rt: 0.025, seg: 10 });
-  k.cyl(0.075, 0.08, litWindows(0x8fb3c8, 6, 1), -0.5, 0.55, 0.95, { rt: 0.09, seg: 10 });
-  k.cone(0.09, 0.05, paint(0x3a4048), -0.5, 0.63, 0.95, { seg: 10 });
-  ctx.anchors.beacons.push({ position: ctx.toWorld(-0.5, 0.72, 0.95), color: 0x7cfc9a });
-  airliner(k, accent, -0.18, 0, 1.1, Math.PI * 0.85);
-  airliner(k, accent, 0.35, 0.02, 2.3, Math.PI);
+  // Hub accent stripe along the roof fascia.
+  k.box(1.68, 0.016, 0.02, enamel(accent), 0, 0.215, 0.21);
+
+  // Three clean boarding piers / glass jet bridges reaching out onto the apron.
+  for (const bx of [-0.46, 0.0, 0.46]) {
+    k.box(0.055, 0.075, 0.28, metal, bx, 0.06, 0.72);
+    k.cyl(0.014, 0.065, metal, bx, 0.014, 0.82, { seg: 8 });
+  }
+  // Yellow gate lead-in markings on the apron.
+  for (const bx of [-0.46, 0.0, 0.46]) k.box(0.012, 0.016, 0.42, yellow, bx, 0, 1.06);
+
+  // Slender modern tapered ATC control tower beside the terminal.
+  const tx = -1.04;
+  const tz = 0.62;
+  k.cyl(0.032, 0.66, paint(0xe8edf2, 0.45), tx, 0.014, tz, { rt: 0.048, seg: 10 });
+  k.cyl(0.052, 0.03, metal, tx, 0.66, tz, { rt: 0.088, seg: 10 });
+  k.cyl(0.09, 0.095, litWindows(0x7aa4be, 10, 1), tx, 0.69, tz, { rt: 0.115, seg: 10 });
+  k.cyl(0.12, 0.024, paint(0x374151, 0.5), tx, 0.785, tz, { rt: 0.07, seg: 10 });
+  k.cyl(0.008, 0.08, steel(), tx, 0.805, tz, { seg: 6 });
+  ctx.anchors.beacons.push({ position: ctx.toWorld(tx, 0.9, tz), color: 0x7cfc9a, blink: true });
+
+  // One realistic-length modern asphalt runway running parallel to the board edge.
+  const rwZ = 2.08;
+  const rwLen = 5.4;
+  const rwW = 0.48;
+  // Runway shoulder border + dark asphalt surface.
+  k.box(rwLen + 0.16, 0.012, rwW + 0.12, apronMat, 0, 0, rwZ);
+  k.box(rwLen, 0.017, rwW, asphalt, 0, 0, rwZ);
+  // Crisp white edge lines.
+  for (const dz of [-rwW * 0.44, rwW * 0.44]) k.box(rwLen - 0.12, 0.019, 0.014, white, 0, 0, rwZ + dz);
+  // Threshold piano keys at both ends.
+  for (const end of [-1, 1]) {
+    const ex = end * (rwLen * 0.5 - 0.22);
+    for (let i = 0; i < 6; i += 1) {
+      k.box(0.18, 0.019, 0.024, white, ex, 0, rwZ - 0.145 + i * 0.058);
+    }
+    // Touchdown-zone bars.
+    for (const dz of [-0.1, 0.1]) k.box(0.16, 0.019, 0.036, white, end * (rwLen * 0.5 - 0.62), 0, rwZ + dz);
+  }
+  // Center-line dashes along the full runway.
+  for (let i = -8; i <= 8; i += 1) k.box(0.18, 0.019, 0.016, white, i * 0.28, 0, rwZ);
+
+  // Parallel taxiway + angled high-speed runway exits linking apron to runway.
+  k.box(rwLen * 0.72, 0.014, 0.16, asphalt, 0, 0, 1.62);
+  k.box(rwLen * 0.72, 0.016, 0.01, yellow, 0, 0, 1.62);
+  for (const sx of [-1.55, 1.55]) {
+    k.box(0.18, 0.014, 0.48, asphalt, sx, 0, 1.84, { ry: sx > 0 ? -0.32 : 0.32 });
+    k.box(0.01, 0.016, 0.44, yellow, sx, 0, 1.84, { ry: sx > 0 ? -0.32 : 0.32 });
+  }
+  for (const sx of [-0.65, 0.65]) {
+    k.box(0.16, 0.014, 0.28, asphalt, sx, 0, 1.48);
+    k.box(0.01, 0.016, 0.26, yellow, sx, 0, 1.48);
+  }
+
+  // Chasing runway edge lights at night (running along the full length).
+  for (let i = 0; i < 16; i += 1) {
+    const rx = -rwLen * 0.48 + (rwLen * 0.96 * i) / 15;
+    ctx.anchors.runways.push({ position: ctx.toWorld(rx, 0.04, rwZ - rwW * 0.48), order: i, site: tile.index });
+    ctx.anchors.runways.push({ position: ctx.toWorld(rx, 0.04, rwZ + rwW * 0.48), order: i, site: tile.index });
+  }
+
+  // Parked wide-body airliner at the center gate + a second airliner lined up on the runway.
+  airliner(k, accent, 0.0, 0.014, 1.14, Math.PI, 1.12);
+  airliner(k, accent, -1.95, 0.018, rwZ, Math.PI / 2, 1.08);
+
   if (tile.airportId === 'SIN') {
-    // The Jewel: a glass torus-dome around the Rain Vortex.
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass());
-    dome.scale.set(1, 0.6, 1);
-    dome.position.set(-0.3, 0.0, 1.55);
+    // Singapore Changi Jewel: glass-and-steel torus dome around the indoor Rain Vortex.
+    const jx = 1.06;
+    const jz = 0.56;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass());
+    dome.scale.set(1, 0.58, 1);
+    dome.position.set(jx, 0.015, jz);
     k.root.add(dome);
     k.dynamic(dome);
-    const frame = new THREE.Mesh(new THREE.SphereGeometry(0.281, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5c6870, wireframe: true }));
-    frame.scale.set(1, 0.6, 1);
+    const frame = new THREE.Mesh(
+      new THREE.SphereGeometry(0.322, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x62707a, wireframe: true }),
+    );
+    frame.scale.set(1, 0.58, 1);
     frame.position.copy(dome.position);
     k.root.add(frame);
     k.dynamic(frame);
-    const vortex = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.17, 12, 1, true), fallsMaterial());
-    vortex.position.set(-0.3, 0.085, 1.55);
+    const vortex = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 0.18, 12, 1, true), fallsMaterial());
+    vortex.position.set(jx, 0.1, jz);
     k.root.add(vortex);
     k.dynamic(vortex);
-    k.cyl(0.2, 0.02, foliage(0x2f7a3a), -0.3, 0, 1.55, { seg: 16 });
+    k.cyl(0.24, 0.025, foliage(0x2f7a3a), jx, 0.015, jz, { seg: 18 });
   }
 }
 

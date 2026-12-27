@@ -8,6 +8,7 @@
    the Portfolio.
    ============================================================================ */
 
+import { Suspense, lazy } from 'react';
 import { AIRPORT_RENTS, UTILITY_MULTIPLIERS, VIP_TIERS, unmortgageCost } from '../../config/economy.js';
 import { FAST_TRAVEL_FEE, FAST_TRAVEL_MIN_HUBS, TAXI_REGIONAL_FACTOR } from '../../config/rules.js';
 import { REGION_STYLES, playerColorHex } from '../../config/theme.js';
@@ -16,6 +17,8 @@ import { GlyphIcon } from '../board/LandmarkGlyph.jsx';
 import MicroLabel from '../common/MicroLabel.jsx';
 import Modal from '../common/Modal.jsx';
 import MortgageActions from './MortgageActions.jsx';
+
+const LandmarkPreview3D = lazy(() => import('./LandmarkPreview3D.jsx'));
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
@@ -160,6 +163,11 @@ export default function TileInspector({ open, onClose, game, index, viewerId = n
 
   return (
     <Modal open={open} onClose={onClose} kicker={`Tile ${index} · ${REGION_STYLES[tile.zone]?.short || ''} zone`} title={`${tile.flag ? `${tile.flag} ` : ''}${tile.name}`} width="max-w-md">
+      {open && (tile.kind === 'attraction' || tile.kind === 'airport' || tile.isCorner) && (
+        <Suspense fallback={<div className="mb-3 flex h-44 items-center justify-center rounded-xl border border-[#2A303B] bg-[#0F1217] text-xs text-[#64748B] sm:h-48">Loading 3D preview…</div>}>
+          <LandmarkPreview3D key={`${tile.index}-${tile.landmarkId || tile.airportId || tile.kind}`} game={game} tile={tile} />
+        </Suspense>
+      )}
       <div className="mb-3 flex items-start gap-3">
         <div className="rounded-xl border border-[#2A303B] bg-[#0F1217] p-2">
           <GlyphIcon glyph={tile.glyph} className="h-10 w-10 text-[#5EEAD4]" />

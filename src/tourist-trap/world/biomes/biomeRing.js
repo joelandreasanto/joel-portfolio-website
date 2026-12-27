@@ -289,7 +289,7 @@ function townMaterial() {
  * @param {ReturnType<import('../terrain/ground.js').createTerrain>} terrain
  * @param {{detail?:number}} [options] detail 1 on desktops, ~0.55 on touch devices (fewer trees, coarser ground)
  */
-export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = {}) {
+export function createBiomeRing(board, layout, sites, terrain, { detail = 1, stageClearZones = [], obstacleZones = [] } = {}) {
   const group = new THREE.Group();
   group.name = 'biome-ring';
   const { groundAt } = terrain;
@@ -345,23 +345,25 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
   /** True where a tree of crown radius `crown` may grow at (x, z). */
   const isClear = (x, z, crown = 1) => {
     const o = outsideBoard(layout, x, z);
-    if (o < ZONES.midFront + crown) return false;
+    // Patch 7: strict hard exclusion around the board & tiles so zero trees or canopies ever encroach.
+    if (o < ZONES.midFront + crown + 1.4) return false;
+    // Never plant trees in rivers, ocean, or wet banks (Amazon river, Pacific reefs).
+    if (groundAt(x, z) < WATER_LEVEL + 0.55) return false;
     if (o > ZONES.deepBack) return true;
+    // Keep clear of every continent's Hero Stage so trees frame the showcase cleanly.
+    for (const st of stageClearZones) {
+      if (Math.hypot(x - st.x, z - st.z) < st.r + crown) return false;
+    }
+    // Keep clear of all permanent foreground airports, runways, corners, and props.
+    for (const ob of obstacleZones) {
+      if (Math.hypot(x - ob.x, z - ob.z) < ob.r + crown + 0.8) return false;
+    }
     const { i, iv } = ownerOf(x, z, o);
     if (!inWedge(iv, x, z, WEDGE_MARGIN + crown)) return false;
     for (const j of [i, (i - 1 + n) % n, (i + 1) % n]) {
       const s = sites[j];
-      if (inCorridor(corridors[j], x, z, crown)) return false;
-      if (s.role === 'wonder') {
-        // Nothing grows on a natural wonder's base (its own trees are planted separately).
-        const r = Math.hypot(x, z);
-        if (inWedge(s.iv, x, z) && r > s.front - crown - 1) return false;
-      }
-    }
-    // Patch 5A: monuments are packed freely round the board, so check every footprint.
-    for (const s of sites) {
-      if (!s?.circles) continue;
-      for (const c of s.circles) if (Math.hypot(x - c.x, z - c.z) < c.r + crown + 0.8) return false;
+      if (!s) continue;
+      if (s.kind !== 'attraction' && inCorridor(corridors[j], x, z, crown)) return false;
     }
     return true;
   };
@@ -371,7 +373,13 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
   const horizonPlacements = [];
   // Patch 5A: every tree at its species' real height on the world scale (scale.js).
   const realScale = (type) => worldHeight(TREE_METRES[type] ?? 12) / (TREE_HEIGHTS[type] ?? 5);
-  const place = (type, x, z, s, ry, list = placements) => list.push({ type, x, y: groundAt(x, z) - 0.05, z, s: s * (TREE_LIKE.has(type) || type === 'bush' ? realScale(type) : 1), ry });
+  const place = (type, x, z, s, ry, list = placements) => {
+    // Patch 7: hard safety net — no outer-world prop may ever land on or near the board tiles.
+    if (outsideBoard(layout, x, z) < ZONES.midFront + 1.2) return;
+    const y = groundAt(x, z);
+    if (y < WATER_LEVEL + 0.45) return;
+    list.push({ type, x, y: y - 0.05, z, s: s * (TREE_LIKE.has(type) || type === 'bush' ? realScale(type) : 1), ry });
+  };
 
   // (1) Groves in Zones 2–3, each tree inside its owner's wedge, clear of sightlines and footprints.
   const randG = rng(board.size * 977 + layout.sides * 13);
@@ -404,8 +412,12 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1 } = 
     }
   }
 
-  // (2) The natural wonders' own trees (cherries at Fuji, pines round Lake Louise …).
-  for (const site of sites) for (const t of site.trees ?? []) place(t.type, t.x, t.z, t.s, t.ry);
+  // (2) Any site-attached trees pass through the same hard clearance check as groves.
+  for (const site of sites) {
+    for (const t of site?.trees ?? []) {
+      if (isClear(t.x, t.z, 1.8)) place(t.type, t.x, t.z, t.s, t.ry);
+    }
+  }
 
   // (3) The horizon: each continent's woods on its own hills (Zone 4).
   const randH = rng(board.size * 131 + layout.sides);

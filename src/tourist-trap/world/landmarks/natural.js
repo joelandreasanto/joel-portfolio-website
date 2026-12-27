@@ -26,9 +26,9 @@
 
 import * as THREE from 'three';
 import { fbm2, ridged, smoothstep } from '../terrain/noise.js';
-import { marble, paint, stone, wood } from '../materials.js';
+import { brass, litWindows, marble, paint, rock, sandstone, stone, wood } from '../materials.js';
 import { waterMaterial } from './kit.js';
-import { limb, steamPlume } from './pieces.js';
+import { gableRoof, hipRoof, limb, loft, steamPlume } from './pieces.js';
 
 const C = (hex) => new THREE.Color(hex);
 const COL = {
@@ -487,6 +487,406 @@ export const NATURAL = {
     k.box(0.12, 0.05, 0.08, st, -0.2, 0.18, Z - 0.3);
     const reed = paint(0xc9a85a, 0.95);
     for (const [x, z] of [[0.3, -0.62], [0.42, -0.58], [-0.4, -0.66]]) k.box(0.07, 0.012, 0.018, reed, x, 0.01, Z + z, { ry: 0.4 });
+  },
+
+  /**
+   * Patch 7: Amboseli Safari Lodge & Overlook — foreground Hero Stage vignette framing
+   * permanent Mount Kilimanjaro on the African horizon.
+   */
+  kilimanjaro(k) {
+    const Z = 0.85;
+    const W = 2.4;
+    const D = 1.9;
+    const height = (u, v) => {
+      const r = Math.hypot(u * 0.9, v * 0.95);
+      const mound = Math.max(0, 1 - r) ** 1.3 * 0.22;
+      const pool = Math.exp(-(((u - 0.3) / 0.32) ** 2 + ((v + 0.18) / 0.28) ** 2)) * 0.14;
+      return Math.max(-0.04, mound - pool + 0.02 * fbm2(u * 7, v * 7, 1, { seed: 211 }));
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        if (h < 0.02) c.set(0x7c7450);
+        else mix(c, C('#b9a45b'), C('#949c4f'), fbm2(u * 8, v * 8, 1, { seed: 213 }));
+        if (sl > 0.35) c.lerp(C('#8b6f47'), 0.45);
+      },
+      0,
+      Z,
+      { res: 110, floor: -0.02 },
+    );
+    // Amboseli watering hole on the right flank.
+    k.water(0.75, 0.52, 0.36, Z - 0.16, 0.032, { mat: lagoon(0x4b877d) });
+    // Raised timber lodge & observation deck facing Kilimanjaro.
+    const timber = wood([138, 96, 62]);
+    const thatch = paint(0xc4a162, 0.95);
+    const canvas = paint(0xefe6d2, 0.85);
+    const lodgeBase = 0.18;
+    k.box(0.68, 0.04, 0.44, timber, -0.22, lodgeBase, Z + 0.06);
+    for (const dx of [-0.28, 0, 0.28]) for (const dz of [-0.16, 0.16]) k.cyl(0.016, lodgeBase, timber, -0.22 + dx, 0, Z + 0.06 + dz, { seg: 6 });
+    // Main safari pavilion with pitched thatch roof.
+    k.box(0.36, 0.16, 0.24, litWindows(0xd8ccb2, 4, 1), -0.26, lodgeBase + 0.04, Z + 0.08);
+    hipRoof(k, 0.44, 0.32, 0.15, thatch, -0.26, lodgeBase + 0.2, Z + 0.08, { overhang: 0.03 });
+    // Luxury canvas safari tent beside the main deck.
+    k.box(0.18, 0.11, 0.16, canvas, 0.05, lodgeBase + 0.04, Z + 0.12, { ry: -0.2 });
+    gableRoof(k, 0.22, 0.2, 0.08, canvas, 0.05, lodgeBase + 0.15, Z + 0.12, { ry: -0.2 });
+    // Brass viewing telescope on the front lookout railing aimed at Kilimanjaro.
+    k.cyl(0.008, 0.11, brass(), -0.05, lodgeBase + 0.04, Z - 0.1, { seg: 8 });
+    k.cyl(0.012, 0.09, brass(), -0.05, lodgeBase + 0.15, Z - 0.08, { rx: Math.PI / 2 - 0.22, seg: 8 });
+    // Acacia trees framing the ridge and watering hole.
+    for (const [x, z, h, v] of [
+      [-0.78, Z - 0.12, 0.32, 0],
+      [-0.64, Z + 0.38, 0.38, 1],
+      [0.72, Z + 0.28, 0.36, 2],
+      [0.86, Z - 0.1, 0.3, 0],
+      [0.08, Z + 0.56, 0.34, 1],
+    ]) {
+      k.tree('acacia', h, x, z, { y: 0.04, variant: v, ry: x * 4 });
+    }
+  },
+
+  /**
+   * Patch 7: Red-Centre Cultural Pavilion & Sandstone Ridge — foreground Hero Stage vignette
+   * framing permanent Uluru on the Outback horizon.
+   */
+  uluru(k) {
+    const Z = 0.85;
+    const W = 2.4;
+    const D = 1.8;
+    const height = (u, v) => {
+      const r = Math.hypot(u * 0.85, v * 0.95);
+      const dune = Math.max(0, 1 - r) ** 1.2 * (0.14 + 0.07 * Math.sin(u * 5 + v * 3));
+      const domeA = Math.max(0, 1 - Math.hypot((u + 0.42) / 0.32, (v - 0.24) / 0.28)) ** 0.75 * 0.36;
+      const domeB = Math.max(0, 1 - Math.hypot((u + 0.14) / 0.24, (v - 0.36) / 0.24)) ** 0.75 * 0.26;
+      return Math.max(dune, domeA, domeB);
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        mix(c, C('#c86434'), C('#a84622'), smoothstep(h, 0.08, 0.28));
+        if (sl > 0.38) c.lerp(C('#7f3118'), 0.65);
+        if (h < 0.1) c.lerp(C('#d6844b'), fbm2(u * 10, v * 10, 1, { seed: 221 }) * 0.45);
+      },
+      0,
+      Z,
+      { res: 120 },
+    );
+    // Modern curved ochre-and-timber cultural shade pavilion & boardwalk.
+    const timber = wood([148, 92, 54]);
+    const ochre = sandstone([188, 94, 52]);
+    const roofMat = paint(0xd9b98c, 0.65);
+    k.box(0.56, 0.03, 0.34, timber, 0.22, 0.12, Z - 0.04, { ry: 0.12 });
+    k.box(0.36, 0.15, 0.2, litWindows(0xc87444, 5, 1), 0.24, 0.15, Z - 0.02, { ry: 0.12 });
+    const canopyGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.56, 18, 1, true, -Math.PI * 0.36, Math.PI * 0.72);
+    canopyGeo.rotateZ(Math.PI / 2);
+    canopyGeo.scale(1, 0.26, 0.72);
+    const canopy = new THREE.Mesh(canopyGeo, roofMat);
+    canopy.position.set(0.24, 0.34, Z - 0.02);
+    canopy.rotation.y = 0.12;
+    k.root.add(canopy);
+    for (const dx of [-0.22, 0, 0.22]) k.cyl(0.01, 0.2, ochre, 0.24 + dx, 0.14, Z - 0.16, { seg: 6 });
+    // Red sandstone boulders & desert oaks.
+    for (const [x, z, r] of [[-0.58, Z - 0.24, 0.11], [0.74, Z + 0.14, 0.12], [0.64, Z - 0.28, 0.09]]) {
+      k.rock(r, rock([172, 74, 42]), x, 0.06, z, { sy: 0.6, seed: Math.round(x * 30) });
+    }
+    for (const [x, z, h] of [[-0.74, Z + 0.04, 0.22], [0.82, Z - 0.04, 0.24], [0.02, Z - 0.42, 0.18]]) {
+      k.tree('olive', h, x, z, { y: 0.06, variant: 1, ry: x * 5 });
+    }
+  },
+
+  /**
+   * Patch 7: Zermatt Alpine Chalet & Gornergrat Stone Viaduct — foreground Hero Stage vignette
+   * framing the permanent Matterhorn on the European Alps horizon.
+   */
+  matterhorn(k) {
+    const Z = 0.9;
+    const W = 2.4;
+    const D = 1.9;
+    const height = (u, v) => {
+      const r = Math.hypot(u * 0.88, v * 0.92);
+      const ridge = Math.max(0, 1 - r) ** 1.15 * (0.28 + 0.18 * smoothstep(v, -0.35, 0.45));
+      const ravine = Math.exp(-(((u + 0.05) / 0.22) ** 2)) * 0.18 * smoothstep(0.5 - Math.abs(v), 0, 0.4);
+      return Math.max(0, ridge - ravine + 0.025 * fbm2(u * 8, v * 8, 1, { seed: 231 }));
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        mix(c, COL.grass, COL.rock, smoothstep(sl, 0.25, 0.55));
+        c.lerp(COL.snow, smoothstep(h, 0.26, 0.38) * (1 - smoothstep(sl, 0.45, 0.72)));
+      },
+      0,
+      Z,
+      { res: 120 },
+    );
+    // Arched stone cog-railway viaduct spanning the alpine ravine.
+    const granite = stone([162, 158, 150]);
+    const railY = 0.26;
+    k.box(1.12, 0.035, 0.11, granite, 0, railY, Z + 0.14);
+    for (const x of [-0.46, -0.15, 0.15, 0.46]) k.box(0.07, 0.24, 0.1, granite, x, 0.04, Z + 0.14);
+    for (const x of [-0.3, 0, 0.3]) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.024, 6, 14, Math.PI), granite);
+      arch.position.set(x, railY - 0.12, Z + 0.14);
+      k.root.add(arch);
+    }
+    // Red Swiss mountain cog-train car crossing the viaduct.
+    k.box(0.28, 0.075, 0.07, paint(0xd22a2a, 0.4), -0.06, railY + 0.035, Z + 0.14);
+    k.box(0.24, 0.03, 0.074, litWindows(0xf4eee0, 6, 1), -0.06, railY + 0.068, Z + 0.14);
+    // Traditional Zermatt stone-and-timber chalet with snow-laden gable roof.
+    const timber = wood([116, 78, 48]);
+    const white = paint(0xf0ece2, 0.8);
+    const chaletY = 0.22;
+    k.box(0.32, 0.1, 0.24, white, -0.44, chaletY, Z - 0.16, { ry: 0.28 });
+    k.box(0.34, 0.11, 0.26, litWindows(0x7c5434, 4, 1), -0.44, chaletY + 0.1, Z - 0.16, { ry: 0.28 });
+    k.box(0.38, 0.025, 0.05, timber, -0.44, chaletY + 0.11, Z - 0.3, { ry: 0.28 });
+    gableRoof(k, 0.42, 0.32, 0.13, paint(0xeef3f8, 0.75), -0.44, chaletY + 0.21, Z - 0.16, { ry: 0.28 });
+    // Snow pines along the alpine ledges.
+    for (const [x, z, h] of [
+      [0.48, Z - 0.18, 0.36],
+      [0.64, Z + 0.08, 0.4],
+      [0.36, Z + 0.38, 0.34],
+      [-0.74, Z + 0.04, 0.38],
+      [-0.56, Z + 0.36, 0.35],
+    ]) {
+      k.tree('snowPine', h, x, z, { y: 0.12, variant: 1, ry: x * 3 });
+    }
+  },
+
+  /**
+   * Patch 7: El Chaltén Patagonian Refuge & Laguna de los Tres — foreground Hero Stage vignette
+   * framing permanent Cerro Fitz Roy in the Andes.
+   */
+  'fitz-roy'(k) {
+    const Z = 0.9;
+    const W = 2.4;
+    const D = 1.9;
+    const height = (u, v) => {
+      const r = Math.hypot(u * 0.88, v * 0.92);
+      const moraine = Math.max(0, 1 - r) ** 1.15 * 0.26;
+      const tarn = Math.exp(-(((u - 0.08) / 0.48) ** 2 + ((v - 0.04) / 0.36) ** 2)) * 0.24;
+      const rim = Math.max(0, 1 - Math.hypot((u + 0.45) / 0.42, (v - 0.24) / 0.4)) ** 1.2 * 0.32;
+      return Math.max(-0.04, moraine + rim - tarn + 0.03 * ridged(u * 6, v * 6, 1, { seed: 241, octaves: 2 }));
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        mix(c, COL.granite, COL.rockDark, smoothstep(sl, 0.3, 0.65));
+        if (h < 0.16 && sl < 0.35) c.lerp(C('#6d7d48'), 0.55);
+        if (h > 0.3) c.lerp(COL.snow, 0.65);
+      },
+      0,
+      Z,
+      { res: 120, floor: -0.02 },
+    );
+    // Turquoise glacier-fed Laguna de los Tres.
+    k.water(1.12, 0.72, 0.12, Z + 0.04, 0.042, { mat: lagoon(0x32b7c2) });
+    // Stone-and-timber mountain refuge hut beside the moraine shore.
+    const timber = wood([112, 76, 48]);
+    const st = stone([136, 132, 126]);
+    k.box(0.28, 0.14, 0.2, litWindows(0x8c7b68, 3, 1), -0.5, 0.16, Z - 0.12, { ry: -0.35 });
+    gableRoof(k, 0.34, 0.26, 0.11, paint(0x4c5862, 0.6), -0.5, 0.3, Z - 0.12, { ry: -0.35 });
+    k.box(0.16, 0.02, 0.08, timber, -0.34, 0.15, Z - 0.04, { ry: -0.35 });
+    // Weathered granite boulders & wind-swept Patagonian snow pines.
+    for (const [x, z, r] of [[0.58, Z - 0.18, 0.12], [0.72, Z + 0.18, 0.1], [-0.24, Z + 0.44, 0.13]]) {
+      k.rock(r, st, x, 0.06, z, { sy: 0.7, seed: Math.round(x * 41) });
+    }
+    for (const [x, z, h] of [[-0.78, Z - 0.04, 0.32], [-0.66, Z + 0.28, 0.36], [0.76, Z - 0.02, 0.34]]) {
+      k.tree('snowPine', h, x, z, { y: 0.08, variant: 0, ry: x * 4 });
+    }
+  },
+
+  /**
+   * Patch 7: Yosemite Valley Lodge, Merced River Bend & Giant Sequoias — foreground Hero Stage
+   * vignette framing permanent Half Dome on the Sierra / Rockies horizon.
+   */
+  yosemite(k) {
+    const Z = 0.9;
+    const W = 2.6;
+    const D = 2.0;
+    const height = (u, v) => {
+      const r = Math.hypot(u * 0.85, v * 0.9);
+      const meadow = Math.max(0, 1 - r) ** 1.3 * 0.14;
+      // Winding Merced River carving through the valley floor.
+      const riverU = 0.22 * Math.sin(v * 3.2 + 0.4);
+      const river = Math.exp(-(((u - riverU) / 0.18) ** 2)) * 0.14;
+      const outcrop = Math.max(0, 1 - Math.hypot((u - 0.56) / 0.36, (v - 0.22) / 0.34)) ** 0.9 * 0.34;
+      return Math.max(-0.04, meadow + outcrop - river + 0.02 * fbm2(u * 7, v * 7, 1, { seed: 251 }));
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        if (h < 0.015) c.copy(COL.sand);
+        else mix(c, COL.forest, COL.grass, fbm2(u * 7, v * 7, 1, { seed: 253 }));
+        if (sl > 0.35 || h > 0.22) c.lerp(COL.granite, smoothstep(sl, 0.28, 0.55));
+      },
+      0,
+      Z,
+      { res: 120, floor: -0.02 },
+    );
+    // Merced River gleaming through the meadow.
+    k.water(0.54, 1.55, 0.04, Z, 0.026, { mat: lagoon(0x3a8ea0) });
+    // Ahwahnee-style national park stone-and-timber lodge.
+    const gran = stone([156, 152, 146]);
+    const timber = wood([108, 70, 44]);
+    k.box(0.46, 0.18, 0.24, litWindows(0xb8aea0, 6, 2), -0.46, 0.08, Z + 0.04, { ry: 0.22 });
+    gableRoof(k, 0.52, 0.3, 0.13, paint(0x4a5248, 0.75), -0.46, 0.26, Z + 0.04, { ry: 0.22 });
+    k.box(0.08, 0.3, 0.08, gran, -0.26, 0.08, Z + 0.08, { ry: 0.22 }); // stone chimney
+    // Footbridge arching over the Merced River.
+    k.box(0.46, 0.024, 0.09, timber, 0.04, 0.07, Z - 0.18);
+    // Towering giant sequoias & Sierra pines.
+    for (const [x, z, h, v] of [
+      [-0.88, Z - 0.18, 0.58, 0],
+      [-0.78, Z + 0.34, 0.64, 1],
+      [0.44, Z - 0.36, 0.56, 2],
+      [0.84, Z - 0.08, 0.62, 0],
+      [0.72, Z + 0.44, 0.54, 1],
+      [-0.18, Z + 0.52, 0.58, 2],
+    ]) {
+      k.tree('pine', h, x, z, { y: 0.06, variant: v, ry: x * 3 });
+    }
+  },
+
+  /**
+   * Patch 7: Lake Louise & Victoria Glacier — sculpted Rocky Mountain glacial basin with
+   * turquoise lake, Victoria Glacier peaks behind, iconic Chateau Lake Louise & boathouse.
+   */
+  'lake-louise'(k) {
+    const Z = 1.05;
+    const W = 2.8;
+    const D = 2.2;
+    const height = (u, v) => {
+      const peak = (pu, pv, rad, h) => {
+        const d = Math.hypot((u - pu) / rad, (v - pv) / (rad * 1.05));
+        return d < 1 ? h * (1 - d) ** 1.32 : 0;
+      };
+      // Victoria Glacier amphitheatre rising behind the emerald lake.
+      const jag = 0.92 + 0.14 * ridged(u * 4, v * 4, 1, { seed: 261, octaves: 3 });
+      const peaks = Math.max(
+        peak(-0.46, 0.38, 0.56, 0.86),
+        peak(0.06, 0.52, 0.62, 1.0),
+        peak(0.5, 0.36, 0.54, 0.84),
+        peak(-0.78, 0.08, 0.36, 0.46),
+        peak(0.76, 0.04, 0.36, 0.44),
+      ) * jag;
+      // Shore apron in front of the lake for Chateau Lake Louise.
+      const shore = smoothstep(-0.34 - v, -0.05, 0.12) * Math.max(0, 1 - Math.abs(u) * 1.08) * 0.08;
+      // Glacial lake basin carved cleanly in front of the glacier.
+      const lake = Math.exp(-(((u) / 0.56) ** 2 + ((v + 0.14) / 0.36) ** 2)) * 0.22;
+      return Math.max(-0.04, Math.max(peaks, shore) - lake * (1 - smoothstep(v, 0.16, 0.3)));
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        if (h < 0.02) c.copy(COL.sand);
+        else {
+          mix(c, COL.forest, COL.rock, smoothstep(h, 0.16, 0.32));
+          const glacier = Math.exp(-(((u - 0.04) / 0.24) ** 2)) * smoothstep(h, 0.14, 0.34);
+          if (h > 0.44 || glacier > 0.38) {
+            c.lerp(h > 0.46 ? COL.snow : C('#cfe4ef'), Math.max(smoothstep(h, 0.44, 0.56), glacier) * (1 - smoothstep(sl, 0.48, 0.78)));
+          }
+        }
+      },
+      0,
+      Z,
+      { res: 150, floor: -0.02 },
+    );
+    // Bright glacial-flour turquoise Lake Louise.
+    k.water(1.56, 0.96, 0, Z - 0.12, 0.032, { mat: lagoon(0x28c6cc) });
+    // Iconic Chateau Lake Louise along the front-left shore.
+    const cream = litWindows(0xeae2d2, 10, 3);
+    const copper = paint(0x3f7b6d, 0.45, 0.25);
+    const chY = 0.06;
+    k.box(0.54, 0.17, 0.16, cream, -0.18, chY, Z - 0.62);
+    k.box(0.24, 0.22, 0.18, cream, -0.18, chY, Z - 0.62);
+    gableRoof(k, 0.58, 0.2, 0.08, copper, -0.18, chY + 0.17, Z - 0.62);
+    hipRoof(k, 0.28, 0.22, 0.1, copper, -0.18, chY + 0.22, Z - 0.62);
+    // Wooden canoe boathouse on the right shore.
+    k.box(0.14, 0.06, 0.1, wood([130, 88, 56]), 0.46, chY, Z - 0.54, { ry: -0.25 });
+    gableRoof(k, 0.16, 0.12, 0.045, paint(0x5a3b2a, 0.7), 0.46, chY + 0.06, Z - 0.54, { ry: -0.25 });
+    // Dense Banff spruces framing both shores.
+    for (const [x, z, h] of [
+      [-0.78, Z - 0.44, 0.26],
+      [-0.92, Z - 0.12, 0.28],
+      [-0.64, Z - 0.66, 0.22],
+      [0.72, Z - 0.4, 0.26],
+      [0.9, Z - 0.1, 0.3],
+      [0.26, Z - 0.68, 0.22],
+    ]) {
+      k.tree('pine', h, x, z, { y: 0.05, variant: 0, ry: x * 5 });
+    }
+  },
+
+  /**
+   * Patch 7: Grand Canyon South Rim & Desert View Watchtower — sculpted stratified Colorado
+   * Plateau with stepped red-rock cliffs, winding turquoise Colorado River, temple buttes & rim tower.
+   */
+  'grand-canyon'(k) {
+    const Z = 1.05;
+    const W = 2.9;
+    const D = 2.4;
+    const strataColors = [C('#b5562f'), C('#d38c54'), C('#9d4a2b'), C('#c9a26b'), C('#a35f3a'), C('#e0b27a')];
+    const height = (u, v) => {
+      const r = Math.hypot(u * 0.96, v * 0.92) + 0.05 * (fbm2(u * 3.5, v * 3.5, 1, { seed: 271, octaves: 3 }) - 0.5);
+      const top = r < 0.84 ? 1 : r < 1 ? 0.55 * (1 - smoothstep(r, 0.84, 0.9)) + 0.45 * (1 - smoothstep(r, 0.94, 1)) : 0;
+      if (top <= 0) return 0;
+      const xc = 0.22 * Math.sin(v * 2.5 + 0.4) + 0.06 * Math.sin(v * 6 + 1.1);
+      const w = 0.34 + 0.05 * Math.sin(v * 3);
+      let cut = Math.max(0, 1 - Math.abs(u - xc) / w);
+      // Side canyons branching off the main gorge.
+      for (const [pv, dir, len] of [[-0.45, 1, 0.42], [0.05, -1, 0.46], [0.42, 1, 0.4]]) {
+        const x0 = 0.22 * Math.sin(pv * 2.5 + 0.4) + 0.06 * Math.sin(pv * 6 + 1.1);
+        const along = (u - x0) * dir;
+        if (along < 0 || along > len + w) continue;
+        const cz = pv + along * 0.45;
+        const d = Math.abs(v - cz) / (0.12 * (1 - (along / (len + w)) * 0.55));
+        cut = Math.max(cut, Math.min(0.72, 1 - d) * (1 - smoothstep(along, len * 0.55, len + w)));
+      }
+      cut = Math.max(0, Math.min(1, cut));
+      // Free-standing red sandstone "temple" buttes inside the gorge.
+      for (const [pu, pv, br] of [[0.06, -0.24, 0.11], [-0.1, 0.22, 0.095], [0.24, 0.52, 0.09]]) {
+        const bu = pu + 0.22 * Math.sin(pv * 2.5 + 0.4);
+        const d = Math.hypot(u - bu, (v - pv) * 0.85) / br;
+        if (d < 1) cut = Math.min(cut, 0.24 + 0.52 * smoothstep(d, 0.55, 1));
+      }
+      const q = cut * 6;
+      const terr = (Math.floor(q) + smoothstep(q - Math.floor(q), 0.48, 1)) / 6;
+      return top * (1 - 0.88 * terr) * 0.86;
+    };
+    k.terrain(
+      W,
+      D,
+      height,
+      (h, sl, u, v, c) => {
+        const band = Math.floor(h * 14 + (fbm2(u * 4, v * 4, 1, { seed: 273 }) - 0.5) * 0.35);
+        c.copy(strataColors[((band % 6) + 6) % 6]);
+        if (sl < 0.16) c.lerp(h > 0.78 ? C('#d2bb8f') : C('#a39470'), 0.78);
+        if (h > 0.78 && sl < 0.22 && fbm2(u * 18, v * 18, 1, { seed: 275 }) > 0.54) c.lerp(C('#6a7644'), 0.65);
+        if (h < 0.15 && sl < 0.25) c.lerp(C('#2f8580'), 0.88);
+      },
+      0,
+      Z,
+      { res: 165 },
+    );
+    // Mary Colter's Desert View Watchtower perched on the South Rim.
+    const towerStone = sandstone([176, 134, 96]);
+    const rimY = height(-0.56, -0.42);
+    loft(k, [[0.14, 0.14, 0], [0.11, 0.11, 0.24]], towerStone, -0.8, rimY - 0.02, Z - 0.5);
+    k.cyl(0.062, 0.04, litWindows(0x9a7a56, 8, 1), -0.8, rimY + 0.22, Z - 0.5, { seg: 12 });
+    k.cyl(0.068, 0.02, towerStone, -0.8, rimY + 0.26, Z - 0.5, { seg: 12 });
+    // Pinyon pines along the plateau rim.
+    for (const [x, z, h] of [[-0.95, Z - 0.3, 0.14], [-0.66, Z - 0.64, 0.12], [0.84, Z - 0.42, 0.14], [0.92, Z + 0.2, 0.13]]) {
+      k.tree('pine', h, x, z, { y: height(x / (W / 2), (z - Z) / (D / 2)) - 0.02, variant: 1, ry: x * 4 });
+    }
   },
 };
 

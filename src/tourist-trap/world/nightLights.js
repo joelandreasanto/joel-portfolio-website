@@ -132,22 +132,29 @@ export function createNightLights(board, layout, landmarks) {
       if (beaconGlow) {
         const bc = beaconGlow.geometry.attributes.color;
         beacons.forEach((b, i) => {
+          const vis = b.site !== undefined && landmarks.siteVisibility ? landmarks.siteVisibility(b.site) : 1;
           tmp.set(b.color);
           const blink = b.blink ? (Math.sin(time * 3 + i) > 0.3 ? 1 : 0.1) : 0.6 + 0.4 * Math.sin(time * 2 + i);
-          tmp.multiplyScalar(on * blink);
+          tmp.multiplyScalar(on * blink * vis);
           bc.setXYZ(i, tmp.r, tmp.g, tmp.b);
         });
         bc.needsUpdate = true;
       }
       if (lampGlow) {
         const c = lampGlow.geometry.attributes.color;
-        for (let i = 0; i < c.count; i += 1) c.setXYZ(i, on * 0.95, on * 0.82, on * 0.6);
+        lamps.forEach((l, i) => {
+          const vis = l.site !== undefined && landmarks.siteVisibility ? landmarks.siteVisibility(l.site) : 1;
+          c.setXYZ(i, on * 0.95 * vis, on * 0.82 * vis, on * 0.6 * vis);
+        });
         c.needsUpdate = true;
       }
       if (upGlow) {
-        // A faint, steady wash: a fifth of a lantern's glow.
+        // A faint, steady wash — only illuminating whichever monument is currently raised on its Hero Stage.
         const c = upGlow.geometry.attributes.color;
-        for (let i = 0; i < c.count; i += 1) c.setXYZ(i, on * 0.2, on * 0.15, on * 0.09);
+        uplights.forEach((u, i) => {
+          const vis = u.site !== undefined && landmarks.siteVisibility ? landmarks.siteVisibility(u.site) : 1;
+          c.setXYZ(i, on * 0.22 * vis, on * 0.16 * vis, on * 0.1 * vis);
+        });
         c.needsUpdate = true;
       }
       beams.forEach((beam, i) => {

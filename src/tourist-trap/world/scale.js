@@ -48,7 +48,7 @@ export const REAL_HEIGHT = {
   'el-jem': { m: 36 },
   deadvlei: { m: 90, nature: true, spread: 1.7 }, // the dunes ringing the pan (Big Daddy is 325 m; the pan's own rim far less)
   'victoria-falls': { m: 108, nature: true, spread: 1.7 },
-  kilimanjaro: { m: 4900, nature: true },
+  kilimanjaro: { m: 24 }, // Amboseli Safari Lodge & Overlook framing permanent Kilimanjaro on the horizon
   'ait-benhaddou': { m: 60 }, // the ksar climbing its hill to the granary
   baalbek: { m: 30 }, // Temple of Jupiter columns on their podium
   petra: { m: 70, nature: true, spread: 1.2 }, // the Treasury (40 m) cut into its cliff
@@ -67,7 +67,7 @@ export const REAL_HEIGHT = {
   // Oceania & Pacific
   'rapa-nui': { m: 9 },
   'twelve-apostles': { m: 45, nature: true, spread: 1.7 },
-  uluru: { m: 348, nature: true },
+  uluru: { m: 22 }, // Red-Centre Cultural Pavilion & desert ridge framing permanent Uluru on the Outback horizon
   'milford-sound': { m: 1692, nature: true, spread: 1.4 },
   'sydney-opera-house': { m: 65 },
   'bora-bora': { m: 727, nature: true, spread: 1.5 },
@@ -76,14 +76,14 @@ export const REAL_HEIGHT = {
   'angel-falls': { m: 979, nature: true, spread: 1.6 },
   'cristo-redentor': { m: 700, nature: true, spread: 1.0 }, // Corcovado with the 38 m statue on top
   iguazu: { m: 82, nature: true, spread: 1.7 },
-  'fitz-roy': { m: 3405, nature: true },
+  'fitz-roy': { m: 28 }, // El Chaltén mountain refuge & glacial tarn framing permanent Fitz Roy in the Andes
   'machu-picchu': { m: 360, nature: true, spread: 1.25 },
   arequipa: { m: 40 },
   'isla-del-sol': { m: 200, nature: true, spread: 1.6 },
-  'lake-louise': { m: 3400, nature: true },
+  'lake-louise': { m: 480, nature: true, spread: 1.45 }, // Victoria Glacier peaks, emerald lake & Chateau Lake Louise
   yellowstone: { m: 40 }, // Old Faithful's plume
-  yosemite: { m: 1444, nature: true },
-  'grand-canyon': { m: 1800, nature: true },
+  yosemite: { m: 42 }, // Yosemite Valley Lodge, Merced River & giant sequoias framing permanent Half Dome
+  'grand-canyon': { m: 340, nature: true, spread: 1.55 }, // Stratified Colorado Plateau gorge & Desert View Watchtower
   'golden-gate': { m: 227 },
   'statue-of-liberty': { m: 93 },
   // Europe
@@ -96,7 +96,7 @@ export const REAL_HEIGHT = {
   colosseum: { m: 48 },
   'ponte-vecchio': { m: 18 },
   'st-peters': { m: 137 },
-  matterhorn: { m: 4478, nature: true },
+  matterhorn: { m: 32 }, // Gornergrat stone viaduct & Zermatt chalet framing permanent Matterhorn in the Alps
 };
 
 /** World height a landmark's model is scaled to. */

@@ -741,7 +741,7 @@ function buildProjectsAtelier(mat, trackTex, trackMat) {
 /* ============================================================================
    4. MODERN GLASS AIRPORT TERMINAL + ATC TOWER + JETBRIDGE AIRLINER — TRAVELS
    ============================================================================ */
-function buildRealisticAirliner(mat, trackMat) {
+function buildRealisticAirliner(mat, trackMat, showGear = true) {
   const plane = new THREE.Group();
   const bodyWhite = trackMat(new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.26, metalness: 0.28 }));
   const bellyGrey = trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.42 }));
@@ -816,20 +816,22 @@ function buildRealisticAirliner(mat, trackMat) {
   tailFin.castShadow = true;
   plane.add(tailFin);
 
-  // Subtle landing gear struts
-  [
-    [0, -1.25, 4.2],
-    [-1.4, -1.25, -0.3],
-    [1.4, -1.25, -0.3],
-  ].forEach(([gx, gy, gz]) => {
-    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.95, 8), mat.darkBronze);
-    strut.position.set(gx, gy + 0.25, gz);
-    plane.add(strut);
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 12), mat.darkBronze);
-    wheel.rotation.z = Math.PI / 2;
-    wheel.position.set(gx, gy - 0.18, gz);
-    plane.add(wheel);
-  });
+  // Subtle landing gear struts (only on parked airliner)
+  if (showGear) {
+    [
+      [0, -1.25, 4.2],
+      [-1.4, -1.25, -0.3],
+      [1.4, -1.25, -0.3],
+    ].forEach(([gx, gy, gz]) => {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.95, 8), mat.darkBronze);
+      strut.position.set(gx, gy + 0.25, gz);
+      plane.add(strut);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 12), mat.darkBronze);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(gx, gy - 0.18, gz);
+      plane.add(wheel);
+    });
+  }
 
   return plane;
 }
@@ -1495,7 +1497,7 @@ export function createParkBuildings(scene, mat, shortLabels, trackTex, trackMat)
   // Graceful Distant Airliner cruising peacefully high across the golden-hour sky
   const skyPlanePivot = new THREE.Group();
   skyPlanePivot.position.set(0, 62, 0);
-  const skyPlane = buildRealisticAirliner(mat, trackMat);
+  const skyPlane = buildRealisticAirliner(mat, trackMat, false);
   skyPlane.scale.setScalar(0.82);
   skyPlane.position.set(138, 0, 0);
   skyPlane.rotation.z = 0.14; // Gentle bank toward the center of the park
@@ -1529,7 +1531,7 @@ export function createParkBuildings(scene, mat, shortLabels, trackTex, trackMat)
         mon.crystal.rotation.y = tSec * 0.75;
         mon.crystal.position.y = 4.55 + Math.sin(tSec * 1.8) * 0.1;
       }
-      skyPlanePivot.rotation.y = tSec * 0.042;
+      skyPlanePivot.rotation.y = -tSec * 0.042;
     },
     dispose() {
       labelTextures.forEach((t) => t.dispose());

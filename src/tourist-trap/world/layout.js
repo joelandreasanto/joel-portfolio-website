@@ -48,8 +48,8 @@ export const TILE_GAP = 0.07;
 export const ZONES = {
   /** Clear apron between the board edge and anything standing in the world. */
   apron: 0.9,
-  /** Zone 1 ends here: small tile props stay in front of it. */
-  propBack: 5.5,
+  /** Zone 1 ends here: small tile props stay in front of it (Patch 8: generous foreground space). */
+  propBack: 8.5,
   /** Zone 2: monuments start here … */
   midFront: 6,
   /**
@@ -58,13 +58,13 @@ export const ZONES = {
    */
   showcase: 3.4,
   /** … airports and corner buildings end here (they never reach Zone 3). */
-  hubBack: 27,
-  /** Zone 3: natural wonders rise between these two. */
-  deepFront: 30,
-  deepBack: 118,
-  /** Zone 4: the continent horizon ring starts here and runs out to horizonOuter. */
-  horizon: 128,
-  horizonOuter: 330,
+  hubBack: 30,
+  /** Zone 3: natural country & dunes / savanna / Amazon buffer run between these two. */
+  deepFront: 36,
+  deepBack: 152,
+  /** Zone 4: the expansive 360° continent horizon ring starts here and runs out to horizonOuter. */
+  horizon: 172,
+  horizonOuter: 450,
 };
 /** Depth of the outer world modelled per site (to the back of Zone 3, plus a little). */
 export const RING_DEPTH = ZONES.deepBack + 6;

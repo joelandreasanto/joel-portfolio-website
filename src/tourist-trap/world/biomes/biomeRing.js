@@ -25,6 +25,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PIT_FLOOR_Y, WEDGE_MARGIN, ZONES, inWedge, outsideBoard, wedgeOffsets } from '../layout.js';
 import { ground } from '../materials.js';
 import { BIOME_TINTS, WATER_LEVEL, biomeOf } from '../terrain/ground.js';
+import { buildHorizonPeaks } from '../terrain/horizonPeaks.js';
 import { fbm2 } from '../terrain/noise.js';
 import { BIOME_PROPS, CLOUD_OPACITY, buildClouds, buildPropInstances } from './props.js';
 import { TREE_HEIGHTS, disposeTrees } from './trees.js';
@@ -46,7 +47,7 @@ const HORIZON_PROPS = {
   europe: { cypress: 2, broadleaf: 1, olive: 1 },
 };
 /** How thickly each continent's horizon is wooded (0 … 1). */
-const HORIZON_DENSITY = { africa: 0.25, asia: 0.7, oceania: 0.6, southAmerica: 1, northAmerica: 0.9, europe: 0.65 };
+const HORIZON_DENSITY = { africa: 0.42, asia: 0.82, oceania: 0.72, southAmerica: 1.0, northAmerica: 0.92, europe: 0.75 };
 
 /** Seeded RNG (the world looks the same in every browser). */
 function rng(seed) {
@@ -86,10 +87,9 @@ function pickWeighted(weights, rand, treesOnly) {
 function ringOffsets(farEnd) {
   const list = [0, 0.25, 0.7, 1.4, 2.4, 3.6, 5, 6.5, 8.5, 11, 14];
   let o = 14;
-  // Patch 4B: rings every 2 units through the monument zone, so the pads' outer edge stays crisp.
-  while (o < ZONES.deepFront) list.push((o += 2));
-  while (o < ZONES.horizon) list.push((o += 4));
-  while (o < farEnd) list.push((o += 5));
+  while (o < ZONES.deepFront) list.push((o += 2.2));
+  while (o < ZONES.deepBack) list.push((o += 3.5));
+  while (o < farEnd) list.push((o += 4.2));
   return list;
 }
 
@@ -295,12 +295,14 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
   const { groundAt } = terrain;
   const biomeAt = (index) => biomeOf(board.tiles[index], board);
   const n = layout.tiles.length;
-  const farEnd = ZONES.horizonOuter + 70;
+  const farEnd = ZONES.horizonOuter + 90;
   const farRadius = (layout.apothem + farEnd) / Math.cos(Math.PI / layout.sides);
 
-  // ---- Ground and water.
-  const groundMesh = buildGround(layout, terrain, { per: detail >= 1 ? 2.1 : 1.3, farEnd });
+  // ---- Ground, dedicated high-resolution horizon peak meshes, and shared water ring.
+  const groundMesh = buildGround(layout, terrain, { per: detail >= 1 ? 2.6 : 1.5, farEnd });
   group.add(groundMesh);
+  const horizonPeaks = buildHorizonPeaks(terrain, { detail });
+  group.add(horizonPeaks.group);
   const water = buildWater(layout, farRadius);
   group.add(water.mesh);
   // Fill the board footprint below the sunken park so no gaps show at grazing angles.
@@ -381,47 +383,13 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
     list.push({ type, x, y: y - 0.05, z, s: s * (TREE_LIKE.has(type) || type === 'bush' ? realScale(type) : 1), ry });
   };
 
-  // (1) Groves in Zones 2–3, each tree inside its owner's wedge, clear of sightlines and footprints.
+  // (1) Clustered forests in Zones 2–3: real wooded groves with defined treelines and open glades,
+  // plus dense Amazon rainforest along South America's river and zero trees on Sahara dunes.
   const randG = rng(board.size * 977 + layout.sides * 13);
-  // Patch 5A: real-sized trees, so many more of them, packed into dense woods.
-  const spacing = detail >= 1 ? 2.1 : 3.2;
+  const spacing = detail >= 1 ? 1.85 : 2.9;
   const outerR = layout.apothem + ZONES.deepBack;
-  const budget = Math.round(2600 * detail);
+  const budget = Math.round(4400 * detail);
   let grown = 0;
-  for (let gx = -outerR; gx <= outerR && grown < budget; gx += spacing) {
-    for (let gz = -outerR; gz <= outerR && grown < budget; gz += spacing) {
-      const x = gx + (randG() - 0.5) * spacing * 0.9;
-      const z = gz + (randG() - 0.5) * spacing * 0.9;
-      const o = outsideBoard(layout, x, z);
-      if (o < ZONES.midFront || o > ZONES.deepBack - 2) {
-        randG();
-        continue;
-      }
-      // Groves, not an even carpet: thicker further back.
-      const mask = fbm2(x, z, 26, { seed: 71, octaves: 3 });
-      const want = THREE.MathUtils.smoothstep(mask, 0.46, 0.56) * (0.45 + 0.55 * THREE.MathUtils.smoothstep(o, ZONES.midFront, ZONES.deepFront + 20));
-      if (randG() > want) continue;
-      const { i } = ownerOf(x, z, o);
-      const weights = BIOME_PROPS[biomeAt(i)] || BIOME_PROPS.zone_europe;
-      const type = pickWeighted(weights, randG, o > ZONES.deepFront);
-      if (!type) continue;
-      const s = 0.75 + randG() * 0.5;
-      if (!isClear(x, z, (CROWN[type] ?? 1.5) * s)) continue;
-      place(type, x, z, s, randG() * Math.PI * 2);
-      grown += 1;
-    }
-  }
-
-  // (2) Any site-attached trees pass through the same hard clearance check as groves.
-  for (const site of sites) {
-    for (const t of site?.trees ?? []) {
-      if (isClear(t.x, t.z, 1.8)) place(t.type, t.x, t.z, t.s, t.ry);
-    }
-  }
-
-  // (3) The horizon: each continent's woods on its own hills (Zone 4).
-  const randH = rng(board.size * 131 + layout.sides);
-  const horizonBudget = Math.round(3200 * detail);
   const sideOf = (x, z) => {
     let best = 0;
     let bestD = -Infinity;
@@ -434,13 +402,66 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
     });
     return best;
   };
-  const midR = layout.apothem + ZONES.horizon + 40;
-  const tries = Math.round(((2 * Math.PI * midR) / 0.22) * detail);
+  for (let gx = -outerR; gx <= outerR && grown < budget; gx += spacing) {
+    for (let gz = -outerR; gz <= outerR && grown < budget; gz += spacing) {
+      const x = gx + (randG() - 0.5) * spacing * 0.85;
+      const z = gz + (randG() - 0.5) * spacing * 0.85;
+      const o = outsideBoard(layout, x, z);
+      if (o < ZONES.midFront + 2 || o > ZONES.deepBack - 2) {
+        randG();
+        continue;
+      }
+      const side = sideOf(x, z);
+      const zone = terrain.zones[side];
+      // Keep the sweeping Sahara erg dunes clear of trees (Deadvlei dead trees are planted explicitly below).
+      if (zone === 'africa' && o > 74) {
+        randG();
+        continue;
+      }
+      // Patch 8: Tight forest patches (real woods with clearings, not salt-and-pepper scatter).
+      // South America's Amazon gets a lush, nearly unbroken rainforest canopy along the river.
+      const patch = fbm2(x, z, 34, { seed: 71, octaves: 3 });
+      const micro = fbm2(x, z, 11, { seed: 79, octaves: 2 });
+      const isAmazon = zone === 'southAmerica' && o > 72;
+      const forestMask = isAmazon
+        ? THREE.MathUtils.smoothstep(patch * 0.65 + micro * 0.35, 0.28, 0.44)
+        : THREE.MathUtils.smoothstep(patch, 0.5, 0.58) * THREE.MathUtils.smoothstep(micro, 0.34, 0.52);
+      const depthBoost = isAmazon ? 0.94 : 0.42 + 0.58 * THREE.MathUtils.smoothstep(o, ZONES.midFront + 6, ZONES.deepFront + 30);
+      if (randG() > forestMask * depthBoost) continue;
+      const { i } = ownerOf(x, z, o);
+      const weights = isAmazon ? { jungleTree: 5, palm: 2 } : BIOME_PROPS[biomeAt(i)] || BIOME_PROPS.zone_europe;
+      const type = pickWeighted(weights, randG, true);
+      if (!type) continue;
+      const s = isAmazon ? 0.72 + randG() * 0.62 : 0.68 + randG() * 0.58;
+      if (!isClear(x, z, (CROWN[type] ?? 1.5) * s)) continue;
+      place(type, x, z, s, randG() * Math.PI * 2);
+      grown += 1;
+    }
+  }
+
+  // (2) Permanent Namib / Deadvlei twisted dead camelthorn trees standing on the white clay pan.
+  const randDv = rng(board.size * 313 + 7);
+  for (const dv of terrain.deadvleis ?? []) {
+    const count = Math.round(28 * detail);
+    for (let k = 0; k < count; k += 1) {
+      const a = randDv() * Math.PI * 2;
+      const rr = Math.sqrt(randDv()) * (dv.panR - 1.5);
+      const x = dv.x + Math.cos(a) * rr;
+      const z = dv.z + Math.sin(a) * rr;
+      place('deadTree', x, z, 0.68 + randDv() * 0.52, randDv() * Math.PI * 2);
+    }
+  }
+
+  // (3) The horizon (Zone 4): true clustered forests, dense Amazon rainforest, Serengeti acacia groves,
+  // Guilin valley woods, and tropical Pacific island palm groves.
+  const randH = rng(board.size * 131 + layout.sides);
+  const horizonBudget = Math.round(6200 * detail);
+  const midR = layout.apothem + ZONES.horizon + 75;
+  const tries = Math.round(((2 * Math.PI * midR) / 0.14) * detail);
   let planted = 0;
   for (let k = 0; k < tries && planted < horizonBudget; k += 1) {
     const a = randH() * Math.PI * 2;
-    const o = ZONES.horizon - 8 + randH() ** 1.3 * 80;
-    // `o` units outside the board along this direction (the board is a polygon, not a circle).
+    const o = ZONES.deepBack + 2 + randH() ** 1.12 * 165;
     const dx = Math.sin(a);
     const dz = Math.cos(a);
     const side = sideOf(dx, dz);
@@ -449,21 +470,36 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
     const x = dx * r;
     const z = dz * r;
     const zone = terrain.zones[side];
-    const density = HORIZON_DENSITY[zone] ?? 0.5;
-    // Patch 5A: woods, not a sprinkle: dense where the forest mask is high, none elsewhere.
-    if (randH() > density * THREE.MathUtils.smoothstep(fbm2(x, z, 34, { seed: 73 }), 0.47, 0.55)) continue;
+    const density = HORIZON_DENSITY[zone] ?? 0.6;
+    // Africa: keep Sahara dunes bare, grow clustered acacia savanna groves across o = 192..295 at Kilimanjaro's foot!
+    if (zone === 'africa') {
+      if (o < 192 || o > 296) continue;
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 28, { seed: 75, octaves: 3 }), 0.48, 0.6);
+      if (randH() > grove * 0.72) continue;
+    } else if (zone === 'southAmerica') {
+      // Dense Amazon rainforest covering the basin right up to the Andes foothills.
+      const canopy = THREE.MathUtils.smoothstep(fbm2(x, z, 40, { seed: 73, octaves: 3 }), 0.3, 0.45);
+      if (randH() > canopy * 0.96) continue;
+    } else if (zone === 'oceania') {
+      // Tropical palm clusters crowning Pacific islands + subtle red-outback scrub.
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 26, { seed: 73, octaves: 3 }), 0.42, 0.56);
+      if (randH() > density * grove) continue;
+    } else {
+      // Tight clustered continental forests with crisp clearings between stands.
+      const grove = THREE.MathUtils.smoothstep(fbm2(x, z, 36, { seed: 73, octaves: 3 }), 0.49, 0.59);
+      if (randH() > density * grove) continue;
+    }
     const y = groundAt(x, z);
-    if (y < WATER_LEVEL + 0.35) continue;
-    // Not on cliffs or above the tree line, and never inside a town.
-    const slope = Math.hypot(groundAt(x + 1, z) - y, groundAt(x, z + 1) - y);
-    // Patch 5A: a real tree line, and never on a horizon icon's cone.
-    if (slope > 0.6 || y > 24) continue;
-    if (terrain.iconWeight(x, z) > 0.02) continue;
-    if (terrain.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 17)) continue;
-    if (outsideBoard(layout, x, z) < ZONES.deepBack + 2) continue;
+    if (y < WATER_LEVEL + 0.55) continue;
+    const slope = Math.hypot(groundAt(x + 1.5, z) - y, groundAt(x, z + 1.5) - y) / 1.5;
+    // Respect tree line, cliff slopes, permanent horizon peak cones, and hilltop towns.
+    if (slope > 0.52 || y > 22) continue;
+    if (terrain.iconWeight(x, z) > 0.04) continue;
+    if (terrain.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 19)) continue;
+    if (outsideBoard(layout, x, z) < ZONES.deepBack) continue;
     const type = pickWeighted(HORIZON_PROPS[zone] || HORIZON_PROPS.europe, randH, true);
     if (!type) continue;
-    place(type, x, z, 0.85 + randH() * 0.4, randH() * Math.PI * 2, horizonPlacements);
+    place(type, x, z, 0.72 + randH() * 0.55, randH() * Math.PI * 2, horizonPlacements);
     planted += 1;
   }
   const nearProps = buildPropInstances(placements);
@@ -520,6 +556,7 @@ export function createBiomeRing(board, layout, sites, terrain, { detail = 1, sta
       props.dispose();
       disposeTrees();
       clouds.dispose();
+      horizonPeaks.dispose();
       water.material.dispose();
       under.material.dispose();
       townMat?.dispose();

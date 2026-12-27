@@ -1,23 +1,20 @@
 /* ============================================================================
    TOURIST TRAP — NATURAL WONDERS & PERMANENT CONTINENT HORIZON ANCHORS
-   Patch 7:
+   Patch 8:
    • Every continent side carries a permanent, true-proportion signature
-     natural icon on its 360° horizon (CONTINENT_HORIZON_ICONS), regardless of
-     which attraction tiles were dealt onto the board:
-       Africa        Mount Kilimanjaro (shield volcano + Kibo caldera + Mawenzi)
-       Asia          Mount Fuji (true concave stratovolcano + Hoei flank notch)
-       Oceania       Uluru (flat-topped monolith on compact Outback before the Pacific)
-       South America Cerro Fitz Roy (sheer Patagonian granite spires in the Andes)
-       North America Half Dome / High Sierra (sliced granite dome in the Rockies)
-       Europe        Matterhorn (four-ridged hooked pyramidal horn in the Alps)
-   • Every attraction tile — including those natural sites — now participates
-     in its side's dynamic Hero Stage (building a local vantage/diorama in
-     landmarks/natural.js or asia.js when its giant icon already anchors the
-     horizon). WONDER_IDS is empty so no static Zone 3 mesh overlaps the stage
-     or plants stray trees across the board.
+     natural giant pushed far enough back on the expanded 450-unit horizon to
+     leave generous scenic space in front (Sahara dunes + Deadvlei + Serengeti
+     before Kilimanjaro; Guilin karst peaks before Mt. Fuji; compact Outback
+     with breathing room round Uluru + Kata Tjuta before the Pacific Ocean;
+     dense Amazon rainforest & meandering river before the Andes + Fitz Roy;
+     red-rock mesas & pine forests before Half Dome + El Capitan; rolling
+     countryside & Alpine woods before the high-resolution Matterhorn).
+   • Each horizon anchor is rendered as a dedicated high-resolution 120×120
+     sculpted peak mesh (terrain/horizonPeaks.js) blended seamlessly into the
+     surrounding continent terrain for crisp arêtes, craters, ribs and snow.
    ============================================================================ */
 
-/** Legacy Zone 3 heightmap wonder set (Patch 7: all attractions use the dynamic Hero Stage). */
+/** Legacy Zone 3 heightmap wonder set (all attractions use the dynamic Hero Stage). */
 export const WONDER_IDS = new Set();
 
 /**
@@ -28,8 +25,8 @@ export const WONDER_IDS = new Set();
 export const HORIZON_ANCHOR_IDS = new Set(['kilimanjaro', 'mt-fuji', 'uluru', 'fitz-roy', 'yosemite', 'matterhorn']);
 
 /**
- * Permanent continent horizon icons (Zone 4, terrain/ground.js).
- *   shape:   geometry + shader recipe in terrain/ground.js
+ * Permanent continent horizon icons (Zone 4, terrain/horizonPeaks.js + terrain/ground.js).
+ *   shape:   dedicated high-resolution geometry + shader recipe
  *   offsetF: lateral offset across the continent side (−1..+1 of halfSide)
  *   b:       base half-width (world units)
  *   H:       true-proportion summit height above horizon foothills (world units)
@@ -40,55 +37,55 @@ export const CONTINENT_HORIZON_ICONS = {
     id: 'kilimanjaro',
     name: 'Mount Kilimanjaro',
     shape: 'kilimanjaro',
-    offsetF: 0.04,
-    b: 128,
-    H: 60,
-    at: 118,
+    offsetF: 0.08,
+    b: 146,
+    H: 78,
+    at: 162,
   },
   asia: {
     id: 'mt-fuji',
     name: 'Mt. Fuji',
     shape: 'fuji',
-    offsetF: 0.16,
-    b: 126,
-    H: 62,
-    at: 118,
+    offsetF: 0.24,
+    b: 148,
+    H: 80,
+    at: 166,
   },
   oceania: {
     id: 'uluru',
     name: 'Uluru',
     shape: 'uluru',
-    offsetF: -0.58,
-    b: 38,
-    H: 20,
-    at: 52,
+    offsetF: -0.54,
+    b: 48,
+    H: 23,
+    at: 78,
   },
   southAmerica: {
     id: 'fitz-roy',
     name: 'Cerro Fitz Roy',
     shape: 'fitzRoy',
-    offsetF: 0.1,
-    b: 96,
-    H: 74,
-    at: 128,
+    offsetF: 0.08,
+    b: 122,
+    H: 90,
+    at: 176,
   },
   northAmerica: {
     id: 'yosemite',
     name: 'Half Dome',
     shape: 'halfDome',
     offsetF: 0.08,
-    b: 92,
-    H: 62,
-    at: 122,
+    b: 120,
+    H: 76,
+    at: 168,
   },
   europe: {
     id: 'matterhorn',
     name: 'Matterhorn',
     shape: 'matterhorn',
     offsetF: -0.22,
-    b: 90,
-    H: 72,
-    at: 124,
+    b: 118,
+    H: 88,
+    at: 170,
   },
 };
 

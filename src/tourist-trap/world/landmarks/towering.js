@@ -89,10 +89,10 @@ Object.assign(TOWER, {
   'sydney-opera-house': [2.4, 'rigid'],
 });
 
-/** Airports and corner buildings grow less: they are scenery, not monuments. */
-export const SPECIAL_TOWER = [1.7, 'rigid'];
-/** Patch 3: small-prop tiles (cards, fees, taxis, utilities) stay compact in Zone 1. */
-export const PROP_TOWER = [1.25, 'rigid'];
+/** Corners grow nicely so they anchor the board with architectural presence. */
+export const SPECIAL_TOWER = [2.15, 'rigid'];
+/** Patch 8: foreground special tiles (taxis, bazaar, border control, clinic, kiosks) have crisp, lively presence. */
+export const PROP_TOWER = [1.85, 'rigid'];
 /** Patch 2's push-back allowance (Patch 4B: monuments no longer step back; kept for reference). */
 export const MAX_PUSH = 0;
 

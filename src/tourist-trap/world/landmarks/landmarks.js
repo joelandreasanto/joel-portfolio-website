@@ -39,10 +39,10 @@ import { makeCanvas } from '../textures.js';
 /** Landmarks turned on their stage so long bridges/vistas read gracefully. */
 const TURN = { 'golden-gate': Math.PI / 2 - 0.42, 'ponte-vecchio': Math.PI / 2 - 0.5 };
 
-/** Distance outside the board edge where every continent's Hero Stage begins (cleanly past the airport runway). */
-const STAGE_FRONT = 18.5;
+/** Distance outside the board edge where every continent's Hero Stage begins (cleanly past the larger airport). */
+const STAGE_FRONT = 22.5;
 /** Maximum radial depth outside the board edge for a Hero Stage monument's back edge. */
-const STAGE_MAX_BACK = 84;
+const STAGE_MAX_BACK = 94;
 /** Dramatic vanish & rise timing (seconds). */
 const SINK_DURATION = 1.15;
 const RISE_DURATION = 1.45;
@@ -157,7 +157,7 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
   const stages = [];
 
   const sideLength = 2 * layout.apothem * Math.tan(Math.PI / layout.sides);
-  const airportScale = Math.min(4.65, (sideLength * 0.44) / 5.5);
+  const airportScale = Math.min(5.65, (sideLength * 0.54) / 6.0);
 
   const deferredAttractions = [];
 
@@ -201,34 +201,34 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
     }
 
     if (engineTile.kind === 'airport') {
-      // Patch 7: Spacious modern international airport centered behind its H tile,
-      // with its single realistic runway running parallel to the board edge.
+      // Patch 8: Larger modern international airport centered behind its H tile,
+      // with its realistic ~34u single runway running parallel to the board edge.
       const dir = tile.site.outward;
       const tan = tile.site.tangent;
       const s = airportScale;
-      const rf = tile.site.edge + 1.55;
+      const rf = tile.site.edge + 1.65;
       const shift = Math.max(0, all.min.z);
       model.position.set(0, 0, -shift);
-      root.position.set(dir.x * rf, 0, dir.z * rf);
       const depthWorld = (all.max.z - shift) * s;
       const hwWorld = Math.max(Math.abs(all.min.x), Math.abs(all.max.x)) * s;
       const centerDepth = rf + depthWorld * 0.5;
       const center = { x: dir.x * centerDepth, z: dir.z * centerDepth };
-      // Clear circles covering the terminal forecourt AND the full parallel runway length.
-      const rwWorldZ = rf + (2.08 - shift) * s;
+      flatten?.([{ x: center.x, z: center.z, r: Math.max(hwWorld * 0.8, depthWorld * 0.7), h: 0 }]);
+      root.position.set(dir.x * rf, groundAt(center.x, center.z), dir.z * rf);
+      // Clear circles covering the terminal forecourt, hangar/Jewel AND full parallel runway length.
+      const rwWorldZ = rf + (2.38 - shift) * s;
       const runwayCircles = [];
-      for (let i = -3; i <= 3; i += 1) {
-        const lat = (i / 3) * hwWorld * 0.85;
-        runwayCircles.push({ x: dir.x * rwWorldZ + tan.x * lat, z: dir.z * rwWorldZ + tan.z * lat, r: 3.6 });
+      for (let i = -4; i <= 4; i += 1) {
+        const lat = (i / 4) * hwWorld * 0.9;
+        runwayCircles.push({ x: dir.x * rwWorldZ + tan.x * lat, z: dir.z * rwWorldZ + tan.z * lat, r: 4.2 });
       }
       const termCircles = [
-        { x: dir.x * (rf + 2.8), z: dir.z * (rf + 2.8), r: 5.8 },
-        { x: dir.x * (rf + 5.2) + tan.x * 4.5, z: dir.z * (rf + 5.2) + tan.z * 4.5, r: 4.2 },
-        { x: dir.x * (rf + 5.2) - tan.x * 4.5, z: dir.z * (rf + 5.2) - tan.z * 4.5, r: 4.2 },
+        { x: dir.x * (rf + 3.6), z: dir.z * (rf + 3.6), r: 7.2 },
+        { x: dir.x * (rf + 6.4) + tan.x * 6.8, z: dir.z * (rf + 6.4) + tan.z * 6.8, r: 5.5 },
+        { x: dir.x * (rf + 6.4) - tan.x * 6.8, z: dir.z * (rf + 6.4) - tan.z * 6.8, r: 5.5 },
       ];
       const circles = [...termCircles, ...runwayCircles];
       obstacleZones.push(...circles);
-      flatten?.([{ x: center.x, z: center.z, r: Math.max(hwWorld * 0.72, depthWorld * 0.65) }]);
       finishPermanent(entry, {
         s,
         v: 1,
@@ -246,11 +246,12 @@ export function createLandmarks(board, layout, { groundAt = () => 0, flatten = n
       continue;
     }
 
-    // Corners and Zone 1 small props: fitted cleanly beside their tiles.
+    // Corners and Zone 1 small props: fitted cleanly beside their tiles and grounded flat at y = 0.
     const fit = fitToWedge(all, tile.site, towerOf(engineTile), layout);
     model.position.z = -fit.shift;
-    root.position.set(fit.dir.x * fit.rf, 0, fit.dir.z * fit.rf);
-    const obs = { x: fit.center.x, z: fit.center.z, r: Math.max(fit.radius, fit.halfWidth) + 0.8 };
+    const obs = { x: fit.center.x, z: fit.center.z, r: Math.max(fit.radius, fit.halfWidth) + 1.0 };
+    flatten?.([{ x: fit.center.x, z: fit.center.z, r: obs.r + 3.5, h: 0 }]);
+    root.position.set(fit.dir.x * fit.rf, groundAt(fit.center.x, fit.center.z), fit.dir.z * fit.rf);
     obstacleZones.push(obs);
     finishPermanent(entry, { ...fit, circles: [obs] });
   }

@@ -175,13 +175,39 @@ export async function joinMMRoom({ code: rawCode, playerName }) {
 
 export async function subscribeMMRoom(code, onUpdate, onError) {
   const { db, uid, fb } = await getMMOnlineClient();
-  const roomRef = fb.ref(db, `mm_rooms/${code}`);
-  const unsub = fb.onValue(
-    roomRef,
-    (snap) => onUpdate(snap.exists() ? snap.val() : null, uid),
-    (err) => onError?.(err)
+  // Subscribe to individual child paths so Firebase RTDB security rules
+  // (which grant `.read` per child node rather than the room root) always allow reads!
+  const keys = ['meta', 'members', 'game', 'log', 'chat'];
+  const state = {};
+  const seen = new Set();
+
+  const emit = () => {
+    if (!seen.has('meta') && !seen.has('members')) return;
+    onUpdate({ ...state }, uid);
+  };
+
+  const unsubs = keys.map((k) =>
+    fb.onValue(
+      fb.ref(db, `mm_rooms/${code}/${k}`),
+      (snap) => {
+        seen.add(k);
+        if (snap.exists()) state[k] = snap.val();
+        else delete state[k];
+        emit();
+      },
+      (err) => onError?.(err)
+    )
   );
-  return () => unsub();
+
+  return () => {
+    for (const u of unsubs) {
+      try {
+        u();
+      } catch {
+        // ignore
+      }
+    }
+  };
 }
 
 export async function startMMOnlineGame(code, { seats, seed }) {

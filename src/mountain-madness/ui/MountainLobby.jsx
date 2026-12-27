@@ -83,6 +83,13 @@ export default function MountainLobby({
               </button>
             </div>
 
+            {online.error && (
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-rose-500/45 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200">
+                <span>{online.error}</span>
+                <button type="button" onClick={online.clearError} className="ml-2">✕</button>
+              </div>
+            )}
+
             <div className="mt-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Seated Climbers ({online.membersList.length}/4)

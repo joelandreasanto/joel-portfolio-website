@@ -92,32 +92,29 @@ export function buildTownInviteUrl(code) {
 export async function createTownRoom({ hostName, modeId = 'tag', playRadius = 128 }) {
   const { db, dbSdk, uid } = await getTownClient();
   const code = makeRoomCode();
-  const rootRef = dbSdk.ref(db, `town_rooms/${code}`);
 
-  await dbSdk.set(rootRef, {
-    meta: {
+  // Multi-path root update evaluates `meta/.write` and `players/$uid/.write` individually!
+  await dbSdk.update(dbSdk.ref(db), {
+    [`town_rooms/${code}/meta`]: {
       code,
       hostUid: uid,
       modeId,
       playRadius,
       createdAt: Date.now(),
     },
-    players: {
-      [uid]: {
-        name: (hostName || 'Host').slice(0, 18),
-        color: PLAYER_PALETTE[0],
-        team: 'red',
-        x: 0,
-        y: 0,
-        z: 11,
-        yaw: Math.PI,
-        speed: 0,
-        onGround: true,
-        drawPct: 0,
-        updatedAt: Date.now(),
-      },
+    [`town_rooms/${code}/players/${uid}`]: {
+      name: (hostName || 'Host').slice(0, 18),
+      color: PLAYER_PALETTE[0],
+      team: 'red',
+      x: 0,
+      y: 0,
+      z: 11,
+      yaw: Math.PI,
+      speed: 0,
+      onGround: true,
+      drawPct: 0,
+      updatedAt: Date.now(),
     },
-    doors: {},
   });
 
   dbSdk.onDisconnect(dbSdk.ref(db, `town_rooms/${code}/players/${uid}`)).remove();

@@ -184,7 +184,6 @@ export async function joinChessRoom({ code: rawCode, playerName }) {
 
 export async function subscribeChessRoom(code, onUpdate, onError) {
   const { db, uid, fb } = await getChessOnlineClient();
-  const roomRef = fb.ref(db, `chess_rooms/${code}`);
 
   // Track simple presence
   const connId = `c_${Math.random().toString(36).slice(2, 10)}`;
@@ -199,18 +198,39 @@ export async function subscribeChessRoom(code, onUpdate, onError) {
     // non-fatal
   }
 
-  const unsub = fb.onValue(
-    roomRef,
-    (snap) => {
-      onUpdate(snap.exists() ? snap.val() : null, uid);
-    },
-    (err) => {
-      onError?.(err);
-    }
+  // Subscribe to individual child paths so Firebase RTDB security rules always allow reads!
+  const keys = ['meta', 'seats', 'presence', 'moves', 'chat'];
+  const state = {};
+  const seen = new Set();
+
+  const emit = () => {
+    if (!seen.has('meta') && !seen.has('seats')) return;
+    onUpdate({ ...state }, uid);
+  };
+
+  const unsubs = keys.map((k) =>
+    fb.onValue(
+      fb.ref(db, `chess_rooms/${code}/${k}`),
+      (snap) => {
+        seen.add(k);
+        if (snap.exists()) state[k] = snap.val();
+        else delete state[k];
+        emit();
+      },
+      (err) => {
+        onError?.(err);
+      }
+    )
   );
 
   return () => {
-    unsub();
+    for (const u of unsubs) {
+      try {
+        u();
+      } catch {
+        // ignore
+      }
+    }
     fb.remove(presRef).catch(() => {});
   };
 }

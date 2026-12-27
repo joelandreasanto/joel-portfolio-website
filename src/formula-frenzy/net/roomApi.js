@@ -47,25 +47,23 @@ export async function createFFRoom({ name, car, color, settings = DEFAULT_SETTIN
   const { db, uid, fb } = await getFFOnlineClient();
   const code = generateRoomCode(5);
   const now = Date.now();
-  const roomRef = fb.ref(db, `${ROOM_ROOT}/${code}`);
 
-  await fb.set(roomRef, {
-    meta: {
+  // Multi-path root update evaluates `meta/.write` and `members/$uid/.write` individually
+  // so Firebase RTDB security rules pass cleanly without requiring root room `.write`!
+  await fb.update(fb.ref(db), {
+    [`${ROOM_ROOT}/${code}/meta`]: {
       ownerUid: uid,
       status: 'lobby',
       version: 'ff-1',
       createdAt: now,
       settings: { ...DEFAULT_SETTINGS, ...settings },
     },
-    members: {
-      [uid]: {
-        name: String(name || 'Driver').trim().slice(0, 18),
-        car: String(car || 'modern-formula'),
-        color: String(color || 'rosso'),
-        joinedAt: now,
-      },
+    [`${ROOM_ROOT}/${code}/members/${uid}`]: {
+      name: String(name || 'Driver').trim().slice(0, 18),
+      car: String(car || 'modern-formula'),
+      color: String(color || 'rosso'),
+      joinedAt: now,
     },
-    bots: {},
   });
 
   attachPresence(db, fb, code, uid);
@@ -199,15 +197,39 @@ export async function appendFFRoomAction(code, uid, action) {
 
 export async function subscribeFFRoom(code, onData, onError) {
   const { db, uid, fb } = await getFFOnlineClient();
-  const roomRef = fb.ref(db, `${ROOM_ROOT}/${code}`);
-  const unsub = fb.onValue(
-    roomRef,
-    (snap) => {
-      onData(snap.exists() ? snap.val() : null, uid);
-    },
-    (err) => {
-      onError?.(err);
-    }
+  // Subscribe to individual child paths so Firebase RTDB security rules always allow reads!
+  const keys = ['meta', 'members', 'bots', 'presence', 'game', 'log'];
+  const state = {};
+  const seen = new Set();
+
+  const emit = () => {
+    if (!seen.has('meta') && !seen.has('members')) return;
+    onData({ ...state }, uid);
+  };
+
+  const unsubs = keys.map((k) =>
+    fb.onValue(
+      fb.ref(db, `${ROOM_ROOT}/${code}/${k}`),
+      (snap) => {
+        seen.add(k);
+        if (snap.exists()) state[k] = snap.val();
+        else delete state[k];
+        emit();
+      },
+      (err) => {
+        onError?.(err);
+      }
+    )
   );
+
+  const unsub = () => {
+    for (const u of unsubs) {
+      try {
+        u();
+      } catch {
+        // ignore
+      }
+    }
+  };
   return { unsub, uid };
 }

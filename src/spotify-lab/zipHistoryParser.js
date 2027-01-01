@@ -15,7 +15,74 @@ const IDB_NAME = 'joel-spotify-lab-v1';
 const IDB_STORE = 'datasets';
 const IDB_KEY = 'extended-history';
 
-export const SPOTIFY_SCHEMA_VERSION = 3;
+export const SPOTIFY_SCHEMA_VERSION = 4;
+
+/**
+ * Recovers a track's TRUE runtime (`durationMs`) from stitched completed listens:
+ * 1) Official duration from Spotify API / ListenBrainz if available
+ * 2) Most common 5-second bucket among stitched `trackdone` listens (with 2+ hits
+ *    preferring the exact cluster; tie-breaking toward higher duration)
+ * 3) Upper-quartile / median of completed listens when played only 1–2 times
+ * 4) Longest stitched listen if never finished (`trackdone`)
+ */
+export function estimateTrackLengthMs({
+  officialDurationMs = 0,
+  completedDurations = [],
+  allSessionDurations = [],
+  singleCompletedDurations = [],
+}) {
+  if (officialDurationMs >= 15000) return Math.round(officialDurationMs);
+
+  const validCompleted = completedDurations.filter((d) => d >= 15000);
+  if (validCompleted.length > 0) {
+    // Guard against a rare 2x accidental restart-after-pause when we only have 1–2 plays
+    const singleMax = singleCompletedDurations.length > 0 ? Math.max(...singleCompletedDurations) : 0;
+    const cleaned =
+      validCompleted.length <= 2 && singleMax >= 15000
+        ? validCompleted.map((d) => (d > singleMax * 1.85 ? singleMax : d))
+        : validCompleted;
+
+    // 5-second bucketed mode: uninterrupted full plays cluster tightly around exact runtime!
+    const bins = new Map();
+    for (const d of cleaned) {
+      const b = Math.round(d / 5000) * 5000;
+      const arr = bins.get(b) || [];
+      arr.push(d);
+      bins.set(b, arr);
+    }
+
+    let bestBin = 0;
+    let bestCount = 0;
+    for (const [b, arr] of bins.entries()) {
+      if (arr.length > bestCount || (arr.length === bestCount && b > bestBin)) {
+        bestCount = arr.length;
+        bestBin = b;
+      }
+    }
+
+    if (bestCount >= 2) {
+      // Gather all completed plays within ±7.5s of the winning bucket and take their median
+      const cluster = cleaned
+        .filter((d) => Math.abs(d - bestBin) <= 7500)
+        .sort((a, b) => a - b);
+      const mid = Math.floor(cluster.length / 2);
+      const med =
+        cluster.length % 2 === 1 ? cluster[mid] : Math.round((cluster[mid - 1] + cluster[mid]) / 2);
+      return Math.max(15000, Math.round(med));
+    }
+
+    // Only 1–2 distinct completed plays: take upper median (resists short post-pause tail)
+    const sorted = [...cleaned].sort((a, b) => a - b);
+    const idx = Math.min(sorted.length - 1, Math.floor(sorted.length * 0.75));
+    return Math.max(15000, Math.round(sorted[idx]));
+  }
+
+  const validAll = allSessionDurations.filter((d) => d >= 15000);
+  if (validAll.length > 0) {
+    return Math.max(15000, Math.round(Math.max(...validAll)));
+  }
+  return 228000;
+}
 
 async function inflateRawBytes(compressedBytes) {
   const ds = new DecompressionStream('deflate-raw');
@@ -224,9 +291,13 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     return yd;
   };
 
+  // Pass 1: Collect every audio row across all JSON files and sort chronologically
+  // so pause/resume splits of the same track can be stitched cleanly!
+  const allRows = [];
+
   for (let idx = 0; idx < jsonPayloads.length; idx += 1) {
     const item = jsonPayloads[idx];
-    onProgress?.(`Analyzing file ${idx + 1} / ${jsonPayloads.length}: ${item.name.split('/').pop()}`);
+    onProgress?.(`Reading file ${idx + 1} / ${jsonPayloads.length}: ${item.name.split('/').pop()}`);
 
     let parsed;
     try {
@@ -246,135 +317,238 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
 
       fileHadAudio = true;
       const tsRaw = row.ts || row.endTime || '';
-      let hour = 18;
-      let year = null;
-      let wd = 0;
-      let isoDay = '';
-      if (tsRaw) {
-        const dt = new Date(tsRaw);
-        if (!Number.isNaN(dt.getTime())) {
-          hour = dt.getHours();
-          year = dt.getFullYear();
-          wd = (dt.getDay() + 6) % 7;
-          isoDay = dt.toISOString().slice(0, 10);
-        }
+      const dt = tsRaw ? new Date(tsRaw) : null;
+      const tsMs = dt && !Number.isNaN(dt.getTime()) ? dt.getTime() : 0;
+
+      allRows.push({
+        ms,
+        artist,
+        track,
+        album: row.master_metadata_album_album_name || '',
+        tsRaw,
+        tsMs,
+        hour: tsMs ? dt.getHours() : 18,
+        year: tsMs ? dt.getFullYear() : null,
+        wd: tsMs ? (dt.getDay() + 6) % 7 : 0,
+        isoDay: tsMs ? dt.toISOString().slice(0, 10) : '',
+        reasonEnd: String(row.reason_end || ''),
+        skipped: Boolean(row.skipped),
+        shuffle: Boolean(row.shuffle),
+        platform: row.platform || '',
+      });
+    }
+    if (fileHadAudio) filesParsed += 1;
+  }
+
+  onProgress?.(`Stitching paused streams & analyzing ${allRows.length.toLocaleString()} plays...`);
+  allRows.sort((a, b) => a.tsMs - b.tsMs);
+
+  // Per-track duration observations for true runtime estimation
+  const trackDurationObs = new Map();
+  const getDurObs = (key) => {
+    let obs = trackDurationObs.get(key);
+    if (!obs) {
+      obs = { completed: [], singleCompleted: [], allSessions: [] };
+      trackDurationObs.set(key, obs);
+    }
+    return obs;
+  };
+
+  // Stitch consecutive split pause/resume segments of the exact same track!
+  let openSession = null;
+  const flushOpenSession = () => {
+    if (!openSession) return;
+    if (openSession.stitchedMs >= 15000) {
+      const obs = getDurObs(openSession.key);
+      obs.allSessions.push(openSession.stitchedMs);
+      if (openSession.reasonEnd === 'trackdone') {
+        obs.completed.push(openSession.stitchedMs);
+        if (openSession.segments === 1) obs.singleCompleted.push(openSession.stitchedMs);
       }
-      const validYear = year && year >= 2006 && year <= 2035 ? year : null;
-      const yd = validYear ? getYearDetail(validYear) : null;
+    }
+    openSession = null;
+  };
 
-      totalRawPlays += 1;
-      if (yd) yd.rawPlays += 1;
+  for (const row of allRows) {
+    const key = `${row.artist}|||${row.track}`;
+    const validYear = row.year && row.year >= 2006 && row.year <= 2035 ? row.year : null;
+    const yd = validYear ? getYearDetail(validYear) : null;
 
-      const skipped = Boolean(row.skipped) || row.reason_end === 'fwdbtn' || (ms > 0 && ms < 30000);
-      if (skipped) {
-        totalSkips += 1;
-        if (yd) yd.skips += 1;
+    totalRawPlays += 1;
+    if (yd) yd.rawPlays += 1;
+
+    const skipped = row.skipped || row.reasonEnd === 'fwdbtn' || (row.ms > 0 && row.ms < 30000);
+    if (skipped) {
+      totalSkips += 1;
+      if (yd) yd.skips += 1;
+    }
+    if (row.reasonEnd === 'trackdone' || (!skipped && row.ms >= 30000)) {
+      completedCount += 1;
+      if (yd) yd.completed += 1;
+    }
+    if (row.shuffle) {
+      shuffleCount += 1;
+      if (yd) yd.shuffle += 1;
+    }
+
+    // Track pause-split session stitching (include even small resumed tails >= 2s when continuing!)
+    const canStitch =
+      openSession &&
+      openSession.key === key &&
+      openSession.reasonEnd !== 'trackdone' &&
+      (row.tsMs === 0 || openSession.tsMs === 0 || row.tsMs - openSession.tsMs <= 24 * 3600 * 1000);
+
+    if (canStitch) {
+      openSession.stitchedMs += Math.max(0, row.ms);
+      if (row.tsMs) openSession.tsMs = row.tsMs;
+      openSession.reasonEnd = row.reasonEnd;
+      openSession.segments += 1;
+      if (row.reasonEnd === 'trackdone') {
+        flushOpenSession();
       }
-      if (row.reason_end === 'trackdone' || (!skipped && ms >= 30000)) {
-        completedCount += 1;
-        if (yd) yd.completed += 1;
-      }
-      if (row.shuffle) {
-        shuffleCount += 1;
-        if (yd) yd.shuffle += 1;
-      }
-
-      if (ms < 15000) continue;
-
-      totalEvents += 1;
-      totalMsAll += ms;
-      if (tsRaw && tsRaw > latestTimestamp) latestTimestamp = tsRaw;
-
-      const plat = normalizePlatform(row.platform);
-      platformMsMap.set(plat, (platformMsMap.get(plat) || 0) + ms);
-      hourlyMs[hour] += ms;
-      if (isoDay) {
-        weekdayMs[wd] += ms;
-        dayMsMap.set(isoDay, (dayMsMap.get(isoDay) || 0) + ms);
-      }
-
-      if (yd) {
-        yd.events += 1;
-        yd.totalMs += ms;
-        yd.hourlyMs[hour] += ms;
-        if (isoDay) {
-          yd.weekdayMs[wd] += ms;
-          yd.dayMs.set(isoDay, (yd.dayMs.get(isoDay) || 0) + ms);
-        }
-        yd.platformMs.set(plat, (yd.platformMs.get(plat) || 0) + ms);
-      }
-
-      if (validYear) {
-        const yEntry = yearlyMap.get(validYear) || { year: validYear, ms: 0, plays: 0, newArtists: 0 };
-        yEntry.ms += ms;
-        yEntry.plays += 1;
-        yearlyMap.set(validYear, yEntry);
-
-        const prevFirst = artistFirstYear.get(artist);
-        if (!prevFirst || validYear < prevFirst) artistFirstYear.set(artist, validYear);
-
-        let aym = artistYearMs.get(artist);
-        if (!aym) {
-          aym = new Map();
-          artistYearMs.set(artist, aym);
-        }
-        aym.set(validYear, (aym.get(validYear) || 0) + ms);
-      }
-
-      const album = row.master_metadata_album_album_name || '';
-      if (album) {
-        const aKey = `${artist}|||${album}`;
-        const existingAlb = albumMap.get(aKey);
-        if (!existingAlb) {
-          albumMap.set(aKey, { artist, album, totalMs: ms, plays: 1 });
-        } else {
-          existingAlb.totalMs += ms;
-          existingAlb.plays += 1;
-        }
-      }
-
-      const key = `${artist}|||${track}`;
-      let existing = trackMap.get(key);
-      if (!existing) {
-        existing = {
-          artist,
-          track,
-          album,
-          genre: ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
-          ms,
-          totalMs: ms,
-          plays: 1,
-          skips: skipped ? 1 : 0,
-          hour,
-          firstYear: validYear,
-          lastYear: validYear,
-          byYear: {},
-        };
-        trackMap.set(key, existing);
-      } else {
-        existing.plays += 1;
-        existing.totalMs += ms;
-        existing.ms = Math.round(existing.totalMs / existing.plays);
-        existing.genre = existing.ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
-        if (skipped) existing.skips += 1;
-        if (!existing.album && album) existing.album = album;
-        if (validYear) {
-          if (!existing.firstYear || validYear < existing.firstYear) existing.firstYear = validYear;
-          if (!existing.lastYear || validYear > existing.lastYear) existing.lastYear = validYear;
-        }
-      }
-
-      if (validYear) {
-        const yk = String(validYear);
-        const yb = existing.byYear[yk] || { ms: 0, plays: 0, skips: 0 };
-        yb.ms += ms;
-        yb.plays += 1;
-        if (skipped) yb.skips += 1;
-        existing.byYear[yk] = yb;
+    } else if (row.ms >= 5000) {
+      flushOpenSession();
+      openSession = {
+        key,
+        tsMs: row.tsMs,
+        stitchedMs: row.ms,
+        reasonEnd: row.reasonEnd,
+        segments: 1,
+      };
+      if (row.reasonEnd === 'trackdone') {
+        flushOpenSession();
       }
     }
 
-    if (fileHadAudio) filesParsed += 1;
+    if (row.ms < 15000) continue;
+
+    const { ms, artist, track, album, tsRaw, hour, wd, isoDay } = row;
+    totalEvents += 1;
+    totalMsAll += ms;
+    if (tsRaw && tsRaw > latestTimestamp) latestTimestamp = tsRaw;
+
+    const plat = normalizePlatform(row.platform);
+    platformMsMap.set(plat, (platformMsMap.get(plat) || 0) + ms);
+    hourlyMs[hour] += ms;
+    if (isoDay) {
+      weekdayMs[wd] += ms;
+      dayMsMap.set(isoDay, (dayMsMap.get(isoDay) || 0) + ms);
+    }
+
+    if (yd) {
+      yd.events += 1;
+      yd.totalMs += ms;
+      yd.hourlyMs[hour] += ms;
+      if (isoDay) {
+        yd.weekdayMs[wd] += ms;
+        yd.dayMs.set(isoDay, (yd.dayMs.get(isoDay) || 0) + ms);
+      }
+      yd.platformMs.set(plat, (yd.platformMs.get(plat) || 0) + ms);
+    }
+
+    if (validYear) {
+      const yEntry = yearlyMap.get(validYear) || { year: validYear, ms: 0, plays: 0, newArtists: 0 };
+      yEntry.ms += ms;
+      yEntry.plays += 1;
+      yearlyMap.set(validYear, yEntry);
+
+      const prevFirst = artistFirstYear.get(artist);
+      if (!prevFirst || validYear < prevFirst) artistFirstYear.set(artist, validYear);
+
+      let aym = artistYearMs.get(artist);
+      if (!aym) {
+        aym = new Map();
+        artistYearMs.set(artist, aym);
+      }
+      aym.set(validYear, (aym.get(validYear) || 0) + ms);
+    }
+
+    if (album) {
+      const aKey = `${artist}|||${album}`;
+      const existingAlb = albumMap.get(aKey);
+      if (!existingAlb) {
+        albumMap.set(aKey, { artist, album, totalMs: ms, plays: 1 });
+      } else {
+        existingAlb.totalMs += ms;
+        existingAlb.plays += 1;
+      }
+    }
+
+    let existing = trackMap.get(key);
+    if (!existing) {
+      existing = {
+        artist,
+        track,
+        album,
+        genre: ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
+        ms,
+        durationMs: ms,
+        totalMs: ms,
+        plays: 1,
+        rawPlays: 1,
+        skips: skipped ? 1 : 0,
+        hour,
+        firstYear: validYear,
+        lastYear: validYear,
+        byYear: {},
+      };
+      trackMap.set(key, existing);
+    } else {
+      existing.rawPlays += 1;
+      existing.plays += 1;
+      existing.totalMs += ms;
+      if (skipped) existing.skips += 1;
+      if (!existing.album && album) existing.album = album;
+      if (validYear) {
+        if (!existing.firstYear || validYear < existing.firstYear) existing.firstYear = validYear;
+        if (!existing.lastYear || validYear > existing.lastYear) existing.lastYear = validYear;
+      }
+    }
+
+    if (validYear) {
+      const yk = String(validYear);
+      const yb = existing.byYear[yk] || { ms: 0, plays: 0, skips: 0 };
+      yb.ms += ms;
+      yb.plays += 1;
+      if (skipped) yb.skips += 1;
+      existing.byYear[yk] = yb;
+    }
+  }
+  flushOpenSession();
+
+  // Pass 2: Assign TRUE estimated track length (`durationMs`) and compute
+  // pause-proof decimal full plays (`totalMs / durationMs`) across All Time & every Year!
+  let totalFullPlaysAll = 0;
+  const yearFullPlaysMap = new Map();
+  const albumFullPlaysMap = new Map();
+
+  for (const [key, t] of trackMap.entries()) {
+    const obs = trackDurationObs.get(key);
+    const trueLenMs = estimateTrackLengthMs({
+      completedDurations: obs?.completed || [],
+      singleCompletedDurations: obs?.singleCompleted || [],
+      allSessionDurations: obs?.allSessions || [],
+    });
+    t.durationMs = trueLenMs;
+    t.ms = trueLenMs;
+    t.genre = trueLenMs >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
+
+    const effPlays = +(t.totalMs / trueLenMs).toFixed(2);
+    t.effectivePlays = effPlays;
+    t.plays = effPlays;
+    totalFullPlaysAll += effPlays;
+
+    if (t.album) {
+      const aKey = `${t.artist}|||${t.album}`;
+      albumFullPlaysMap.set(aKey, (albumFullPlaysMap.get(aKey) || 0) + effPlays);
+    }
+
+    for (const [yk, yb] of Object.entries(t.byYear)) {
+      const yrEff = +(yb.ms / trueLenMs).toFixed(2);
+      yb.rawPlays = yb.plays;
+      yb.plays = yrEff;
+      yearFullPlaysMap.set(Number(yk), (yearFullPlaysMap.get(Number(yk)) || 0) + yrEff);
+    }
   }
 
   const tracks = Array.from(trackMap.values());
@@ -392,7 +566,7 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     .map((y) => ({
       year: y.year,
       hours: +(y.ms / 3600000).toFixed(1),
-      plays: y.plays,
+      plays: Math.round(yearFullPlaysMap.get(y.year) || y.plays),
       newArtists: y.newArtists,
     }));
 
@@ -400,16 +574,18 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   const yearDetails = {};
   for (const [yr, yd] of yearDetailsMap.entries()) {
     const st = computeStreakStats(yd.dayMs);
+    const yrFullPlays = yearFullPlaysMap.get(yr) || yd.events;
     yearDetails[String(yr)] = {
       hourlyMs: yd.hourlyMs,
       weekdayMs: yd.weekdayMs,
       platforms: finalizePlatforms(yd.platformMs, yd.totalMs),
       totalHours: +(yd.totalMs / 3600000).toFixed(1),
-      totalEvents: yd.events,
+      totalEvents: Math.round(yrFullPlays),
+      rawEvents: yd.events,
       totalSkips: yd.skips,
       completionRate: Math.round((yd.completed / Math.max(1, yd.rawPlays)) * 100),
       shuffleRate: Math.round((yd.shuffle / Math.max(1, yd.rawPlays)) * 100),
-      avgTrackMin: +(yd.totalMs / Math.max(1, yd.events) / 60000).toFixed(1),
+      avgTrackMin: +(yd.totalMs / Math.max(0.1, yrFullPlays) / 60000).toFixed(1),
       longestStreak: st.longestStreak,
       activeDays: st.activeDays,
       peakDay: st.peakDay,
@@ -419,12 +595,16 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
   const albums = Array.from(albumMap.values())
     .sort((a, b) => b.totalMs - a.totalMs)
     .slice(0, 40)
-    .map((a) => ({
-      artist: a.artist,
-      album: a.album,
-      hours: +(a.totalMs / 3600000).toFixed(1),
-      plays: a.plays,
-    }));
+    .map((a) => {
+      const aKey = `${a.artist}|||${a.album}`;
+      const fullP = albumFullPlaysMap.get(aKey);
+      return {
+        artist: a.artist,
+        album: a.album,
+        hours: +(a.totalMs / 3600000).toFixed(1),
+        plays: fullP ? +fullP.toFixed(1) : a.plays,
+      };
+    });
 
   const artistTotals = Array.from(artistYearMs.entries())
     .map(([artist, ym]) => {
@@ -466,12 +646,13 @@ export async function parseSpotifyHistoryFiles(fileList, onProgress) {
     platforms,
     liveSeenTimestamps: [],
     meta: {
-      totalEvents,
+      totalEvents: Math.round(totalFullPlaysAll || totalEvents),
+      rawEvents: totalEvents,
       totalHours: +(totalMsAll / 3600000).toFixed(1),
       totalSkips,
       completionRate: Math.round((completedCount / Math.max(1, totalRawPlays)) * 100),
       shuffleRate: Math.round((shuffleCount / Math.max(1, totalRawPlays)) * 100),
-      avgTrackMin: +(totalMsAll / Math.max(1, totalEvents) / 60000).toFixed(1),
+      avgTrackMin: +(totalMsAll / Math.max(0.1, totalFullPlaysAll || totalEvents) / 60000).toFixed(1),
       uniqueArtists: artistFirstYear.size,
       uniqueTracks: tracks.length,
       yearRange,
@@ -536,8 +717,17 @@ export function mergeLivePlayEvents(dataset, normalizedEvents) {
 
     const lookupKey = `${ev.artist.toLowerCase()}|||${ev.track.toLowerCase()}`;
     const existing = trackMap.get(lookupKey);
-    // Use exact `durationMs` if provided (Spotify API), else match known duration from library, else 3.8 min
-    const ms = Number(ev.durationMs) || (existing?.ms > 20000 ? existing.ms : 228000);
+    const officialMs = Number(ev.durationMs) >= 15000 ? Math.round(Number(ev.durationMs)) : 0;
+    const knownTrackLen =
+      officialMs ||
+      (existing?.officialDurationMs >= 15000
+        ? existing.officialDurationMs
+        : existing?.durationMs >= 15000
+          ? existing.durationMs
+          : existing?.ms >= 15000
+            ? existing.ms
+            : 228000);
+    const ms = officialMs || knownTrackLen;
     addedMs += ms;
 
     const dt = new Date(ev.playedAt);
@@ -588,24 +778,52 @@ export function mergeLivePlayEvents(dataset, normalizedEvents) {
         artist: ev.artist,
         track: ev.track,
         album: ev.album || '',
-        genre: ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
-        ms,
+        genre: knownTrackLen >= 360000 ? 'Long-Form / Epic' : 'Standard Track',
+        ms: knownTrackLen,
+        durationMs: knownTrackLen,
+        officialDurationMs: officialMs || 0,
         totalMs: ms,
         plays: 1,
+        effectivePlays: 1,
+        rawPlays: 1,
         skips: 0,
         hour,
         firstYear: year,
         lastYear: year,
-        byYear: { [yk]: { ms, plays: 1, skips: 0 } },
+        byYear: { [yk]: { ms, plays: 1, rawPlays: 1, skips: 0 } },
       });
     } else {
-      existing.plays += 1;
+      if (officialMs) {
+        existing.officialDurationMs = officialMs;
+        existing.durationMs = officialMs;
+        existing.ms = officialMs;
+        // Re-align every past year's effective plays to the exact official track length!
+        for (const [oldYk, oldYb] of Object.entries(existing.byYear)) {
+          existing.byYear[oldYk] = {
+            ...oldYb,
+            plays: +(oldYb.ms / officialMs).toFixed(2),
+          };
+        }
+      } else if (!existing.durationMs) {
+        existing.durationMs = knownTrackLen;
+        existing.ms = knownTrackLen;
+      }
+      const trueLen = existing.durationMs || knownTrackLen;
       existing.totalMs += ms;
-      existing.ms = Math.round(existing.totalMs / existing.plays);
+      existing.rawPlays = (existing.rawPlays || Math.round(existing.plays || 0)) + 1;
+      existing.effectivePlays = +(existing.totalMs / trueLen).toFixed(2);
+      existing.plays = existing.effectivePlays;
+      existing.genre = trueLen >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
       existing.lastYear = Math.max(existing.lastYear || year, year);
       if (!existing.album && ev.album) existing.album = ev.album;
-      const yb = existing.byYear[yk] || { ms: 0, plays: 0, skips: 0 };
-      existing.byYear[yk] = { ms: yb.ms + ms, plays: yb.plays + 1, skips: yb.skips };
+      const yb = existing.byYear[yk] || { ms: 0, plays: 0, rawPlays: 0, skips: 0 };
+      const nextYbMs = yb.ms + ms;
+      existing.byYear[yk] = {
+        ms: nextYbMs,
+        plays: +(nextYbMs / trueLen).toFixed(2),
+        rawPlays: (yb.rawPlays || Math.round(yb.plays || 0)) + 1,
+        skips: yb.skips,
+      };
     }
   }
 
@@ -626,6 +844,8 @@ export function mergeLivePlayEvents(dataset, normalizedEvents) {
       ? `${nextYearly[0].year}–${nextYearly[nextYearly.length - 1].year}`
       : dataset.meta?.yearRange || 'Custom';
 
+  const nextTotalEvents = (dataset.meta?.totalEvents || 0) + added;
+  const nextTotalHours = +((dataset.meta?.totalHours || 0) + addedMs / 3600000).toFixed(1);
   const nextDataset = {
     ...dataset,
     tracks: nextTracks,
@@ -636,8 +856,10 @@ export function mergeLivePlayEvents(dataset, normalizedEvents) {
     liveSeenTimestamps: Array.from(seen).slice(-8000),
     meta: {
       ...(dataset.meta || {}),
-      totalEvents: (dataset.meta?.totalEvents || 0) + added,
-      totalHours: +((dataset.meta?.totalHours || 0) + addedMs / 3600000).toFixed(1),
+      totalEvents: nextTotalEvents,
+      rawEvents: (dataset.meta?.rawEvents || dataset.meta?.totalEvents || 0) + added,
+      totalHours: nextTotalHours,
+      avgTrackMin: +((nextTotalHours * 60) / Math.max(0.1, nextTotalEvents)).toFixed(1),
       uniqueTracks: nextTracks.length,
       yearRange,
       liveSyncedCount: (dataset.meta?.liveSyncedCount || 0) + added,

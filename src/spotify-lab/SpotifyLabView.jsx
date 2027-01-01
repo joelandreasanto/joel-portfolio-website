@@ -52,6 +52,12 @@ const DEMO_SPOTIFY_STREAMS = [
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
+function formatPlays(n) {
+  const num = Number(n || 0);
+  const rounded = Math.round(num * 10) / 10;
+  return Number.isInteger(rounded) ? rounded.toLocaleString() : rounded.toFixed(1);
+}
+
 /**
  * Strips common Spotify live / remaster / acoustic / deluxe / edition suffixes
  * so multiple releases or live recordings of the same song consolidate cleanly
@@ -80,14 +86,20 @@ function consolidateTrackList(list) {
   for (const t of list) {
     const cleanName = canonicalTrackName(t.track);
     const key = `${t.artist.toLowerCase()}|||${cleanName.toLowerCase()}`;
-    const tMs = t.totalMs || t.ms * t.plays;
+    const tLen = t.durationMs || t.ms || 228000;
+    const tMs = t.totalMs || tLen * t.plays;
+    const tPlays = Number(t.plays || 0);
+    const tRaw = Number(t.rawPlays || Math.round(tPlays));
     const existing = map.get(key);
     if (!existing) {
       map.set(key, {
         ...t,
         track: cleanName,
+        durationMs: tLen,
+        ms: tLen,
         totalMs: tMs,
-        plays: t.plays,
+        plays: tPlays,
+        rawPlays: tRaw,
         skips: t.skips || 0,
         mergedCount: 1,
         // Keep shortest non-live album name when merging!
@@ -95,10 +107,12 @@ function consolidateTrackList(list) {
       });
     } else {
       existing.totalMs += tMs;
-      existing.plays += t.plays;
+      existing.plays = +(existing.plays + tPlays).toFixed(2);
+      existing.rawPlays = (existing.rawPlays || 0) + tRaw;
       existing.skips = (existing.skips || 0) + (t.skips || 0);
-      existing.ms = Math.round(existing.totalMs / Math.max(1, existing.plays));
-      existing.genre = existing.ms >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
+      existing.durationMs = Math.round(existing.totalMs / Math.max(0.01, existing.plays));
+      existing.ms = existing.durationMs;
+      existing.genre = existing.durationMs >= 360000 ? 'Long-Form / Epic' : 'Standard Track';
       existing.mergedCount += 1;
       const incomingIsOriginal = cleanName.toLowerCase() === t.track.toLowerCase();
       if (!existing._isOriginal && incomingIsOriginal) {
@@ -155,7 +169,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   }, [dataset]);
 
   const isDemo = !dataset;
-  const needsRescanForV3 = Boolean(dataset && (dataset.schemaVersion || 1) < SPOTIFY_SCHEMA_VERSION);
+  const needsRescanForLatest = Boolean(dataset && (dataset.schemaVersion || 1) < SPOTIFY_SCHEMA_VERSION);
   const hasYearFilterData = Boolean(dataset?.yearDetails && Object.keys(dataset.yearDetails).length > 0);
 
   // Available years descending for the Year Filter bar
@@ -170,20 +184,24 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
   const activeYear =
     selectedYear !== 'all' && availableYears.includes(selectedYear) && hasYearFilterData ? selectedYear : 'all';
 
-  // Scoped tracks for the selected year (or All Time), optionally consolidating Live/Remaster versions!
+  // Scoped tracks for the selected year (or All Time), preserving TRUE track length across all years!
   const rawScopedStreams = useMemo(() => {
     const raw = dataset?.tracks || DEMO_SPOTIFY_STREAMS;
     if (activeYear === 'all') return raw;
     const out = [];
     for (const t of raw) {
       const yb = t.byYear?.[activeYear];
-      if (!yb || yb.plays <= 0) continue;
+      if (!yb || yb.ms <= 0) continue;
+      const trueLenMs = t.durationMs || t.ms || 228000;
+      const effPlays = t.durationMs ? +(yb.ms / trueLenMs).toFixed(2) : yb.plays;
       out.push({
         ...t,
+        durationMs: trueLenMs,
+        ms: trueLenMs,
         totalMs: yb.ms,
-        plays: yb.plays,
+        plays: effPlays,
+        rawPlays: yb.rawPlays || Math.round(yb.plays || 0),
         skips: yb.skips || 0,
-        ms: Math.round(yb.ms / Math.max(1, yb.plays)),
       });
     }
     return out;
@@ -501,17 +519,20 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
     return { artist: selectedArtist, tracks, arc };
   }, [selectedArtist, streams, dataset]);
 
-  // Top 25 Songs (Hours vs Plays)
+  // Top 25 Songs (Hours vs Pause-Proof Full Plays & True Song Length)
   const topTracks = useMemo(() => {
     return [...streams]
       .sort((a, b) => (b.totalMs || b.ms * b.plays) - (a.totalMs || a.ms * a.plays))
       .slice(0, 25)
-      .map((s, idx) => ({
-        ...s,
-        rank: idx + 1,
-        hours: +((s.totalMs || s.ms * s.plays) / 3600000).toFixed(1),
-        avgMin: +(s.ms / 60000).toFixed(1),
-      }));
+      .map((s, idx) => {
+        const lenMs = s.durationMs || s.ms;
+        return {
+          ...s,
+          rank: idx + 1,
+          hours: +((s.totalMs || lenMs * s.plays) / 3600000).toFixed(1),
+          avgMin: +(lenMs / 60000).toFixed(1),
+        };
+      });
   }, [streams]);
 
   // Top 25 Albums (recomputed directly from scoped streams when filtering by year!)
@@ -796,12 +817,12 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
           </div>
         )}
 
-        {needsRescanForV3 && (
+        {needsRescanForLatest && (
           <div className="px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong>One-Time Re-Import Needed for Year Filtering &amp; Deep Stats:</strong> Re-drop your Spotify{' '}
-              <code>.zip</code> once (takes ~2 seconds) to unlock per-year filtering across all tabs, Top Albums,
-              Streaks, Peak Day &amp; Platforms. After this one update, you will never need to re-import it again!
+              <strong>One-Time Re-Import for True Song Lengths &amp; Pause-Proof Plays:</strong> Re-drop your Spotify{' '}
+              <code>.zip</code> once (~2 seconds) to stitch pause-split streams, recover real track runtimes across
+              all years, and switch play counts to accurate decimal full-plays.
             </span>
           </div>
         )}
@@ -920,14 +941,16 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
               <div className="text-[10px] text-slate-500">{scopedMeta.yearRange}</div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
-              <div className="text-[10px] text-slate-400">Completed Streams</div>
+              <div className="text-[10px] text-slate-400">Full Plays</div>
               <div className="text-lg font-semibold font-mono text-white">
                 {scopedMeta.totalEvents.toLocaleString()}
               </div>
               <div className="text-[10px] text-slate-500">
-                {scopedMeta.completionRate
-                  ? `${scopedMeta.completionRate}% finished`
-                  : `${(scopedMeta.totalSkips || 0).toLocaleString()} skips`}
+                {scopedMeta.rawEvents && scopedMeta.rawEvents !== scopedMeta.totalEvents
+                  ? `${scopedMeta.rawEvents.toLocaleString()} raw rows`
+                  : scopedMeta.completionRate
+                    ? `${scopedMeta.completionRate}% finished`
+                    : `${(scopedMeta.totalSkips || 0).toLocaleString()} skips`}
               </div>
             </div>
             <div className="rounded-xl border border-slate-800 bg-slate-900/65 px-3.5 py-3">
@@ -1035,7 +1058,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                           </div>
                           <div className="flex items-center gap-3 shrink-0 font-mono text-[11px]">
                             <span className="text-[#5EEAD4]">{a.hours}h</span>
-                            <span className="text-slate-500">{a.plays} plays</span>
+                            <span className="text-slate-500">{formatPlays(a.plays)} plays</span>
                             <span
                               className={`w-10 text-right ${
                                 a.rankDelta > 0
@@ -1123,7 +1146,8 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                           {t.track}
                         </span>
                         <span className="font-mono text-[11px] text-[#5EEAD4] shrink-0">
-                          {((t.totalMs || t.ms * t.plays) / 3600000).toFixed(1)}h · {t.plays}×
+                          {((t.totalMs || t.ms * t.plays) / 3600000).toFixed(1)}h · {formatPlays(t.plays)}× ·{' '}
+                          {((t.durationMs || t.ms) / 60000).toFixed(1)}m
                         </span>
                       </div>
                     ))}
@@ -1269,10 +1293,13 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                         {t.artist} {t.album ? `· ${t.album}` : ''}
                       </div>
                     </div>
-                    <div className="text-right font-mono text-[11px] shrink-0">
+                    <div
+                      className="text-right font-mono text-[11px] shrink-0"
+                      title={`${formatPlays(t.plays)} full plays${t.rawPlays ? ` (${t.rawPlays} Spotify rows)` : ''} · ${t.avgMin} min track`}
+                    >
                       <div className="text-[#5EEAD4]">{t.hours}h</div>
                       <div className="text-[10px] text-slate-500">
-                        {t.plays}× · {t.avgMin}m
+                        {formatPlays(t.plays)}× · {t.avgMin}m
                       </div>
                     </div>
                   </div>
@@ -1298,7 +1325,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                       </div>
                       <div className="text-right font-mono text-[11px] shrink-0">
                         <span className="text-amber-300">{a.hours}h</span>
-                        <span className="text-slate-500 ml-2">{a.plays}×</span>
+                        <span className="text-slate-500 ml-2">{formatPlays(a.plays)}×</span>
                       </div>
                     </div>
                   ))}
@@ -1372,12 +1399,17 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                       {t.artist} {t.album ? `· ${t.album}` : ''}
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 font-mono text-[11px] shrink-0">
+                  <div
+                    className="flex items-center gap-4 font-mono text-[11px] shrink-0"
+                    title={`${formatPlays(t.plays)} full plays${t.rawPlays ? ` (${t.rawPlays} Spotify rows)` : ''}`}
+                  >
                     <span className="text-[#5EEAD4]">
                       {((t.totalMs || t.ms * t.plays) / 3600000).toFixed(1)}h
                     </span>
-                    <span className="text-slate-400">{t.plays}×</span>
-                    <span className="text-amber-300 w-12 text-right">{(t.ms / 60000).toFixed(1)}m</span>
+                    <span className="text-slate-400">{formatPlays(t.plays)}×</span>
+                    <span className="text-amber-300 w-12 text-right">
+                      {((t.durationMs || t.ms) / 60000).toFixed(1)}m
+                    </span>
                     <span className="text-rose-400/80 w-14 text-right">{t.skips || 0} skip</span>
                   </div>
                 </div>
@@ -1424,7 +1456,7 @@ export default function SpotifyLabView({ onBackToHub, onLock }) {
                       <div className="min-w-0">
                         <div className="text-slate-100 font-medium truncate">{t.track}</div>
                         <div className="text-slate-400 truncate">
-                          {t.artist} · {(t.ms / 60000).toFixed(1)} min · {t.plays} plays
+                          {t.artist} · {((t.durationMs || t.ms) / 60000).toFixed(1)} min · {formatPlays(t.plays)} plays
                         </div>
                       </div>
                       <button
